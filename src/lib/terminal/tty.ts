@@ -688,15 +688,3 @@ export function closeTty(): void {
     lastFocus.focus({ preventScroll: true });
 }
 
-export function mountTty(): void {
-  document.addEventListener("click", (event) => {
-    const trigger =
-      event.target instanceof Element
-        ? event.target.closest("[data-tty-open]")
-        : null;
-    if (!trigger) return;
-    event.preventDefault();
-    openTty(trigger.getAttribute("data-tty-open") || undefined);
-  });
-  document.addEventListener("astro:before-swap", () => closeTty());
-}

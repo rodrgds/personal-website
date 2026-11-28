@@ -10,7 +10,7 @@
 // Keys are ignored while typing, with modifier keys held, or inside an
 // element marked `data-no-vim` (games, tools with their own keys).
 import { cue } from "../sound";
-import { openTty } from "./tty";
+import { openTty } from "./tty-lazy";
 
 const HINT_CHARS = "asdfghjklqwertyuiopzxcvbnm";
 

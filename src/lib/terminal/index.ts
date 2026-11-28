@@ -6,7 +6,7 @@ import { mountEffects } from "./effects";
 import { mountKeys } from "./keys";
 import { mountLinkPeek } from "./link-peek";
 import { mountPeek } from "./peek";
-import { mountTty } from "./tty";
+import { mountTty } from "./tty-lazy";
 
 let mounted = false;
 
