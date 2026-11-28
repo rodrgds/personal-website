@@ -1,0 +1,25 @@
+---
+name: "Resumos"
+tagline: "Shared study notes for FEUP LEIC and MEIC, with runnable examples."
+startDate: "2026-09"
+url: "https://resumos.rgo.pt"
+repo: "rodrgds/resumos"
+logo: "astro"
+tags:
+  ["Astro", "MDX", "TypeScript", "Pagefind", "KaTeX", "WebAssembly", "Cloudflare"]
+category: "personal"
+featured: false
+status: "paused"
+bullets:
+  - "Built a shared notes site for FEUP LEIC and MEIC courses, written in Portuguese Markdown and MDX with a public contribution guide"
+  - "Added in-browser search, personal notes and annotations stored on the device, and runnable code examples in several languages"
+  - "Imported past exam question banks with worked solutions for several courses"
+---
+
+import Logo from "../../components/common/Logo.astro";
+
+**Resumos** is a study notes site for the LEIC and MEIC courses at FEUP. Students write the notes and share them, in Portuguese. It is inspired by Resumos LEIC from Instituto Superior Tecnico and is independent of FEUP and U.Porto.
+
+The site uses <Logo fixed src="astro" /> **Astro** with Markdown and MDX content, and **KaTeX** for maths. **Pagefind** gives search with no search server. Lessons can include exercises with solutions and code that runs in the browser, using WebAssembly runtimes such as Pyodide and PGlite. A separate origin runs the code, away from the reading pages. Personal notes, annotations and reading history stay in the browser and never reach the server. The site is deployed on <Logo fixed src="cloudflare" /> **Cloudflare** Pages.
+
+Work started in September 2026 and the last change was on 20 November 2026, with exam practice for IADP. The project is paused. Contributions follow the guide in the repository.
