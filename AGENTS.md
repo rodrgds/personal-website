@@ -196,7 +196,12 @@ The home is also the now page: `/now` redirects to `/#now`.
 - `src/lib/terminal/` runs on every page from `BaseHead`: vim keys (`j k d u
   gg G H L`, `g` + `h c n u f e s`, `f`/`F` link hints), the tty (`:` or `` ` ``,
   data from the prerendered `/api/tty.json`), and peek cards. Mark anything
-  with its own keyboard handling `data-no-vim`.
+  with its own keyboard handling `data-no-vim`. The tty view and shell
+  (`tty.ts`) load on first open through `tty-lazy.ts` (prefetched on idle), and
+  cuelume loads on the first pointerdown or keydown (`sound.ts`); keep zod and
+  other heavy libraries out of anything these pages import eagerly.
+  `/_image` is `src/pages/_image-cache.ts`, a bounded in-memory cache around
+  Astro's default endpoint (node build only).
 - Peek: `data-peek-image`, `data-peek-scene="porto"` or `data-peek-title` (with
   `-meta`, `-body`, `-rating`) show a hover window. Use it for screenshots and
   favourites instead of inline galleries. Abbreviations (`fde`, `eng.`) use
