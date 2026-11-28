@@ -49,7 +49,7 @@ const KEYS: Array<[string, string]> = [
   ["d u", "half a page down / up"],
   ["gg G", "top / bottom"],
   ["H L", "back / forward"],
-  ["g h", "home   (g c cv, g n now, g u uses, g f faves, g e edu)"],
+  ["g h", "home   (g a about, g c cv, g n now, g u uses, g f faves, g e edu)"],
   ["f F", "link hints (F opens in a new tab)"],
   [": `", "open this terminal"],
   ["tab", "complete (again to cycle), shift+tab back, -> accepts"],

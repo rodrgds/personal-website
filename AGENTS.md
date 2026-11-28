@@ -141,13 +141,16 @@ is the project portfolio; the former `/projects` page redirects there.
 `/` is `src/components/features/home/TerminalHome.astro`: a short boot (once
 per session: systemd-style life log, live uptime, an ASCII portrait drawn from
 `src/assets/home/portrait.webp`, a typed login), then windows for whoami (with
-the interests and their modals), `about.md`, `life.exe`, now.log, writing,
-thoughts, whereami, uses, favorites and activity. Data comes from
-`getHomeData()` in `src/lib/home/data.ts`, so it stays in sync with `/cv`,
-`/uses` and `/faves`. The home is also the now page: `/now` redirects to
-`/#now`. `about.md` is the one window in Rodrigo's own words: plain prose in
-`src/data/about.md`, which he rewrites himself. Keep facts in it true to the
-collections and do not turn it into a list.
+the interests and their modals), `life.exe`, now.log, writing, thoughts,
+whereami, uses, favorites and activity. Data comes from `getHomeData()` in
+`src/lib/home/data.ts`, so it stays in sync with `/cv`, `/uses` and `/faves`.
+The home is also the now page: `/now` redirects to `/#now`.
+
+`/about` (`src/pages/about.astro`, prerendered) is Rodrigo in his own words,
+laid out like a post: a heading, one photo and plain prose from
+`src/data/about.md`, which he rewrites himself. Keep its facts true to the
+collections and do not turn it into a list. Prose does not belong in a home
+window: a long one stretched the grid and read as a wall of text.
 
 - The boot plays in a 3D scene (three.js, loaded with a dynamic import only
   when the boot runs). `src/lib/home/boot-room.ts` builds the scene: the PC is
@@ -205,7 +208,7 @@ collections and do not turn it into a list.
   metadata-free renditions. Keep private gatherings, family photos and body
   references out of the reel.
 - `src/lib/terminal/` runs on every page from `BaseHead`: vim keys (`j k d u
-  gg G H L`, `g` + `h c n u f e s`, `f`/`F` link hints), the tty (`:` or `` ` ``,
+  gg G H L`, `g` + `h a c n u f e s`, `f`/`F` link hints), the tty (`:` or `` ` ``,
   data from the prerendered `/api/tty.json`), and peek cards. Mark anything
   with its own keyboard handling `data-no-vim`. The tty view and shell
   (`tty.ts`) load on first open through `tty-lazy.ts` (prefetched on idle), and

@@ -2,7 +2,7 @@
 //
 //   j / k        scroll down / up          d / u   half a page
 //   gg / G       top / bottom              H / L   back / forward
-//   g + h c n u f e s    go to home, cv, now, uses, faves, edu, slides
+//   g + h a c n u f e s  go to home, about, cv, now, uses, faves, edu, slides
 //   f / F        link hints (F opens in a new tab)
 //   : or `       open the tty              ?       keybindings
 //   Esc          close whatever is open
@@ -16,6 +16,7 @@ const HINT_CHARS = "asdfghjklqwertyuiopzxcvbnm";
 
 const GO_TO = new Map<string, string>([
   ["h", "/"],
+  ["a", "/about"],
   ["c", "/cv"],
   ["n", "/#now"],
   ["u", "/uses"],
