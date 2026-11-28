@@ -22,6 +22,8 @@ function raiseWatcherListenerLimit() {
   };
 }
 
+const isNodeBuild = process.env.VERCEL !== "1" && !process.argv.includes("dev");
+
 export default defineConfig({
   site: "https://rgo.pt",
   output: "server",
@@ -31,6 +33,16 @@ export default defineConfig({
     "/now": "/#now",
   },
   compressHTML: false,
+  // The node build serves images through a cached wrapper of Astro's default
+  // endpoint (src/pages/_image-cache.ts); dev keeps Astro's own.
+  image: isNodeBuild
+    ? {
+        endpoint: {
+          route: "/_image",
+          entrypoint: "./src/pages/_image-cache.ts",
+        },
+      }
+    : {},
   env: {
     schema: {
       // Read at runtime on the server, never inlined into a build.
