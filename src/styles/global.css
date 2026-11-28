@@ -1539,6 +1539,31 @@ canvas.matrix-rain {
   outline: none;
 }
 
+/* Desk mode (src/lib/home/desk.ts): the page stays live on the monitor. */
+.desk-stage {
+  background: var(--background-color);
+  cursor: default;
+}
+
+/* Its opacity follows the zoom frame by frame. */
+.desk-stage .boot-stage-gl {
+  opacity: 0;
+  transition: none;
+}
+
+.desk-hint {
+  position: absolute;
+  bottom: 10px;
+  left: 50%;
+  z-index: 3;
+  margin: 0;
+  color: #a39a85;
+  font-size: 0.75rem;
+  pointer-events: none;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
 /* The print appears with the first frame of the scene, not while it loads. */
 .boot-stage:not(.is-in):not(.inception-stage) .boot-polaroid,
 .boot-stage:not(.is-in):not(.inception-stage) .boot-film {

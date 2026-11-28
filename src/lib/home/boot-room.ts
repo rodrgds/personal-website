@@ -51,6 +51,13 @@ export interface Room {
   keys: Map<string, THREE.Object3D>;
   /** Rodrigo at the desk. */
   person: Person;
+  /** Where the mouse's button top is, in world space. */
+  mouseButton(out: THREE.Vector3): THREE.Vector3;
+  /**
+   * Slide the mouse on its pad: x and z from -1 to 1 across the pad's usable
+   * area (z towards the user). The cable follows. `pressed` sinks the button.
+   */
+  moveMouse(x: number, z: number, pressed: boolean): void;
   /** Textures and materials to free with the scene. */
   dispose(): void;
 }
@@ -382,24 +389,24 @@ const KEY_ROWS: KeySpec[][] = [
     ...letters("1234567890"),
     { label: "-", code: "-" },
     { label: "=", code: "=" },
-    { label: "backspace", width: 2 },
+    { label: "backspace", width: 2, code: "Backspace" },
   ],
   [
-    { label: "tab", width: 1.5 },
+    { label: "tab", width: 1.5, code: "Tab" },
     ...letters("qwertyuiop"),
     { label: "[", code: "[" },
     { label: "]", code: "]" },
     { label: "\\", width: 1.5, code: "\\" },
   ],
   [
-    { label: "caps lock", width: 1.75 },
+    { label: "caps lock", width: 1.75, code: "CapsLock" },
     ...letters("asdfghjkl"),
     { label: ";", code: ";" },
     { label: "'", code: "'" },
     { label: "return", width: 2.25, code: "Enter" },
   ],
   [
-    { label: "shift", width: 2.25 },
+    { label: "shift", width: 2.25, code: "Shift" },
     ...letters("zxcvbnm"),
     { label: ",", code: "," },
     { label: ".", code: "." },
@@ -407,8 +414,8 @@ const KEY_ROWS: KeySpec[][] = [
     { label: "shift", width: 2.75 },
   ],
   [
-    { label: "option", width: 1.5 },
-    { label: "cmd", width: 1.5 },
+    { label: "option", width: 1.5, code: "Alt" },
+    { label: "cmd", width: 1.5, code: "Meta" },
     { label: "", width: 7.5, code: " " },
     { label: "enter", width: 2.25 },
     { label: "option", width: 2.25 },
@@ -536,8 +543,14 @@ function buildKeyboard(keys: Map<string, THREE.Object3D>): THREE.Group {
   return board;
 }
 
+/** The mouse and its button, which sinks when it is clicked. */
+interface MouseParts {
+  mouse: THREE.Group;
+  button: THREE.Mesh;
+}
+
 /** The one-button mouse: a tall box sloping to the hand, button at the far end. */
-function buildMouse(shell: THREE.Material, dark: THREE.Material): THREE.Group {
+function buildMouse(shell: THREE.Material, dark: THREE.Material): MouseParts {
   const mouse = new THREE.Group();
   const depth = 0.42;
   const body = new THREE.Mesh(
@@ -570,7 +583,7 @@ function buildMouse(shell: THREE.Material, dark: THREE.Material): THREE.Group {
   badge.rotation.x = -Math.PI / 2 + slope;
   badge.position.set(-0.06, top(0.13) + 0.002, 0.13);
   mouse.add(badge);
-  return mouse;
+  return { mouse, button };
 }
 
 // ---------------------------------------------------------------------------
@@ -755,19 +768,17 @@ export async function buildRoom(accent: string): Promise<Room> {
       0.012,
     ),
   );
-  // The mouse cable leaves from the far end, under the button.
-  scene.add(
-    cableTube(
-      [
-        [1.3, 0.05, 1.21],
-        [1.28, 0.03, 0.95],
-        [1.12, 0.03, 0.45],
-        [0.95, 0.15, -0.2],
-        [0.88, 0.22, -0.4],
-      ],
-      0.01,
-    ),
-  );
+  // The mouse cable leaves from the far end, under the button; its first
+  // points follow the mouse (moveMouse()).
+  const mouseCablePoints: Array<[number, number, number]> = [
+    [1.3, 0.05, 1.21],
+    [1.28, 0.03, 0.95],
+    [1.12, 0.03, 0.45],
+    [0.95, 0.15, -0.2],
+    [0.88, 0.22, -0.4],
+  ];
+  const mouseCable = cableTube(mouseCablePoints, 0.01);
+  scene.add(mouseCable);
 
   // Keyboard in front of the computer; its case slopes up to the back.
   const keyboard = buildKeyboard(keys);
@@ -779,10 +790,53 @@ export async function buildRoom(accent: string): Promise<Room> {
   scene.add(
     box([0.62, 0.008, 0.6], plastic(0x26324a, 0.9), [1.35, 0.004, 1.45], 0.004),
   );
-  const mouse = buildMouse(shell, plastic(0x7d7565, 0.8));
-  mouse.position.set(1.32, 0.008, 1.42);
+  const { mouse, button: mouseKey } = buildMouse(shell, plastic(0x7d7565, 0.8));
+  const MOUSE_REST = new THREE.Vector3(1.32, 0.008, 1.42);
+  mouse.position.copy(MOUSE_REST);
   mouse.rotation.y = 0.12;
   scene.add(mouse);
+  const mouseKeyY = mouseKey.position.y;
+  const cableEnd = new THREE.Vector3();
+  const cableNext = new THREE.Vector3();
+  const mouseAt = { x: Number.NaN, z: Number.NaN };
+  const moveMouse = (x: number, z: number, pressed: boolean): void => {
+    mouseKey.position.y = mouseKeyY - (pressed ? 0.006 : 0);
+    // It is called every frame; the cable is only rebuilt when it moved.
+    if (Math.abs(x - mouseAt.x) < 1e-4 && Math.abs(z - mouseAt.z) < 1e-4)
+      return;
+    mouseAt.x = x;
+    mouseAt.z = z;
+    mouse.position.set(
+      MOUSE_REST.x + 0.15 * x,
+      MOUSE_REST.y,
+      MOUSE_REST.z + 0.14 * z,
+    );
+    // Rebuild the cable's first span from the mouse's far end, in place.
+    mouse.updateMatrixWorld();
+    mouse.localToWorld(cableEnd.set(0, 0.05, -0.21));
+    cableNext.set(
+      (cableEnd.x + 1.12) / 2 + 0.03,
+      0.03,
+      (cableEnd.z + 0.45) / 2,
+    );
+    const curve = new THREE.CatmullRomCurve3([
+      cableEnd.clone(),
+      cableNext.clone(),
+      ...mouseCablePoints
+        .slice(2)
+        .map(([px, py, pz]) => new THREE.Vector3(px, py, pz)),
+    ]);
+    const next = new THREE.TubeGeometry(curve, 48, 0.01, 8);
+    for (const name of ["position", "normal"] as const) {
+      const target = mouseCable.geometry.getAttribute(name);
+      const source = next.getAttribute(name);
+      if (target instanceof THREE.BufferAttribute && source) {
+        target.copyArray(source.array);
+        target.needsUpdate = true;
+      }
+    }
+    next.dispose();
+  };
 
   // Desk lamp on the right, bent over the keyboard.
   const metal = new THREE.MeshStandardMaterial({
@@ -924,6 +978,11 @@ export async function buildRoom(accent: string): Promise<Room> {
     glow,
     keys,
     person,
+    mouseButton(out) {
+      mouse.updateMatrixWorld();
+      return mouse.localToWorld(out.set(0, 0.125, -0.12));
+    },
+    moveMouse,
     dispose() {
       disposeScene(scene);
     },

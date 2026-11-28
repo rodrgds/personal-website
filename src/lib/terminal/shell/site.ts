@@ -51,6 +51,7 @@ const KEYS: Array<[string, string]> = [
   ["H L", "back / forward"],
   ["g h", "home   (g a about, g c cv, g n now, g u uses, g f faves, g e edu)"],
   ["f F", "link hints (F opens in a new tab)"],
+  ["pinch out", "leave the screen and sit at the desk (or: desk)"],
   [": `", "open this terminal"],
   ["tab", "complete (again to cycle), shift+tab back, -> accepts"],
   ["ctrl+c", "stop a running program"],
@@ -465,6 +466,20 @@ const inception = site(
   },
 );
 
+const desk = site(
+  "desk",
+  "fun",
+  "leave the screen: sit at the desk and use the page on the monitor",
+  "desk",
+  (shell, io) => {
+    if (!shell.host.desk()) {
+      writeLine(io.err, "desk: reduced motion is on, so you stay in", "err");
+      return 1;
+    }
+    return 0;
+  },
+);
+
 const credits = site(
   "credits",
   "system",
@@ -566,5 +581,6 @@ export const SITE_PROGRAMS: Program[] = [
   donut,
   matrix,
   inception,
+  desk,
   credits,
 ];

@@ -2,6 +2,7 @@
 // link previews.
 // Mounted once from BaseHead; every listener is delegated, so it survives
 // client-side navigation without re-binding.
+import { mountDesk } from "./desk";
 import { mountEffects } from "./effects";
 import { mountKeys } from "./keys";
 import { mountLinkPeek } from "./link-peek";
@@ -14,6 +15,7 @@ export function mountTerminalLayer(): void {
   if (mounted) return;
   mounted = true;
   mountKeys();
+  mountDesk();
   mountTty();
   mountPeek();
   mountLinkPeek();

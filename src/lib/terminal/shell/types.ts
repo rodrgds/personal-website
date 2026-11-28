@@ -24,6 +24,8 @@ export interface Host {
   matrix(): void;
   /** Fly out of the computer, then out of the next one, until Esc. */
   inception(): void;
+  /** Leave the screen: desk mode. False when reduced motion is on. */
+  desk(): boolean;
   reboot(): void;
   /** A dim "thinking" line while waiting; null removes it. */
   status(text: string | null): void;

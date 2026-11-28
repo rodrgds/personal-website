@@ -4,6 +4,7 @@
 import { donutFrame, matrixRain, reducedMotion } from "./ascii";
 import { cue } from "../sound";
 import { renderMarkdown } from "./markdown";
+import { openDesk } from "./desk";
 import { commonPrefix, complete } from "./complete";
 import type { CommandInfo, Completion } from "./complete";
 import type { Out, Tone } from "./shell/io";
@@ -302,6 +303,10 @@ const host: Host = {
   inception() {
     closeTty();
     void loadInception().then((module) => module.startInception());
+  },
+  desk() {
+    closeTty();
+    return openDesk();
   },
   reboot() {
     try {

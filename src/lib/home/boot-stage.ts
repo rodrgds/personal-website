@@ -46,7 +46,7 @@ function easeInOut(t: number): number {
 }
 
 /** The CRT glass: dark corners and a soft highlight, drawn over the DOM. */
-function glassTexture(): THREE.CanvasTexture {
+export function glassTexture(): THREE.CanvasTexture {
   const canvas = document.createElement("canvas");
   canvas.width = 512;
   canvas.height = 384;

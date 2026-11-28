@@ -107,7 +107,9 @@ const pad2 = (value: number): string => String(value).padStart(2, "0");
         seen = false;
       }
       var still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      root.dataset.boot = seen || still ? "done" : "staging";
+      // The copy on the monitor (boot, desk mode) never boots itself.
+      var framed = window.self !== window.top;
+      root.dataset.boot = seen || still || framed ? "done" : "staging";
     })();
   </script>
 
@@ -282,7 +284,7 @@ const pad2 = (value: number): string => String(value).padStart(2, "0");
           </p>
           <p class="term-hint">
             try <kbd>:</kbd> for a shell, <kbd>f</kbd> for link hints,
-            <kbd>?</kbd> for every key
+            <kbd>?</kbd> for every key. pinch out to leave the screen
           </p>
         </div>
       </section>

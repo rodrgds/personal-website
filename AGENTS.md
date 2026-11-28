@@ -337,6 +337,22 @@ window: a long one stretched the grid and read as a wall of text.
   The photo is held at 4:3 (the glass's shape) with `camera.setViewOffset`
   inside the polaroid border, which is what makes the loop seamless. Esc or
   the top-left `kick` button ends it; it refuses under reduced motion.
+- Desk mode (`src/lib/home/desk.ts`): a trackpad pinch out on any page, or
+  `desk` in the tty, leaves the screen. `src/lib/terminal/desk.ts` is the
+  small always-loaded trigger; three.js loads on first use. Chrome and
+  Firefox pinch as ctrl+wheel with small fractional steps (a mouse's
+  ctrl+wheel keeps the browser zoom, and its listener stays passive so
+  scrolling never waits on it); Safari pinches with gesture events. The page
+  stays live on the monitor as a same-origin iframe through CSS3DRenderer,
+  so clicks only land on the glass. Zoom 0 is the page at 1:1 (laid out at
+  the window's size), 1 the monitor face on (where it rests, laid out at the
+  glass's 4:3), 2 over his right shoulder, 3 the room. He mirrors the
+  visitor: keys by `KeyboardEvent.code`, the pointer slides the mouse and
+  his right hand rides it, clicks press its button. Events from the iframe
+  come from its own window, so check them structurally, never with
+  `instanceof`. Pinching back in, `focus` or Esc (unless the page on the
+  screen is using Esc) flies to 1:1 and hands over to the real page at the
+  URL and scroll reached. Copies in a frame never boot or start desk mode.
 - Tty completion lives in `src/lib/terminal/complete.ts`; add argument options
   there when you add a command.
 - ASCII effects (ideas after asciicn.sumak.dev, our own code) live in

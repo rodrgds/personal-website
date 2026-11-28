@@ -31,6 +31,13 @@ export interface Person {
   lean(amount: number): void;
   /** Fade the figure out while the camera flies past. */
   setOpacity(value: number): void;
+  /**
+   * Rest the right hand on the mouse, whose button top is at `button`
+   * (world space, updated as the mouse moves), or take it back to the keys.
+   */
+  holdMouse(button: THREE.Vector3 | null): void;
+  /** Press the mouse button with the index finger. */
+  click(now: number): void;
 }
 
 /** The floor the desk, his feet and the chair stand on (the desk top is 0). */
@@ -518,6 +525,11 @@ export function buildPerson(): Person {
   let reachPhase = 0;
   let typing = 0;
   let gaze = 0;
+  /** How far the right hand is on the mouse, 0 (keys) to 1. */
+  let mouseGoal = 0;
+  let mouseWeight = 0;
+  const mouseButton = new THREE.Vector3();
+  const mouseAnchor = new THREE.Vector3();
   const reachPoint = new THREE.Vector3();
   /** Exponential ease that reaches ~95% in 3/rate seconds, at any frame rate. */
   const ease = (rate: number, dt: number): number => 1 - Math.exp(-rate * dt);
@@ -616,12 +628,21 @@ export function buildPerson(): Person {
         0.04 * typingSide * glance;
       head.rotation.z = 0.023 * Math.sin(now / 1470) + side * 0.03 * gaze;
       body.updateMatrixWorld();
+      // The hand moves between the keys and the mouse in about half a second.
+      mouseWeight += (mouseGoal - mouseWeight) * ease(6, dt);
+      // Fingertips on the button, a touch above its top and short of its
+      // front edge (+Z is towards him).
+      mouseAnchor.copy(mouseButton).addScaledVector(up, 0.004);
+      mouseAnchor.z += 0.05;
       for (const hand of hands) {
         const reaching = hand === reachHand && reachPhase > 0;
         const w = reaching ? reachingWeight : 0;
         const busy = now < hand.busyUntil;
+        const onMouse = hand.side > 0 ? mouseWeight : 0;
         if (!busy) hand.anchorGoal.copy(hand.anchorHome);
-        follow(hand, busy ? 30 : 8, dt);
+        if (onMouse > 0) hand.anchorGoal.lerp(mouseAnchor, onMouse);
+        // On the mouse the hand stays with it, so the spring is stiff.
+        follow(hand, busy || onMouse > 0.5 ? 30 : 8, dt);
         // Resting hands drift a little; typing hands are held still.
         drift
           .set(
@@ -675,7 +696,10 @@ export function buildPerson(): Person {
         // Each digit aims at its home key, moved with the hand and a little
         // above it, or at the key it is striking.
         offset.copy(hand.anchor).sub(hand.anchorHome);
-        const lift = 0.012 + 0.3 * Math.min(0.08, offset.length());
+        // Hovering as the hand travels over the keys, resting on the mouse.
+        const lift =
+          (0.012 + 0.3 * Math.min(0.08, offset.length())) * (1 - onMouse) +
+          0.002 * onMouse;
         for (let i = 0; i < 5; i++) {
           const p = (now - (hand.pressAt[i] ?? -1e9)) / PRESS_MS;
           strikes[i] =
@@ -690,6 +714,15 @@ export function buildPerson(): Person {
           if (!home || !key || !eased) continue;
           aim.copy(home).add(offset);
           aim.y += i === 4 ? 0.006 : lift;
+          if (onMouse > 0) {
+            // A loose grip: fingers closer together over the button, the
+            // ring and little fingers down the side, the thumb along the
+            // other side.
+            aim.x =
+              hand.anchor.x + (aim.x - hand.anchor.x) * (1 - 0.4 * onMouse);
+            if (i === 2 || i === 3) aim.y -= (i === 3 ? 0.03 : 0.012) * onMouse;
+            if (i === 4) aim.y -= 0.012 * onMouse;
+          }
           // Neighbouring fingers share tendons and dip along a little.
           if (i < 4)
             aim.y -=
@@ -751,6 +784,18 @@ export function buildPerson(): Person {
     },
     lean(amount) {
       leanGoal = amount;
+    },
+    holdMouse(button) {
+      mouseGoal = button ? 1 : 0;
+      if (button) mouseButton.copy(button);
+    },
+    click(now) {
+      const hand = hands[1];
+      const cap = hand?.keys[0];
+      if (!hand || !cap || mouseWeight < 0.5) return;
+      cap.copy(mouseButton);
+      hand.pressAt[0] = now;
+      hand.busyUntil = now + 300;
     },
     setOpacity(value) {
       for (const mat of [...materials, fabric]) {
