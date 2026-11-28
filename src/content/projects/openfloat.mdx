@@ -1,0 +1,39 @@
+---
+name: "OpenFloat"
+tagline: "Online auction marketplace for CS2 items, in Laravel and PostgreSQL."
+startDate: "2026-09"
+endDate: "2027-01"
+logo: "openfloat"
+tags: ["PHP", "Laravel", "PostgreSQL", "Docker", "Tailwind CSS", "Vite", "OpenAPI"]
+category: "university"
+featured: false
+status: "active"
+cvRole: "4-person team · Database and Web Applications Laboratory"
+bullets:
+  - "Built an online marketplace for Counter-Strike 2 items with auctions, fixed-price listings, bidding with deadline extension, a credit wallet, follows, ratings, notifications and admin moderation"
+  - "Designed the requirements, the UML and relational database model, SQL schema, triggers and transactions, and documented the architecture and an OpenAPI description of the web API"
+  - "Built the web app with Laravel, PostgreSQL, Docker and Tailwind, with no jQuery or prebuilt UI libraries"
+related: ["feup"]
+---
+
+import CVImage from "../../components/features/cv/CVImage.astro";
+import CVImageGallery from "../../components/features/cv/CVImageGallery.astro";
+import Logo from "../../components/common/Logo.astro";
+import market from "../../assets/cv/university/openfloat/market.webp";
+import listing from "../../assets/cv/university/openfloat/listing.webp";
+import profile from "../../assets/cv/university/openfloat/profile.webp";
+
+**OpenFloat** is an online auction marketplace for <Logo fixed src="cs2" /> **Counter-Strike 2** items, built by group 2621 for LBAW 2026/27 at FEUP and FCUP. Users can list items for auction or at a fixed price, bid, buy, follow listings, rate other users and pay from a credit wallet. Admins moderate listings and users.
+
+The app uses <Logo fixed src="laravel" /> **Laravel** with <Logo fixed src="php" /> **PHP**, <Logo fixed src="postgresql" /> **PostgreSQL**, <Logo fixed src="docker" /> **Docker** and **Tailwind CSS**. Business rules live in the database as triggers. A late bid, in the last 15 minutes of an auction, adds 30 minutes. Admins cannot trade, and a user cannot outbid themselves. Each listing seals a copy of the item's attributes, such as float value and paint seed, so later changes do not alter a sale.
+
+The course graded documents as well as code: requirements, the database specification, and the architecture with a vertical prototype.
+
+## Screenshots
+
+<CVImage src={listing} alt="OpenFloat auction page for an AWP Asiimov with its properties, current bid, float bar, bid history, similar listings and a bid form" loading="eager" />
+
+<CVImageGallery columns={2} mobileColumns={1}>
+  <CVImage src={market} alt="OpenFloat market page with a filter sidebar and a grid of CS2 listings showing prices, float values and auction countdowns" />
+  <CVImage src={profile} alt="OpenFloat user profile page with the credit wallet balance and a grid of the user's active listings" />
+</CVImageGallery>

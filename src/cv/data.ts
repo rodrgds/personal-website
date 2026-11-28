@@ -131,7 +131,36 @@ async function getTypedCollection<K extends keyof CVCollectionDataMap>(
   return entries as CVCollectionEntry<CVCollectionDataMap[K]>[];
 }
 
-export async function getCVCollectionsData(): Promise<CVCollectionsData> {
+function monthOf(now: Date): string {
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+}
+
+/**
+ * An end date that has not come yet is a deadline: until then the entry is
+ * still running, so it reads as ongoing ("Present", "now", R). An active
+ * project also runs through its last month. Once the date passes, the same
+ * frontmatter reads as finished with no edit.
+ */
+function withPlannedEnd<T extends { endDate?: string; status?: string }>(
+  entries: CVCollectionEntry<T>[],
+  now: Date,
+): CVCollectionEntry<T>[] {
+  const month = monthOf(now);
+  return entries.map((entry) => {
+    const { endDate, status } = entry.data;
+    if (!endDate) return entry;
+    const running =
+      endDate > month ||
+      (endDate === month && (status === "active" || status === "wip"));
+    return running
+      ? { ...entry, data: { ...entry.data, endDate: undefined } }
+      : entry;
+  });
+}
+
+export async function getCVCollectionsData(
+  now = new Date(),
+): Promise<CVCollectionsData> {
   const [experience, projects, education, certifications, honors] =
     await Promise.all([
       getTypedCollection("experience"),
@@ -142,9 +171,9 @@ export async function getCVCollectionsData(): Promise<CVCollectionsData> {
     ]);
 
   return {
-    experience: sortByStartDateDesc(experience),
-    projects: sortByStartDateDesc(projects),
-    education: sortByStartDateDesc(education),
+    experience: sortByStartDateDesc(withPlannedEnd(experience, now)),
+    projects: sortByStartDateDesc(withPlannedEnd(projects, now)),
+    education: sortByStartDateDesc(withPlannedEnd(education, now)),
     certifications: sortByIssueDateDesc(certifications),
     honors: sortByDateDesc(honors),
   };
