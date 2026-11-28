@@ -629,13 +629,16 @@ async function placeComputer(scene: THREE.Scene): Promise<void> {
   const gltf = await loader.loadAsync(pcModel);
   const pc = gltf.scene;
   pc.traverse((node) => {
+    // Its keyboard: the whole node, since its keys and lock lights are
+    // meshes with names of their own (they covered the mouse).
+    if (/kewboard/i.test(node.name)) node.visible = false;
     if (!(node instanceof THREE.Mesh)) return;
     const material = Array.isArray(node.material)
       ? node.material[0]
       : node.material;
-    // Its keyboard, and the glass (two meshes named after the "screen"
-    // material: the curved tube face and the box behind it).
-    if (/kewboard|screen/i.test(node.name) || material?.name === "screen") {
+    // The glass: two meshes named after the "screen" material, the curved
+    // tube face and the box behind it.
+    if (/screen/i.test(node.name) || material?.name === "screen") {
       node.visible = false;
       return;
     }
