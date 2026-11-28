@@ -232,6 +232,10 @@ window: a long one stretched the grid and read as a wall of text.
   in text preview through the same window
   (`link-peek.ts` fetches `/api/link-preview` and calls `peekAt()`); there is
   no separate preview card.
+- Hover effects (peeks, link previews, scrambles) subscribe with `onHover()`
+  from `src/lib/terminal/hover.ts`, not `pointerover`: it also reads the
+  element under a still pointer as the page scrolls, which browsers do not
+  report (or report late).
 - Interface sounds go through `src/lib/sound.ts` (cuelume, `mech` theme,
   volume 0.6, on by default, the footer toggle mutes). A sound answers
   something the visitor did and names its kind: `select` for a choice in a

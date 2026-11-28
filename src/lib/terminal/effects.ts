@@ -5,6 +5,7 @@
 //   img[data-ascii-reveal]   a photo resolves out of coloured glyphs when first seen
 //   [data-prompt-path]       the header path retypes itself after a page change
 import { SPINNER_FRAMES, asciiResolve, reducedMotion, scramble } from "./ascii";
+import { onHover } from "./hover";
 
 const spinners = document.getElementsByClassName("ascii-spinner");
 let spinnerFrame = 0;
@@ -70,16 +71,10 @@ function typePromptPath(): void {
 
 export function mountEffects(): void {
   window.setInterval(tickSpinners, 80);
-  document.addEventListener("pointerover", (event) => {
-    const target =
-      event.target instanceof Element
-        ? event.target.closest<HTMLElement>("[data-scramble-hover]")
-        : null;
-    const from =
-      event.relatedTarget instanceof Element
-        ? event.relatedTarget.closest("[data-scramble-hover]")
-        : null;
-    if (target && target !== from) decode(target, 360);
+  onHover((target, previous) => {
+    const element = target?.closest<HTMLElement>("[data-scramble-hover]");
+    const from = previous?.closest("[data-scramble-hover]");
+    if (element && element !== from) decode(element, 360);
   });
   document.addEventListener("astro:page-load", () => {
     scan();

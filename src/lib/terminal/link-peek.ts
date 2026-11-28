@@ -6,6 +6,7 @@
 // `data-link-peek`. While a preview loads, the link shows a progress cursor.
 import { isJsonObject, isJsonString } from "../json";
 import type { JsonValue } from "../json";
+import { onHover } from "./hover";
 import { peekAt } from "./peek";
 
 const DWELL_MS = 120;
@@ -89,23 +90,13 @@ async function preview(anchor: HTMLAnchorElement): Promise<void> {
 
 export function mountLinkPeek(): void {
   if (!window.matchMedia("(hover: hover) and (pointer: fine)").matches) return;
-  document.addEventListener("pointerover", (event) => {
-    const anchor =
-      event.target instanceof Element
-        ? event.target.closest<HTMLAnchorElement>("a[href]")
-        : null;
+  onHover((target) => {
+    const anchor = target?.closest<HTMLAnchorElement>("a[href]") ?? null;
     if (anchor === hovered) return;
     window.clearTimeout(timer);
     hovered = anchor && isProseLink(anchor) ? anchor : null;
     if (!hovered) return;
-    const target = hovered;
-    timer = window.setTimeout(() => void preview(target), DWELL_MS);
-  });
-  document.addEventListener("pointerout", (event) => {
-    if (!hovered) return;
-    const to = event.relatedTarget;
-    if (to instanceof Node && hovered.contains(to)) return;
-    window.clearTimeout(timer);
-    hovered = null;
+    const link = hovered;
+    timer = window.setTimeout(() => void preview(link), DWELL_MS);
   });
 }

@@ -11,6 +11,7 @@
 // link-peek.ts shows external links' previews through peekAt(). Styles live
 // in global.css (.peek). Hover-capable pointers only.
 import type { InkRenderer as InkRendererType, InkScene } from "../home/ink";
+import { onHover } from "./hover";
 
 const SELECTOR =
   "[data-peek-tip], [data-peek-image], [data-peek-images], [data-peek-scene], [data-peek-title]";
@@ -234,19 +235,15 @@ function hide(): void {
 
 export function mountPeek(): void {
   if (!window.matchMedia("(hover: hover) and (pointer: fine)").matches) return;
-  document.addEventListener("pointerover", (event) => {
-    const target =
-      event.target instanceof Element
-        ? event.target.closest<HTMLElement>(SELECTOR)
-        : null;
-    if (target && target !== active) show(target, fromDataset(target));
-  });
-  document.addEventListener("pointerout", (event) => {
-    // Leaving whatever is peeking, for anything outside it.
-    if (!active || !(event.target instanceof Node)) return;
-    if (!active.contains(event.target)) return;
-    const to = event.relatedTarget;
-    if (to instanceof Node && active.contains(to)) return;
+  // Also as the page scrolls under a still pointer (hover.ts).
+  onHover((target) => {
+    const trigger = target?.closest<HTMLElement>(SELECTOR) ?? null;
+    if (trigger) {
+      if (trigger !== active) show(trigger, fromDataset(trigger));
+      return;
+    }
+    // A link preview's anchor (peekAt) peeks until the pointer leaves it.
+    if (!active || (target && active.contains(target))) return;
     hide();
   });
   window.addEventListener(
@@ -258,6 +255,5 @@ export function mountPeek(): void {
     },
     { passive: true },
   );
-  window.addEventListener("scroll", hide, { passive: true });
   document.addEventListener("astro:before-swap", hide);
 }
