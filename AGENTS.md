@@ -141,10 +141,13 @@ is the project portfolio; the former `/projects` page redirects there.
 `/` is `src/components/features/home/TerminalHome.astro`: a short boot (once
 per session: systemd-style life log, live uptime, an ASCII portrait drawn from
 `src/assets/home/portrait.webp`, a typed login), then windows for whoami (with
-the interests and their modals), `life.exe`, now.log, writing, thoughts,
-whereami, uses, favorites and activity. Data comes from `getHomeData()` in
-`src/lib/home/data.ts`, so it stays in sync with `/cv`, `/uses` and `/faves`.
-The home is also the now page: `/now` redirects to `/#now`.
+the interests and their modals), `about.md`, `life.exe`, now.log, writing,
+thoughts, whereami, uses, favorites and activity. Data comes from
+`getHomeData()` in `src/lib/home/data.ts`, so it stays in sync with `/cv`,
+`/uses` and `/faves`. The home is also the now page: `/now` redirects to
+`/#now`. `about.md` is the one window in Rodrigo's own words: plain prose in
+`src/data/about.md`, which he rewrites himself. Keep facts in it true to the
+collections and do not turn it into a list.
 
 - The boot plays in a 3D scene (three.js, loaded with a dynamic import only
   when the boot runs). `src/lib/home/boot-room.ts` builds the scene: the PC is
