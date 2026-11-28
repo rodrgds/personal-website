@@ -1,5 +1,6 @@
-// One skinned mesh per arm: the rolled shirt sleeve, then a single skin
-// surface from above the elbow through the forearm and wrist into the palm,
+// One skinned mesh per arm: the T-shirt sleeve over a rounded deltoid, then
+// a single skin surface from the upper arm through the forearm and wrist into
+// the palm,
 // with four fingers and a thumb that bend at their joints. Skinning keeps the
 // elbow and the wrist free of seams and the whole arm costs two draw calls.
 //
@@ -14,7 +15,7 @@ export const UPPER_ARM = 1.42;
 export const FOREARM = 1.12;
 /** Where the wrist crease sits along the arm in the bind pose. */
 const WRIST = UPPER_ARM + FOREARM;
-const SKIN = new THREE.Color(0xd39e81);
+const SKIN = new THREE.Color(0xc48c69);
 
 type Lengths = readonly [number, number, number];
 
@@ -285,9 +286,10 @@ class SkinBuilder {
   }
 }
 
-const PALM_TONE = new THREE.Color(0xe7b8a2);
-const KNUCKLE_TONE = new THREE.Color(0xbf7f68);
-const NAIL_TONE = new THREE.Color(0xf1cbbd);
+const PALM_TONE = new THREE.Color(0xdcae92);
+const KNUCKLE_TONE = new THREE.Color(0xa26a52);
+const NAIL_TONE = new THREE.Color(0xe9cbbd);
+const CREASE_TONE = new THREE.Color(0x96604a);
 
 interface DigitSpec {
   base: THREE.Vector3;
@@ -346,16 +348,16 @@ export function buildArm(
   const thumbTop = new THREE.Vector3(t * 0.8, 0, 0.6);
   thumbTop.addScaledVector(thumbDirection, -thumbTop.dot(thumbDirection));
   const specs: DigitSpec[] = [
-    finger(t * 0.122, 0.425, t * 0.07, [0.19, 0.11, 0.085], 0.042),
-    finger(t * 0.04, 0.443, t * 0.01, [0.205, 0.125, 0.09], 0.044),
-    finger(-t * 0.045, 0.428, -t * 0.05, [0.192, 0.118, 0.087], 0.041),
-    finger(-t * 0.123, 0.39, -t * 0.13, [0.15, 0.088, 0.078], 0.035),
+    finger(t * 0.122, 0.425, t * 0.07, [0.19, 0.112, 0.086], 0.0395),
+    finger(t * 0.04, 0.443, t * 0.01, [0.207, 0.127, 0.091], 0.041),
+    finger(-t * 0.045, 0.428, -t * 0.05, [0.194, 0.12, 0.088], 0.0385),
+    finger(-t * 0.123, 0.39, -t * 0.13, [0.152, 0.09, 0.079], 0.0325),
     {
       base: new THREE.Vector3(t * 0.085, 0.09, -0.045),
       direction: thumbDirection,
       top: thumbTop.normalize(),
       lengths: [0.19, 0.135, 0.105],
-      radius: 0.05,
+      radius: 0.047,
       couple: 0.8,
       limits: [0.55, -0.45, 0.95, 0, 1.2],
       thumb: true,
@@ -364,69 +366,83 @@ export function buildArm(
 
   const builder = new SkinBuilder();
   const identity = new THREE.Matrix4();
-  // The sleeve, rolled up above the elbow, with soft folds.
+  // The sleeve: a dome over the deltoid, which rounds the shoulder, then a
+  // short fitted sleeve to mid upper arm with a turned hem.
   const U = UPPER_ARM;
-  const sleeve: Ring[] = (
-    [
-      [-0.22, 0.075],
-      [-0.1, 0.17],
-      [0.0, 0.214],
-      [0.14, 0.233],
-      [0.4, 0.224],
-      [0.72, 0.205],
-      [U - 0.4, 0.186],
-      [U - 0.37, 0.2],
-      [U - 0.29, 0.206],
-      [U - 0.21, 0.203],
-      [U - 0.17, 0.196],
-      [U - 0.16, 0.15],
-    ] as const
-  ).map(([along, r]) => [along, r, r * 0.97, r * 0.97]);
+  // The dome is flatter than a ball: it rises only part of its radius
+  // above the joint, so it continues the slope of the trapezius.
+  const CAP = 0.226;
+  const RISE = 0.17;
+  const sleeve: Ring[] = [];
+  for (let i = 1; i <= 10; i++) {
+    const a = (i / 10) * (Math.PI / 2);
+    const r = CAP * Math.sin(a);
+    sleeve.push([0.03 - RISE * Math.cos(a), r, r * 0.97, r * 0.99]);
+  }
+  for (const [along, r] of [
+    [0.16, 0.228],
+    [0.32, 0.219],
+    [0.48, 0.21],
+    [0.58, 0.206],
+    [0.605, 0.212],
+    [0.635, 0.212],
+    [0.652, 0.198],
+    [0.656, 0.18],
+  ] as const)
+    sleeve.push([along, r, r * 0.98, r * 0.98]);
   builder.sweep(
     0,
     sleeve,
-    28,
+    32,
     identity,
     () => 1,
     () => [0, 0, 0],
     () => {},
     (point, along) => {
-      const folds =
-        smooth(along, 0.5, U - 0.45) * (1 - smooth(along, U - 0.42, U - 0.38));
+      // Cotton pulls in soft diagonal folds where the arm swings forward.
+      const folds = smooth(along, 0.15, 0.3) * (1 - smooth(along, 0.5, 0.6));
       const a = Math.atan2(point.x, point.z);
-      const ridge = 1 + 0.03 * folds * Math.sin(3 * a + along * 13);
+      const ridge = 1 + 0.018 * folds * Math.sin(3 * a + along * 16);
       point.x *= ridge;
       point.z *= ridge;
     },
   );
 
-  // Skin from inside the sleeve to the knuckles. The olecranon is behind
-  // (-Z), the muscle belly of the forearm sits just below the elbow, and the
-  // palm squares off with pads at its heel.
+  // Skin from inside the sleeve to the knuckles: biceps in front (+Z, the
+  // side the elbow bends to), triceps behind, the olecranon behind (-Z) at
+  // the elbow, the forearm's muscle belly just below it, a slim wrist, and a
+  // palm that squares off with pads at its heel.
   const W = WRIST;
   const arm: Ring[] = [
-    [U - 0.38, 0.158, 0.158, 0.158],
-    [U - 0.2, 0.164, 0.156, 0.162],
-    [U - 0.05, 0.168, 0.14, 0.176],
-    [U + 0.08, 0.18, 0.15, 0.166],
-    [U + 0.25, 0.188, 0.156, 0.15],
-    [U + 0.46, 0.176, 0.138, 0.13],
-    [U + 0.72, 0.153, 0.11, 0.104],
-    [W - 0.13, 0.136, 0.09, 0.089],
-    [W - 0.04, 0.128, 0.082, 0.084],
-    [W + 0.04, 0.146, 0.077, 0.097, t * 0.008, -0.004],
-    [W + 0.13, 0.172, 0.072, 0.104, t * 0.012, -0.01],
-    [W + 0.23, 0.184, 0.066, 0.086, t * 0.006, -0.006],
-    [W + 0.32, 0.19, 0.06, 0.068],
-    [W + 0.385, 0.188, 0.056, 0.058],
-    [W + 0.42, 0.174, 0.05, 0.05],
-    [W + 0.445, 0.134, 0.036, 0.036],
+    [0.48, 0.18, 0.178, 0.18],
+    [0.66, 0.178, 0.196, 0.188],
+    [0.82, 0.178, 0.206, 0.19],
+    [1.0, 0.174, 0.196, 0.186],
+    [U - 0.2, 0.16, 0.162, 0.17],
+    [U - 0.05, 0.162, 0.142, 0.178],
+    [U + 0.08, 0.178, 0.15, 0.168],
+    [U + 0.25, 0.186, 0.156, 0.15],
+    [U + 0.46, 0.172, 0.136, 0.128],
+    [U + 0.72, 0.148, 0.108, 0.1],
+    [W - 0.13, 0.13, 0.088, 0.086],
+    [W - 0.04, 0.124, 0.08, 0.082],
+    [W + 0.04, 0.142, 0.07, 0.09, t * 0.008, -0.004],
+    [W + 0.13, 0.168, 0.062, 0.096, t * 0.012, -0.01],
+    [W + 0.23, 0.182, 0.056, 0.08, t * 0.006, -0.006],
+    [W + 0.32, 0.19, 0.051, 0.062],
+    [W + 0.385, 0.19, 0.049, 0.053],
+    [W + 0.42, 0.176, 0.044, 0.045],
+    [W + 0.445, 0.136, 0.033, 0.033],
     [W + 0.46, 0.06, 0.016, 0.016],
   ];
+  // Knuckle positions across the back of the hand, index to little finger.
+  const knuckles = [t * 0.122, t * 0.04, -t * 0.045, -t * 0.123];
+  const gauss = (d: number, width: number): number =>
+    Math.exp(-((d / width) ** 2));
   builder.sweep(
     1,
     arm,
-    30,
+    36,
     identity,
     (along) => 1 - 0.3 * smooth(along, W - 0.1, W + 0.1),
     (along) => {
@@ -437,13 +453,44 @@ export function buildArm(
     (along, angle, color) => {
       const palm = smooth(along, W - 0.02, W + 0.08);
       color.lerp(PALM_TONE, 0.4 * palm * Math.max(0, -Math.cos(angle)));
+      // A little colour over the knuckles and at the wrist crease.
+      const knuckle = gauss(along - (W + 0.4), 0.03);
+      color.lerp(KNUCKLE_TONE, 0.22 * knuckle * Math.max(0, Math.cos(angle)));
+      const crease = gauss(along - (W - 0.01), 0.012);
+      color.lerp(CREASE_TONE, 0.25 * crease * Math.max(0, -Math.cos(angle)));
     },
     (point, along) => {
-      // The knuckle line is an arc: middle furthest, little finger set back.
-      const knuckles = smooth(along, W + 0.18, W + 0.42);
       const across = point.x / 0.19;
+      const back = point.z > 0;
+      const hand = smooth(along, W + 0.02, W + 0.1);
+      if (back) {
+        // Knuckles stand up at the end of each bone, and tendons fan out
+        // from the wrist to them.
+        const end = gauss(along - (W + 0.4), 0.032);
+        const fan = smooth(along, W + 0.04, W + 0.36);
+        let bump = 0;
+        let tendon = 0;
+        for (const [i, x] of knuckles.entries()) {
+          bump = Math.max(bump, gauss(point.x - x, 0.03) * (i === 3 ? 0.7 : 1));
+          tendon = Math.max(tendon, gauss(point.x - x * fan, 0.012));
+        }
+        point.z +=
+          0.02 * end * bump +
+          0.005 * tendon * hand * (1 - smooth(along, W + 0.34, W + 0.4));
+      } else {
+        // The thumb's pad (thenar) and the smaller one under the little
+        // finger (hypothenar), and the soft cushion under the knuckles.
+        const thenar =
+          gauss(point.x - t * 0.11, 0.07) * gauss(along - (W + 0.12), 0.09);
+        const hypothenar =
+          gauss(point.x + t * 0.13, 0.05) * gauss(along - (W + 0.16), 0.1);
+        const cushion = gauss(along - (W + 0.37), 0.04);
+        point.z -= 0.026 * thenar + 0.014 * hypothenar + 0.008 * cushion * hand;
+      }
+      // The knuckle line is an arc: middle furthest, little finger set back.
+      const line = smooth(along, W + 0.18, W + 0.42);
       point.y -=
-        knuckles * (0.05 * across * across + 0.032 * Math.max(0, -t * across));
+        line * (0.05 * across * across + 0.032 * Math.max(0, -t * across));
     },
   );
 
@@ -475,13 +522,18 @@ export function buildArm(
       const taper = spec.thumb
         ? 1.3 - 0.45 * smooth(along, 0.02, joint1) - 0.1 * (along / total)
         : 1 - 0.22 * (along / total);
+      // Wider at the joints, slimmer along each bone between them.
+      const waist =
+        bump((along - joint1 / 2) * 0.45) +
+        bump((along - (joint1 + joint2) / 2) * 0.5);
       return (
         r *
         taper *
         (1 +
-          0.1 * bump(along) +
-          0.07 * bump(along - joint1) +
-          0.05 * bump(along - joint2))
+          0.11 * bump(along) +
+          0.09 * bump(along - joint1) +
+          0.065 * bump(along - joint2) -
+          0.05 * waist)
       );
     };
     const tipRadius = radius(total) * 0.98;
@@ -523,7 +575,7 @@ export function buildArm(
     builder.sweep(
       1,
       rings,
-      spec.thumb ? 14 : 12,
+      spec.thumb ? 16 : 14,
       frame,
       () => 0.85,
       (along) => {
@@ -545,6 +597,22 @@ export function buildArm(
           (1 - smooth(along, total - 0.012, total - 0.004)) *
           smooth(top, 0.4, 0.6);
         color.lerp(NAIL_TONE, 0.65 * nail);
+        // Creases across the palm side of each joint.
+        const crease = Math.max(
+          bump((along - joint1) * 2.2),
+          bump((along - joint2) * 2.2),
+        );
+        color.lerp(CREASE_TONE, 0.35 * crease * Math.max(0, -top));
+      },
+      (point, along) => {
+        // The nail is a plate set into the last phalanx, a step above the
+        // skin around it.
+        const top = point.z / Math.max(1e-5, Math.hypot(point.x, point.z));
+        const plate =
+          smooth(along, joint2 + 0.3 * l2, joint2 + 0.38 * l2) *
+          (1 - smooth(along, total - 0.018, total - 0.004)) *
+          smooth(top, 0.42, 0.66);
+        point.z += 0.0035 * plate;
       },
     );
     return {

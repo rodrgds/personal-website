@@ -10,7 +10,14 @@ import {
   UPPER_ARM,
   type ArmRig,
 } from "./person-arm";
-import { crownLocks, profile, sweptHair } from "./person-geometry";
+import {
+  crewNeck,
+  curls,
+  ear,
+  hairShell,
+  profile,
+  torso as torsoGeometry,
+} from "./person-geometry";
 
 export interface Person {
   group: THREE.Group;
@@ -29,8 +36,10 @@ export interface Person {
 /** The floor the desk, his feet and the chair stand on (the desk top is 0). */
 export const FLOOR_Y = -2.9;
 
-const SKIN = 0xd39e81;
-const SHIRT = 0xd9dce3;
+/** Olive skin with a summer tan, from his photos. */
+const SKIN = 0xc48c69;
+/** A fitted off-white crew-neck T-shirt. */
+const SHIRT = 0xdedcd6;
 const FRAME = 0x343a40;
 const TROUSERS = 0x283349;
 
@@ -178,18 +187,23 @@ function buildHead(
 ): THREE.Group {
   const head = new THREE.Group();
   const face = new THREE.Mesh(
-    profile([
-      [-0.5, 0.09, 0.09, -0.19],
-      [-0.46, 0.18, 0.2, -0.14],
-      [-0.36, 0.285, 0.29, -0.08],
-      [-0.22, 0.34, 0.36, -0.024],
-      [-0.08, 0.365, 0.394, 0.006],
-      [0.065, 0.374, 0.418, 0.015],
-      [0.21, 0.377, 0.41, 0.021],
-      [0.36, 0.33, 0.36, 0.035],
-      [0.48, 0.19, 0.215, 0.03],
-      [0.52, 0.025, 0.03, 0.025],
-    ]),
+    profile(
+      [
+        [-0.5, 0.09, 0.09, -0.19],
+        [-0.46, 0.18, 0.2, -0.14],
+        [-0.36, 0.285, 0.29, -0.08],
+        [-0.22, 0.34, 0.36, -0.024],
+        [-0.08, 0.365, 0.394, 0.006],
+        [0.065, 0.374, 0.418, 0.015],
+        [0.21, 0.377, 0.41, 0.021],
+        [0.36, 0.33, 0.36, 0.035],
+        [0.48, 0.19, 0.215, 0.03],
+        [0.52, 0.025, 0.03, 0.025],
+      ],
+      // Smooth between the rings, so the jaw and the skull have no creases.
+      40,
+      3,
+    ),
     skin,
   );
   face.castShadow = true;
@@ -210,9 +224,16 @@ function buildHead(
     head.add(mesh);
     return mesh;
   };
+  const pinnaGeometry = ear();
   for (const side of [-1, 1]) {
-    feature(skin, side * 0.365, -0.015, 0.025, 0.056, 0.113, 0.069).rotation.x =
-      -0.18;
+    // Set back a little and angled out, as ears are, so the rim catches
+    // the light from behind.
+    const pinna = new THREE.Mesh(pinnaGeometry, skin);
+    pinna.position.set(side * 0.352, -0.02, 0.035);
+    pinna.rotation.set(-0.16, side * 0.3, 0);
+    pinna.scale.x = side;
+    pinna.castShadow = true;
+    head.add(pinna);
     feature(lips, side * 0.413, -0.009, 0.027, 0.009, 0.055, 0.035);
   }
   const nose = new THREE.Mesh(
@@ -256,9 +277,9 @@ function buildHead(
   );
   face.geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
   face.material = complexion;
-  const brushed = new THREE.Mesh(sweptHair(), hair);
-  brushed.castShadow = true;
-  head.add(brushed, crownLocks(hair), buildGlasses(frame));
+  const tapered = new THREE.Mesh(hairShell(), hair);
+  tapered.castShadow = true;
+  head.add(tapered, curls(hair), buildGlasses(frame));
   return head;
 }
 
@@ -272,6 +293,9 @@ export function buildPerson(): Person {
   // The eyes, nose and smile come from the supplied white-shirt portrait.
   complexion.map = new THREE.TextureLoader().load(faceMap);
   complexion.map.colorSpace = THREE.SRGBColorSpace;
+  // The portrait's skin is pinker than his tan; this brings it to SKIN, so
+  // the face, the ears and the neck are one colour.
+  complexion.color.setRGB(0.92, 0.875, 0.795, THREE.SRGBColorSpace);
   complexion.vertexColors = true;
   const lips = material(0xb47c69, 0.72);
   const frame = material(FRAME, 0.35);
@@ -294,82 +318,26 @@ export function buildPerson(): Person {
   body.position.copy(hips);
   group.add(body);
 
-  // A seated waist, rib cage and sloping trapezius in one continuous shirt.
-  const torso = new THREE.Mesh(
-    profile([
-      [-0.05, 0.58, 0.37, 0.03],
-      [0.12, 0.7, 0.43, 0.06],
-      [0.35, 0.68, 0.39, 0.04],
-      [0.58, 0.64, 0.39, 0.04],
-      [0.91, 0.68, 0.41, 0.025],
-      [1.3, 0.78, 0.445, 0.006],
-      [1.65, 0.9, 0.49, -0.02],
-      [1.94, 0.97, 0.47, -0.045],
-      [2.09, 0.96, 0.415, -0.055],
-      [2.2, 0.86, 0.365, -0.065],
-      [2.26, 0.66, 0.32, -0.07],
-      [2.34, 0.41, 0.26, -0.09],
-      [2.41, 0.235, 0.22, -0.12],
-    ]),
-    shirt,
-  );
-  // The yoke seam follows the shoulders. A shallow box pleat opens below it.
-  const cloth = torso.geometry.getAttribute("position");
-  for (let i = 0; i < cloth.count; i++) {
-    const x = cloth.getX(i);
-    const y = cloth.getY(i);
-    const z = cloth.getZ(i);
-    if (z < 0.03) continue;
-    const pleat = Math.exp(-(((Math.abs(x) - 0.072) / 0.055) ** 2));
-    cloth.setZ(
-      i,
-      z + 0.035 * pleat * (1 - THREE.MathUtils.smoothstep(y, 1.6, 1.95)),
-    );
-  }
-  torso.geometry.computeVertexNormals();
-  const seamPoints = [];
-  for (let i = 0; i <= 26; i++) {
-    const a = (i / 26 - 0.5) * 2.56;
-    seamPoints.push(
-      new THREE.Vector3(
-        0.972 * Math.sin(a),
-        1.94,
-        -0.045 + 0.473 * Math.cos(a),
-      ),
-    );
-  }
-  const seam = new THREE.Mesh(
-    new THREE.TubeGeometry(
-      new THREE.CatmullRomCurve3(seamPoints),
-      30,
-      0.009,
-      5,
-      false,
-    ),
-    shirt,
-  );
-  body.add(seam);
+  // A lean, athletic torso in a fitted T-shirt (person-geometry.ts).
+  const torso = new THREE.Mesh(torsoGeometry(), shirt);
   torso.castShadow = true;
   torso.receiveShadow = true;
   body.add(torso);
   const neck = new THREE.Mesh(
-    profile([
-      [2.3, 0.26, 0.23, -0.11],
-      [2.44, 0.207, 0.2, -0.12],
-      [2.58, 0.19, 0.185, -0.15],
-      [2.73, 0.21, 0.197, -0.17],
-    ]),
+    profile(
+      [
+        [2.28, 0.3, 0.27, -0.1],
+        [2.42, 0.262, 0.24, -0.12],
+        [2.58, 0.245, 0.228, -0.15],
+        [2.74, 0.25, 0.232, -0.17],
+      ],
+      32,
+      3,
+    ),
     skin,
   );
-  const collar = new THREE.Mesh(
-    profile([
-      [2.325, 0.34, 0.3, -0.1],
-      [2.35, 0.345, 0.305, -0.1],
-      [2.49, 0.241, 0.23, -0.12],
-      [2.5, 0.221, 0.211, -0.12],
-    ]),
-    shirt,
-  );
+  neck.castShadow = true;
+  const collar = new THREE.Mesh(crewNeck(), shirt);
   body.add(neck, collar);
   // Thighs in dark trousers, along the seat towards the desk (in world
   // space, so they stay put when he leans).
@@ -469,7 +437,7 @@ export function buildPerson(): Person {
     return {
       side,
       rig,
-      shoulderLocal: new THREE.Vector3(side * 0.82, 2.035, -0.06),
+      shoulderLocal: new THREE.Vector3(side * 0.775, 2.02, -0.04),
       homes,
       anchorHome,
       anchorLocal,

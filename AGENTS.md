@@ -177,8 +177,16 @@ The home is also the now page: `/now` redirects to `/#now`.
   1:1.
 - The boot and inception share Rodrigo’s seated model in
   `src/lib/home/boot-person.ts`. Keep body-reference photos private.
-  Each arm is one skinned mesh (`person-arm.ts`: sleeve, forearm, twist
-  bone, a palm and three-bone fingers) driven by two-bone IK, with finger IK
+  He is lean and athletic (V-taper, rounded shoulders, slim waist), olive
+  tan, with dark curly hair on top over a short skin fade, in a fitted
+  off-white crew-neck T-shirt. Surfaces come from smooth curves in
+  `person-geometry.ts` (`spline()`; `profile()` takes a subdivision count),
+  never rings joined by straight lines, which showed as creases. The
+  deltoid is the top of each sleeve (a flattened dome), so the torso stays
+  narrower than the shoulder joints. Curls are one instanced mesh with no
+  shadow; keep the figure near its ~60k-triangle hair budget.
+  Each arm is one skinned mesh (`person-arm.ts`: sleeve, upper arm, forearm,
+  twist bone, a palm and three-bone fingers) driven by two-bone IK, with finger IK
   landing each fingertip on its key. The resting pose and the key-to-finger
   map read the keyboard's world positions from constants at the top of
   `boot-person.ts`; update them if the keyboard moves. The nearer hand
