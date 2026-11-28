@@ -12,7 +12,7 @@ import { aliasFor, runLine } from "./shell/run";
 import type { Screen } from "./shell/run";
 import type { AskTurn, Host, Shell } from "./shell/types";
 import { HOME } from "./shell/vfs";
-import { ttyDataSchema } from "./tty-data";
+import { isTtyData } from "./tty-data";
 import type { TtyData } from "./tty-data";
 
 const HISTORY_KEY = "rgo:tty-history";
@@ -71,8 +71,7 @@ async function loadData(): Promise<TtyData | null> {
   loading ??= fetch("/api/tty.json")
     .then((response) => (response.ok ? response.json() : null))
     .then((json) => {
-      const parsed = ttyDataSchema.safeParse(json);
-      data = parsed.success ? parsed.data : null;
+      data = isTtyData(json) ? json : null;
       return data;
     })
     .catch(() => null);

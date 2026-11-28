@@ -1,6 +1,8 @@
 // Where the visitor roughly is (city level, by IP via geojs), shared by the
 // /now globe and map so the lookup runs once per page.
 import { CONSTANTS } from "../../data/socials";
+import { isJsonNumber, isJsonObject, isJsonString } from "../json";
+import type { JsonValue } from "../json";
 
 export interface Point {
   lat: number;
@@ -23,21 +25,27 @@ interface Geo {
   country?: string;
 }
 
-function optionalString(value: unknown): string | undefined {
-  return typeof value === "string" ? value : undefined;
+function optionalString(value: JsonValue): string | undefined {
+  return isJsonString(value) ? value : undefined;
 }
 
-function toGeo(value: unknown): Geo | null {
-  if (typeof value !== "object" || value === null) return null;
-  // geojs sends coordinates as strings.
-  const latitude = Number(Reflect.get(value, "latitude"));
-  const longitude = Number(Reflect.get(value, "longitude"));
-  if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return null;
+/** geojs sends coordinates as strings; accept numbers too. */
+function coordinate(value: JsonValue): number | null {
+  if (!isJsonString(value) && !isJsonNumber(value)) return null;
+  const number = Number(value);
+  return Number.isFinite(number) ? number : null;
+}
+
+function toGeo(json: JsonValue): Geo | null {
+  if (!isJsonObject(json)) return null;
+  const latitude = coordinate(json.latitude);
+  const longitude = coordinate(json.longitude);
+  if (latitude === null || longitude === null) return null;
   return {
     latitude,
     longitude,
-    city: optionalString(Reflect.get(value, "city")),
-    country: optionalString(Reflect.get(value, "country")),
+    city: optionalString(json.city),
+    country: optionalString(json.country),
   };
 }
 

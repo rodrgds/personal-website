@@ -4,6 +4,8 @@
 // `data-no-link-fx`; links that already peek something keep their own. A row
 // that should still preview (the uses tree, with its logos) opts back in with
 // `data-link-peek`. While a preview loads, the link shows a progress cursor.
+import { isJsonObject, isJsonString } from "../json";
+import type { JsonValue } from "../json";
 import { peekAt } from "./peek";
 
 const DWELL_MS = 120;
@@ -18,20 +20,18 @@ interface Preview {
   image?: string;
 }
 
-function optionalString(value: unknown): string | undefined {
-  return typeof value === "string" ? value : undefined;
+function optionalString(value: JsonValue): string | undefined {
+  return isJsonString(value) ? value : undefined;
 }
 
-function toPreview(value: unknown): Preview | null {
-  if (typeof value !== "object" || value === null) return null;
-  const domain: unknown = Reflect.get(value, "domain");
-  if (typeof domain !== "string") return null;
+function toPreview(json: JsonValue): Preview | null {
+  if (!isJsonObject(json) || !isJsonString(json.domain)) return null;
   return {
-    domain,
-    handle: optionalString(Reflect.get(value, "handle")),
-    title: optionalString(Reflect.get(value, "title")),
-    description: optionalString(Reflect.get(value, "description")),
-    image: optionalString(Reflect.get(value, "image")),
+    domain: json.domain,
+    handle: optionalString(json.handle),
+    title: optionalString(json.title),
+    description: optionalString(json.description),
+    image: optionalString(json.image),
   };
 }
 

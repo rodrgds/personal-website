@@ -27,7 +27,7 @@ function prefetchOnIdle(): void {
   const start = (): void => void load().catch(() => undefined);
   if ("requestIdleCallback" in window)
     window.requestIdleCallback(start, { timeout: 4000 });
-  else window.setTimeout(start, 2000);
+  else globalThis.setTimeout(start, 2000);
 }
 
 export function mountTty(): void {
