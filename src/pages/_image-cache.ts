@@ -4,7 +4,9 @@
 // cached response never goes stale; the cache is bounded by total bytes and
 // evicts the least recently used entry first.
 import type { APIRoute } from "astro";
-import { GET as renderImage } from "astro/assets/endpoint/generic";
+// The Node adapter's own endpoint reads source images from disk; the
+// generic one would fetch them over HTTP from the public origin.
+import { GET as renderImage } from "astro/assets/endpoint/node";
 
 const MAX_BYTES = 96 * 1024 * 1024;
 
