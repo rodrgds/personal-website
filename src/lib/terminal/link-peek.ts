@@ -4,22 +4,36 @@
 // `data-no-link-fx`; links that already peek something keep their own. A row
 // that should still preview (the uses tree, with its logos) opts back in with
 // `data-link-peek`. While a preview loads, the link shows a progress cursor.
-import { z } from "astro/zod";
 import { peekAt } from "./peek";
 
 const DWELL_MS = 120;
 const SKIP =
   "nav, button, astro-island, dialog, .tty, [data-no-link-fx], [data-peek-title], [data-peek-image], [data-peek-images], [data-peek-scene]";
 
-const previewSchema = z.object({
-  domain: z.string(),
-  handle: z.string().optional(),
-  title: z.string().optional(),
-  description: z.string().optional(),
-  image: z.string().optional(),
-});
+interface Preview {
+  domain: string;
+  handle?: string;
+  title?: string;
+  description?: string;
+  image?: string;
+}
 
-type Preview = z.infer<typeof previewSchema>;
+function optionalString(value: unknown): string | undefined {
+  return typeof value === "string" ? value : undefined;
+}
+
+function toPreview(value: unknown): Preview | null {
+  if (typeof value !== "object" || value === null) return null;
+  const domain: unknown = Reflect.get(value, "domain");
+  if (typeof domain !== "string") return null;
+  return {
+    domain,
+    handle: optionalString(Reflect.get(value, "handle")),
+    title: optionalString(Reflect.get(value, "title")),
+    description: optionalString(Reflect.get(value, "description")),
+    image: optionalString(Reflect.get(value, "image")),
+  };
+}
 
 const cache = new Map<string, Promise<Preview | null>>();
 let timer = 0;
@@ -51,7 +65,7 @@ function load(href: string): Promise<Preview | null> {
     })
       .then(async (response) =>
         response.ok
-          ? (previewSchema.safeParse(await response.json()).data ?? null)
+          ? toPreview(await response.json())
           : null,
       )
       .catch(() => null);

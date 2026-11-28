@@ -1,6 +1,5 @@
 // Where the visitor roughly is (city level, by IP via geojs), shared by the
 // /now globe and map so the lookup runs once per page.
-import { z } from "astro/zod";
 import { CONSTANTS } from "../../data/socials";
 
 export interface Point {
@@ -17,12 +16,30 @@ export interface Visitor extends Point {
 
 export const HOME: Point = CONSTANTS.LOCATION;
 
-const geoSchema = z.object({
-  latitude: z.coerce.number(),
-  longitude: z.coerce.number(),
-  city: z.string().optional(),
-  country: z.string().optional(),
-});
+interface Geo {
+  latitude: number;
+  longitude: number;
+  city?: string;
+  country?: string;
+}
+
+function optionalString(value: unknown): string | undefined {
+  return typeof value === "string" ? value : undefined;
+}
+
+function toGeo(value: unknown): Geo | null {
+  if (typeof value !== "object" || value === null) return null;
+  // geojs sends coordinates as strings.
+  const latitude = Number(Reflect.get(value, "latitude"));
+  const longitude = Number(Reflect.get(value, "longitude"));
+  if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return null;
+  return {
+    latitude,
+    longitude,
+    city: optionalString(Reflect.get(value, "city")),
+    country: optionalString(Reflect.get(value, "country")),
+  };
+}
 
 export function distanceKm(a: Point, b: Point): number {
   const rad = (deg: number): number => (deg * Math.PI) / 180;
@@ -40,12 +57,12 @@ export function locateVisitor(): Promise<Visitor | null> {
   pending ??= fetch("https://get.geojs.io/v1/ip/geo.json")
     .then(async (response) => {
       if (!response.ok) return null;
-      const parsed = geoSchema.safeParse(await response.json());
-      if (!parsed.success) return null;
-      const point = { lat: parsed.data.latitude, lng: parsed.data.longitude };
+      const geo = toGeo(await response.json());
+      if (!geo) return null;
+      const point = { lat: geo.latitude, lng: geo.longitude };
       return {
         ...point,
-        where: [parsed.data.city, parsed.data.country]
+        where: [geo.city, geo.country]
           .filter(Boolean)
           .join(", ")
           .toLowerCase(),
