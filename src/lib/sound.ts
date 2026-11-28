@@ -11,23 +11,42 @@
 // Never: hover, scrolling, vim motions, automatic changes (the life.exe
 // timer, live clocks, refreshes) or anything that streams. Sound is on by
 // default, stored per browser, and the footer toggle turns it off.
-import {
-  bind,
-  play,
-  setEnabled,
-  setTheme,
-  setVolume,
-  unlock,
-  type PlayOptions,
-  type SoundName,
-} from "cuelume";
+import type { PlayOptions, SoundName } from "cuelume";
 
 const STORAGE_KEY = "rgo-sound-enabled";
 const root = (): HTMLElement => document.documentElement;
 
+type Cuelume = typeof import("cuelume");
+
+// cuelume loads on the first pointerdown or keydown: browsers keep audio
+// locked before a gesture anyway, so earlier pages never download it.
+let engine: Cuelume | null = null;
+let loading: Promise<Cuelume | null> | null = null;
+let queued: Array<{ name: SoundName; options?: PlayOptions; at: number }> = [];
+
+function loadEngine(): Promise<Cuelume | null> {
+  loading ??= import("cuelume")
+    .then((module) => {
+      // Dry and precise, like the keyboard the site pretends to be.
+      module.setTheme("mech");
+      module.setVolume(0.6);
+      module.bind();
+      module.setEnabled(root().dataset.soundEnabled !== "false");
+      engine = module;
+      // Cues asked for during the gesture that triggered the load.
+      const fresh = queued.filter((item) => performance.now() - item.at < 1000);
+      queued = [];
+      for (const item of fresh) module.play(item.name, item.options);
+      return module;
+    })
+    .catch(() => null);
+  return loading;
+}
+
 /** Play a cue; a no-op while sound is off or before the first gesture. */
 export function cue(name: SoundName, options?: PlayOptions): void {
-  play(name, options);
+  if (engine) engine.play(name, options);
+  else if (loading) queued.push({ name, options, at: performance.now() });
 }
 
 function preference(): boolean {
@@ -40,7 +59,7 @@ function preference(): boolean {
 
 function showPreference(enabled: boolean): void {
   root().dataset.soundEnabled = String(enabled);
-  setEnabled(enabled);
+  engine?.setEnabled(enabled);
   const label = enabled ? "Mute interface sounds" : "Turn on interface sounds";
   for (const button of document.querySelectorAll<HTMLElement>(
     "[data-sound-toggle]",
@@ -57,7 +76,9 @@ function toggleSound(): void {
   if (enabled) {
     // Turning sound on is the gesture that may start audio at all.
     showPreference(true);
-    void unlock().then(() => cue("toggle"));
+    void loadEngine()
+      .then((module) => module?.unlock())
+      .then(() => cue("toggle"));
   } else {
     // Let the switch be heard before going quiet.
     cue("toggle", { direction: "back" });
@@ -78,11 +99,14 @@ export function mountSound(): void {
     return;
   }
   mounted = true;
-  // Dry and precise, like the keyboard the site pretends to be.
-  setTheme("mech");
-  setVolume(0.6);
-  bind();
   showPreference(preference());
+  const start = (): void => {
+    document.removeEventListener("pointerdown", start, true);
+    document.removeEventListener("keydown", start, true);
+    void loadEngine();
+  };
+  document.addEventListener("pointerdown", start, true);
+  document.addEventListener("keydown", start, true);
 
   document.addEventListener("click", (event) => {
     const target = event.target instanceof Element ? event.target : null;

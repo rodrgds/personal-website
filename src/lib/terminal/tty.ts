@@ -687,4 +687,3 @@ export function closeTty(): void {
   if (lastFocus instanceof HTMLElement)
     lastFocus.focus({ preventScroll: true });
 }
-

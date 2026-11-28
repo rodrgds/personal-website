@@ -64,9 +64,7 @@ function load(href: string): Promise<Preview | null> {
       headers: { accept: "application/json" },
     })
       .then(async (response) =>
-        response.ok
-          ? toPreview(await response.json())
-          : null,
+        response.ok ? toPreview(await response.json()) : null,
       )
       .catch(() => null);
     cache.set(href, pending);

@@ -62,10 +62,7 @@ export function locateVisitor(): Promise<Visitor | null> {
       const point = { lat: geo.latitude, lng: geo.longitude };
       return {
         ...point,
-        where: [geo.city, geo.country]
-          .filter(Boolean)
-          .join(", ")
-          .toLowerCase(),
+        where: [geo.city, geo.country].filter(Boolean).join(", ").toLowerCase(),
         km: Math.round(distanceKm(HOME, point)),
       };
     })
