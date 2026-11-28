@@ -105,6 +105,9 @@ export async function createBootStage(
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
+  // Checking each shader's log makes the page wait for the GPU to finish
+  // compiling it, which froze the page for seconds on the first frame.
+  renderer.debug.checkShaderErrors = import.meta.env.DEV;
   renderer.setClearColor(new THREE.Color(background), 1);
   renderer.domElement.className = "boot-stage-gl";
   container.append(renderer.domElement);
@@ -288,7 +291,11 @@ export async function createBootStage(
       markShown();
     }
   };
-  frame = requestAnimationFrame(render);
+  // Compile every shader before the first frame, in parallel and off the
+  // main thread where the browser allows; drawing first compiled them one
+  // by one, blocking, and again whenever a new object came into view.
+  await renderer.compileAsync(scene, camera).catch(() => undefined);
+  if (!disposed) frame = requestAnimationFrame(render);
 
   const travel = (
     position: THREE.Vector3,

@@ -220,6 +220,8 @@ async function dream(): Promise<void> {
   renderer.shadowMap.type = THREE.PCFShadowMap;
   // The two renders a frame share one shadow pass (see render()).
   renderer.shadowMap.autoUpdate = false;
+  // Reading shader logs makes the page wait for each compile (boot-stage.ts).
+  renderer.debug.checkShaderErrors = import.meta.env.DEV;
   renderer.setClearColor(0x0e0d0c, 1);
   renderer.domElement.className = "boot-stage-gl";
   container.append(renderer.domElement);
