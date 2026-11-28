@@ -171,18 +171,25 @@ export async function createBootStage(
   object.scale.setScalar(SCREEN_W / SCREEN_WIDTH);
   cssScene.add(object);
 
-  // The real page, at the window's size, laid on the glass. It loads while
-  // the boot runs; its own boot is skipped because this one counts as seen.
+  // The real page, at the window's size, laid on the glass. Its own boot is
+  // skipped because this one counts as seen. Loading it is a whole second
+  // page on this thread, so it starts after the power button, while the
+  // camera only drifts, not during the walk up to the desk.
   const page = document.createElement("iframe");
   page.className = "boot-page";
-  page.src = pageUrl;
   page.title = "rgo.pt";
   page.tabIndex = -1;
   page.setAttribute("aria-hidden", "true");
   page.style.visibility = "hidden";
+  let markLoaded = (): void => {};
   const pageLoaded = new Promise<void>((resolve) => {
-    page.addEventListener("load", () => resolve(), { once: true });
+    markLoaded = resolve;
   });
+  const loadPage = (): void => {
+    if (page.getAttribute("src")) return;
+    page.addEventListener("load", () => markLoaded(), { once: true });
+    page.src = pageUrl;
+  };
   const pageObject = new CSS3DObject(page);
   cssScene.add(pageObject);
   /** World units per CSS pixel, so the page covers the glass. */
@@ -356,6 +363,7 @@ export async function createBootStage(
       room.turbo.color.set(0xffffff);
       await wait(280);
       container.dataset.boot = "running";
+      loadPage();
       room.glow.intensity = 0.45;
       // Drift closer over the shoulder while it boots.
       void travel(
@@ -379,6 +387,7 @@ export async function createBootStage(
       if (!next) room.diskLed.emissive.set(0x000000);
     },
     async showPage() {
+      loadPage();
       // Give a slow first load a moment, then go on regardless.
       await Promise.race([pageLoaded, wait(2500)]);
       page.style.visibility = "visible";
