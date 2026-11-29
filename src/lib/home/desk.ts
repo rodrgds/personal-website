@@ -188,44 +188,8 @@ async function build(): Promise<Desk | null> {
   hint.textContent = "pinch to move · esc to go back in";
   container.append(focusButton, hint);
 
-  // The room with the computer on.
-  const room = await buildRoom(accent);
-  const { scene } = room;
-  scene.fog = new THREE.Fog(new THREE.Color(VOID), 8, 18);
-  for (const led of room.powerLeds) {
-    led.color.set(0x8fd14f);
-    led.emissive.set(0x5fbf2a);
-    led.emissiveIntensity = 1.6;
-  }
-  room.turbo.color.set(0xffffff);
-  room.glow.intensity = 0.45;
-
-  // The glass: a hole the page shows through, and the tube's sheen on top.
-  const hole = new THREE.Mesh(
-    new THREE.PlaneGeometry(SCREEN_W + 0.03, SCREEN_H + 0.03),
-    new THREE.MeshBasicMaterial({
-      color: 0x000000,
-      opacity: 0,
-      transparent: true,
-      blending: THREE.NoBlending,
-    }),
-  );
-  hole.position.set(0, SCREEN_Y, SCREEN_Z);
-  hole.renderOrder = 1;
-  const glass = new THREE.Mesh(
-    new THREE.PlaneGeometry(SCREEN_W, SCREEN_H),
-    new THREE.MeshBasicMaterial({
-      map: glassTexture(),
-      transparent: true,
-      depthWrite: false,
-      opacity: 0.6,
-    }),
-  );
-  glass.position.set(0, SCREEN_Y, SCREEN_Z + 0.004);
-  glass.renderOrder = 2;
-  scene.add(hole, glass);
-
-  // The live page.
+  // Start loading the live page right away so it fetches and parses in
+  // parallel with building the 3D room.
   const startUrl = location.href;
   const startScroll = window.scrollY;
   const page = document.createElement("iframe");
@@ -241,6 +205,11 @@ async function build(): Promise<Desk | null> {
   const inside: Pose = pose(
     [0, SCREEN_Y, SCREEN_Z + 2],
     [0, SCREEN_Y, SCREEN_Z],
+  );
+  /** zoom 1: always behind `inside` even on narrow windows, so opening never zooms in. */
+  const monitorShot: Pose = pose(
+    [SHOTS[0].pos.x, SHOTS[0].pos.y, SHOTS[0].pos.z],
+    [SHOTS[0].look.x, SHOTS[0].look.y, SHOTS[0].look.z],
   );
   let windowLayout = true;
 
@@ -279,14 +248,93 @@ async function build(): Promise<Desk | null> {
       (height * scale) / (2 * Math.tan(THREE.MathUtils.degToRad(FOV / 2)));
     inside.pos.set(0, centreY, SCREEN_Z + distance);
     inside.look.set(0, centreY, SCREEN_Z);
+    monitorShot.pos.set(
+      SHOTS[0].pos.x,
+      SHOTS[0].pos.y,
+      Math.max(SHOTS[0].pos.z, inside.pos.z + 0.6),
+    );
   };
   layout();
+  camera.position.copy(inside.pos);
+  camera.lookAt(inside.look);
+  // The first CSS render puts the iframe in the document, starting its load
+  // immediately while buildRoom() runs.
+  css.render(cssScene, camera);
+
+  let pageShown = false;
+  let resolveReady = (): void => {};
+  const pageReady = new Promise<void>((resolve) => {
+    resolveReady = resolve;
+  });
+  const syncStartScroll = (): void => {
+    const view = page.contentWindow;
+    if (!view || pageShown) return;
+    view.scrollTo(0, startScroll);
+  };
+  page.addEventListener(
+    "desk-ready",
+    () => {
+      syncStartScroll();
+      resolveReady();
+    },
+    { once: true },
+  );
+  page.addEventListener(
+    "load",
+    () => {
+      syncStartScroll();
+      resolveReady();
+    },
+    { once: true },
+  );
+
+  // The room with the computer on.
+  const room = await buildRoom(accent);
+  const { scene } = room;
+  scene.fog = new THREE.Fog(new THREE.Color(VOID), 8, 18);
+  for (const led of room.powerLeds) {
+    led.color.set(0x8fd14f);
+    led.emissive.set(0x5fbf2a);
+    led.emissiveIntensity = 1.6;
+  }
+  room.turbo.color.set(0xffffff);
+  room.glow.intensity = 0.45;
+
+  // The glass: a hole the page shows through, and the tube's sheen on top.
+  const hole = new THREE.Mesh(
+    new THREE.PlaneGeometry(SCREEN_W + 0.03, SCREEN_H + 0.03),
+    new THREE.MeshBasicMaterial({
+      color: 0x000000,
+      opacity: 0,
+      transparent: true,
+      blending: THREE.NoBlending,
+    }),
+  );
+  hole.position.set(0, SCREEN_Y, SCREEN_Z);
+  hole.renderOrder = 1;
+  const glass = new THREE.Mesh(
+    new THREE.PlaneGeometry(SCREEN_W, SCREEN_H),
+    new THREE.MeshBasicMaterial({
+      map: glassTexture(),
+      transparent: true,
+      depthWrite: false,
+      opacity: 0.6,
+    }),
+  );
+  glass.position.set(0, SCREEN_Y, SCREEN_Z + 0.004);
+  glass.renderOrder = 2;
+  scene.add(hole, glass);
 
   const shotAt = (zoom: number, out: Pose): void => {
     const z = clamp(zoom, 0, MAX_ZOOM);
     const index = Math.min(MAX_ZOOM - 1, Math.floor(z));
-    const from = index === 0 ? inside : (SHOTS[index - 1] ?? inside);
-    const to = SHOTS[index] ?? inside;
+    const from =
+      index === 0
+        ? inside
+        : index === 1
+          ? monitorShot
+          : (SHOTS[index - 1] ?? inside);
+    const to = index === 0 ? monitorShot : (SHOTS[index] ?? inside);
     const t = smooth(z - index);
     out.pos.lerpVectors(from.pos, to.pos, t);
     if (index === 1) out.pos.addScaledVector(SWING, Math.sin(Math.PI * t));
@@ -296,9 +344,15 @@ async function build(): Promise<Desk | null> {
   // State.
   let zoom = 0;
   let zoomGoal = 0;
-  let glide: { from: number; to: number; start: number; ms: number } | null =
-    null;
+  let glide: {
+    from: number;
+    to: number;
+    start: number;
+    ms: number;
+    curve: "out" | "inOut";
+  } | null = null;
   let lastPinch = 0;
+  let lastDelta = 0;
   let closing = false;
   let disposed = false;
   let frame = 0;
@@ -336,11 +390,16 @@ async function build(): Promise<Desk | null> {
     if (resolution.update(now, false)) layout();
     if (glide) {
       const t = clamp((now - glide.start) / glide.ms, 0, 1);
-      const k = t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2;
+      const k =
+        glide.curve === "out"
+          ? 1 - (1 - t) ** 3
+          : t < 0.5
+            ? 4 * t ** 3
+            : 1 - (-2 * t + 2) ** 3 / 2;
       zoom = zoomGoal = glide.from + (glide.to - glide.from) * k;
       if (t >= 1) glide = null;
     } else {
-      zoom += (zoomGoal - zoom) * ease(12, dt);
+      zoom += (zoomGoal - zoom) * ease(22, dt);
     }
     // Lay the page out at the glass's shape once away from the 1:1 shot.
     const wantWindow = zoom < WINDOW_LAYOUT_BELOW;
@@ -419,25 +478,33 @@ async function build(): Promise<Desk | null> {
     page.contentWindow?.focus();
   };
   const settle = (): void => {
-    if (closing || glide || performance.now() - lastPinch < 220) return;
-    // Most of the way back to the page goes in; part of the way out lands
-    // on the monitor.
-    if (zoomGoal < 0.45) void focus();
+    if (closing || glide || performance.now() - lastPinch < 140) return;
+    // Only pinching back in past the midpoint returns to the page; pinching
+    // out always settles at least onto the monitor.
+    if (lastDelta < 0 && zoomGoal < 0.45) void focus();
     else if (zoomGoal < REST) zoomGoal = REST;
   };
   let settleTimer = 0;
   const zoomBy = (delta: number): void => {
     if (closing) return;
-    glide = null;
     lastPinch = performance.now();
-    zoomGoal = clamp(zoomGoal + delta, 0, MAX_ZOOM);
+    lastDelta = delta;
+    if (glide) {
+      // Continuing to pinch out during the opening pull-back pushes straight
+      // past the monitor instead of cancelling it near zoom 0.
+      const base = delta > 0 ? Math.max(zoom, glide.to) : zoom;
+      glide = null;
+      zoomGoal = clamp(base + delta, 0, MAX_ZOOM);
+    } else {
+      zoomGoal = clamp(zoomGoal + delta, 0, MAX_ZOOM);
+    }
     window.clearTimeout(settleTimer);
-    settleTimer = window.setTimeout(settle, 240);
+    settleTimer = window.setTimeout(settle, 160);
   };
   const onWheel = (event: WheelEvent): void => {
     if (!event.ctrlKey) return;
     event.preventDefault();
-    zoomBy(event.deltaY * 0.012);
+    zoomBy(event.deltaY * 0.024);
   };
   let gestureScale = 1;
   const onGestureStart = (event: Event): void => {
@@ -447,7 +514,7 @@ async function build(): Promise<Desk | null> {
   const onGestureChange = (event: Event): void => {
     event.preventDefault();
     if (!isGesture(event)) return;
-    zoomBy((gestureScale - event.scale) * 2.2);
+    zoomBy((gestureScale - event.scale) * 3.8);
     gestureScale = event.scale;
   };
 
@@ -494,17 +561,6 @@ async function build(): Promise<Desk | null> {
     [window, "resize", layout, {}],
   ];
 
-  const pageLoaded = new Promise<void>((resolve) => {
-    page.addEventListener(
-      "load",
-      () => {
-        // Start where the visitor is.
-        page.contentWindow?.scrollTo(0, startScroll);
-        resolve();
-      },
-      { once: true },
-    );
-  });
   page.addEventListener("load", bindInner);
 
   const dispose = (): void => {
@@ -512,6 +568,7 @@ async function build(): Promise<Desk | null> {
     disposed = true;
     cancelAnimationFrame(frame);
     window.clearTimeout(settleTimer);
+    page.removeEventListener("load", bindInner);
     unbindInner();
     for (const [target, type, listener, options] of outer)
       target.removeEventListener(type, listener, options);
@@ -526,9 +583,13 @@ async function build(): Promise<Desk | null> {
     current = null;
   };
 
-  const glideTo = (to: number, ms: number): Promise<void> =>
+  const glideTo = (
+    to: number,
+    ms: number,
+    curve: "out" | "inOut" = "out",
+  ): Promise<void> =>
     new Promise((resolve) => {
-      glide = { from: zoom, to, start: performance.now(), ms };
+      glide = { from: zoom, to, start: performance.now(), ms, curve };
       const check = (): void => {
         if (disposed || !glide) resolve();
         else requestAnimationFrame(check);
@@ -540,7 +601,7 @@ async function build(): Promise<Desk | null> {
     if (closing) return;
     closing = true;
     const view = page.contentWindow;
-    await glideTo(0, 900 + 500 * Math.min(1, zoom));
+    await glideTo(0, 340 + 180 * Math.min(1, zoom), "out");
     // The page the visitor reached, where they left it.
     const url = view?.location.href ?? startUrl;
     const scroll = view?.scrollY ?? startScroll;
@@ -558,26 +619,24 @@ async function build(): Promise<Desk | null> {
   };
   focusButton.addEventListener("click", () => void focus());
 
-  // Compile every shader while the page loads, then show the stage at 1:1
-  // over the real page and glide out to the desk.
-  camera.position.copy(inside.pos);
-  camera.lookAt(inside.look);
-  // The first CSS render puts the iframe in the document, which starts it
-  // loading.
-  css.render(cssScene, camera);
+  // Compile every shader while the page finishes loading, then show the stage
+  // at 1:1 over the real page and pull back briskly to the desk.
   await Promise.all([
     renderer.compileAsync(scene, camera).catch(() => undefined),
-    Promise.race([pageLoaded, new Promise((r) => window.setTimeout(r, 4000))]),
+    Promise.race([pageReady, new Promise((r) => window.setTimeout(r, 2000))]),
   ]);
   if (disposed) return null;
+  syncStartScroll();
+  bindInner();
   for (const [target, type, listener, options] of outer)
     target.addEventListener(type, listener, options);
   root.style.overflow = "hidden";
   root.dataset.desk = "on";
+  pageShown = true;
   frame = requestAnimationFrame(render);
   container.style.visibility = "visible";
   page.contentWindow?.focus();
-  void glideTo(REST, 1600);
+  void glideTo(REST, 520, "out");
 
   return {
     zoom: zoomBy,

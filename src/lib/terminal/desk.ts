@@ -40,7 +40,10 @@ function nudge(amount: number): void {
   if (now - pendingAt > 400) pending = 0;
   pending += amount;
   pendingAt = now;
-  if (pending > 18) {
+  // Start fetching the 3D module on the first pinch-out tick so it is already
+  // in flight by the time the threshold is crossed.
+  if (!reducedMotion()) loading ??= import("../home/desk");
+  if (pending > 8) {
     pending = 0;
     openDesk();
   }

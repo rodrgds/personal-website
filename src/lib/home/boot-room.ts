@@ -660,6 +660,9 @@ async function placeComputer(scene: THREE.Scene): Promise<void> {
 
 export async function buildRoom(accent: string): Promise<Room> {
   const scene = new THREE.Scene();
+  // Fetch and decode pc.glb in parallel with building the desk, floor and
+  // Rodrigo so the scene is ready sooner.
+  const computer = placeComputer(scene);
   const keys = new Map<string, THREE.Object3D>();
   const shell = plastic(BEIGE, 0.55);
   shell.side = THREE.DoubleSide;
@@ -701,9 +704,8 @@ export async function buildRoom(accent: string): Promise<Room> {
   const person = buildPerson();
   scene.add(person.group);
 
-  // The computer (a model), plus the bits the boot drives: a power button
-  // and LED on the left of the system unit, and a disk light by the drive.
-  await placeComputer(scene);
+  // The bits on the PC the boot drives: a power button and LED on the left
+  // of the system unit, and a disk light by the drive.
   const powerButton = new THREE.Mesh(
     new THREE.CylinderGeometry(0.045, 0.045, 0.03, 24),
     shellDark,
@@ -971,6 +973,8 @@ export async function buildRoom(accent: string): Promise<Room> {
   const glow = new THREE.PointLight(new THREE.Color(accent), 0, 4.5, 1.6);
   glow.position.set(0, SCREEN_Y, SCREEN_Z + 0.7);
   scene.add(glow);
+
+  await computer;
 
   return {
     scene,
