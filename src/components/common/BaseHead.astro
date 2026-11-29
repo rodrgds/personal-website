@@ -17,6 +17,48 @@ const { title, description, image = "" } = Astro.props;
 
 <script is:inline>
   (() => {
+    // Inside a CSS3DRenderer iframe (desk mode, boot), Blink/WebKit fail to
+    // project implicit-root (top-viewport) IntersectionObservers across the
+    // parent's preserve-3d / perspective / matrix3d transforms, keeping
+    // client:visible islands (like the activity graph) unhydrated. Defaulting
+    // root to this iframe's own document evaluates visibility against the
+    // monitor's viewport instead.
+    if (
+      window.self !== window.top &&
+      "IntersectionObserver" in window &&
+      !window.__rgoFrameIoPatched
+    ) {
+      window.__rgoFrameIoPatched = true;
+      const NativeIO = window.IntersectionObserver;
+      window.IntersectionObserver = class FrameIntersectionObserver extends (
+        NativeIO
+      ) {
+        constructor(callback, options) {
+          super(
+            callback,
+            options && options.root != null
+              ? options
+              : { ...options, root: document },
+          );
+        }
+      };
+
+      const signalReady = () => {
+        try {
+          window.frameElement?.dispatchEvent(new Event("desk-ready"));
+        } catch {
+          // Cross-origin embeds do not expose frameElement.
+        }
+      };
+      if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", signalReady, {
+          once: true,
+        });
+      } else {
+        signalReady();
+      }
+    }
+
     const STORAGE_KEY = "rgo-theme";
     const root = document.documentElement;
     const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
