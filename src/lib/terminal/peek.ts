@@ -11,10 +11,12 @@
 // link-peek.ts shows external links' previews through peekAt(). Styles live
 // in global.css (.peek). Hover-capable pointers only.
 import type { InkRenderer as InkRendererType, InkScene } from "../home/ink";
-import { onHover } from "./hover";
+import { onHover, pointerPosition } from "./hover";
 
 const SELECTOR =
   "[data-peek-tip], [data-peek-image], [data-peek-images], [data-peek-scene], [data-peek-title]";
+
+type PeekFormat = "poster" | "cover" | "wide";
 
 /** What a peek shows; read from a trigger's data attributes or passed in. */
 export interface PeekContent {
@@ -47,7 +49,7 @@ function createView(): PeekView {
   const root = document.createElement("div");
   root.className = "peek";
   root.setAttribute("aria-hidden", "true");
-  root.innerHTML = `<div class="peek-bar"><span class="peek-label"></span></div><div class="peek-media"><img alt="" decoding="async"><canvas></canvas><div class="peek-grid"></div></div><div class="peek-text"><p class="peek-title"></p><p class="peek-meta"></p><p class="peek-rating"></p><p class="peek-body"></p><ul class="peek-episodes" aria-label="Favorite episodes"></ul></div>`;
+  root.innerHTML = `<div class="peek-bar"><span class="peek-label"></span></div><div class="peek-media"><img alt=""><canvas></canvas><div class="peek-grid"></div></div><div class="peek-text"><p class="peek-title"></p><p class="peek-meta"></p><p class="peek-rating"></p><p class="peek-body"></p><ul class="peek-episodes" aria-label="Favorite episodes"></ul></div>`;
   document.body.append(root);
   const pick = <T extends Element>(selector: string): T => {
     const element = root.querySelector<T>(selector);
@@ -76,6 +78,15 @@ let started = 0;
 let pointerX = 0;
 let pointerY = 0;
 let active: HTMLElement | null = null;
+let loadId = 0;
+const formatCache = new Map<string, PeekFormat>();
+
+function syncPointer(): void {
+  const pos = pointerPosition();
+  if (!pos) return;
+  pointerX = pos.x;
+  pointerY = pos.y;
+}
 
 function ensureView(): PeekView {
   if (!view || !document.body.contains(view.root)) {
@@ -141,24 +152,26 @@ function fromDataset(trigger: HTMLElement): PeekContent {
 }
 
 /** A poster (taller than wide), a cover (about square) or anything wider. */
-function formatOf(image: HTMLImageElement): "poster" | "cover" | "wide" {
+function formatOf(image: HTMLImageElement): PeekFormat {
   const ratio = image.naturalHeight / Math.max(1, image.naturalWidth);
   return ratio > 1.15 ? "poster" : ratio >= 0.87 ? "cover" : "wide";
 }
 
 function show(trigger: HTMLElement, content: PeekContent): void {
   const target = ensureView();
+  syncPointer();
   // A modal <dialog> renders in the top layer, above everything else, so the
   // card has to live inside it to be seen.
   const host = trigger.closest("dialog[open]") ?? document.body;
   if (target.root.parentElement !== host) host.append(target.root);
   active = trigger;
+  const token = ++loadId;
   const pictures = content.images ?? [];
   const gallery = pictures.length > 1;
   const image = content.image ?? (gallery ? undefined : pictures[0]);
   const isScene = Boolean(content.scene);
   const title = content.tip ?? content.title;
-  target.root.dataset.kind = content.tip
+  const kind = content.tip
     ? "tip"
     : isScene
       ? "scene"
@@ -167,9 +180,7 @@ function show(trigger: HTMLElement, content: PeekContent): void {
         : title
           ? "card"
           : "image";
-  target.root.dataset.hasMedia = String(
-    !content.tip && (Boolean(image) || gallery || isScene),
-  );
+  target.root.dataset.kind = kind;
   target.grid.dataset.count = String(Math.min(4, pictures.length));
   target.grid.replaceChildren(
     ...(gallery ? pictures.slice(0, 4) : []).map((src) => {
@@ -187,21 +198,51 @@ function show(trigger: HTMLElement, content: PeekContent): void {
     (isScene
       ? "porto.map"
       : (title ?? trigger.textContent ?? "").trim().toLowerCase());
-  target.image.removeAttribute("src");
+  target.image.onload = null;
+  target.image.onerror = null;
   delete target.root.dataset.format;
+
+  // Never display a single image before its format is known: showing it
+  // unformatted first renders square covers and posters at full card width
+  // before snapping down once load fires (especially visible when scrolling
+  // across items while the peek is already at opacity 1).
+  let imageReady = false;
   if (image && !content.tip) {
-    // The layout follows the picture's format, known once it loads; the size
-    // changes then, so place the card again.
-    target.image.onload = () => {
-      target.root.dataset.format = formatOf(target.image);
-      place();
-    };
-    target.image.onerror = () => {
-      target.root.dataset.hasMedia = "false";
-      place();
-    };
-    target.image.src = image;
+    if (target.image.getAttribute("src") !== image) {
+      target.image.removeAttribute("src");
+      target.image.src = image;
+    }
+    if (target.image.complete && target.image.naturalWidth > 0) {
+      const format = formatOf(target.image);
+      formatCache.set(image, format);
+      target.root.dataset.format = format;
+      imageReady = true;
+    } else {
+      const cached = formatCache.get(image);
+      if (cached) target.root.dataset.format = cached;
+      target.image.onload = () => {
+        if (token !== loadId || target.image.naturalWidth === 0) return;
+        const format = formatOf(target.image);
+        formatCache.set(image, format);
+        target.root.dataset.format = format;
+        target.root.dataset.hasMedia = "true";
+        target.root.dataset.visible = "true";
+        place();
+      };
+      target.image.onerror = () => {
+        if (token !== loadId) return;
+        target.root.dataset.hasMedia = "false";
+        if (kind === "image") hide();
+        else place();
+      };
+    }
+  } else {
+    target.image.removeAttribute("src");
   }
+  target.root.dataset.hasMedia = String(
+    !content.tip && (imageReady || gallery || isScene),
+  );
+
   target.title.textContent = title ?? "";
   target.meta.textContent = content.meta ?? "";
   const rating = content.rating ?? 0;
@@ -217,7 +258,10 @@ function show(trigger: HTMLElement, content: PeekContent): void {
   );
   stopScene();
   if (isScene) void startScene(target);
-  target.root.dataset.visible = "true";
+  // A pure-image peek waits until its picture is ready so it appears at its
+  // true aspect width instead of flashing an empty full-width frame.
+  target.root.dataset.visible =
+    kind === "image" && !imageReady ? "false" : "true";
   place();
 }
 
@@ -228,9 +272,14 @@ export function peekAt(trigger: HTMLElement, content: PeekContent): void {
 }
 
 function hide(): void {
+  loadId += 1;
   active = null;
   stopScene();
-  if (view) view.root.dataset.visible = "false";
+  if (view) {
+    view.image.onload = null;
+    view.image.onerror = null;
+    view.root.dataset.visible = "false";
+  }
 }
 
 export function mountPeek(): void {

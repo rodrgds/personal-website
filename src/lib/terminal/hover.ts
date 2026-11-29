@@ -55,6 +55,14 @@ function mount(): void {
     capture: true,
     passive: true,
   });
+  document.addEventListener("astro:before-swap", () => {
+    current = null;
+  });
+}
+
+/** Last known viewport coordinates of a hovering pointer, if any. */
+export function pointerPosition(): { x: number; y: number } | null {
+  return point;
 }
 
 /** Call `listener` whenever the element under the pointer changes. */
