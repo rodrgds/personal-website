@@ -287,8 +287,21 @@ body > footer {
   margin-inline: auto;
 }
 
+/* Short pages (404) still fill the window, with the status line at the bottom. */
+body {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+
 body > main {
+  flex: 1 0 auto;
   min-height: 45vh;
+}
+
+body > header,
+body > footer {
+  flex: none;
 }
 
 body:has(.favorites-container) > main,
