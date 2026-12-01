@@ -1,0 +1,182 @@
+import {
+  Chapter,
+  Cols,
+  Frame,
+  Notes,
+  Part,
+  Slide,
+  Step,
+  Topo,
+} from "../../../components/features/slides";
+import { staged } from "./net";
+
+export const FULL = staged({ net70: 0, tux73: 0, tux74: 0, net71: 0, tux72: 0, rc: 0, net1: 0, ftp: 0, labgw: 0 });
+
+<Part title="Fim">
+<Chapter title="Tudo junto" label="Fim">
+
+<Slide title="Cinco tabelas">
+
+## Cinco tabelas, cinco traduções
+
+<table class="map-table">
+<thead><tr><th>tabela</th><th>traduz</th><th>enche-se com</th><th>ver</th></tr></thead>
+<tbody>
+<tr data-show="1" data-fx="up"><td>**DNS**</td><td>nome → IP</td><td>pergunta por UDP 53</td><td>`resolv.conf`</td></tr>
+<tr data-show="2" data-fx="up"><td>**encaminhamento**</td><td>rede → próximo salto</td><td>`ifconfig`, `route add`</td><td>`route -n`</td></tr>
+<tr data-show="3" data-fx="up"><td>**ARP**</td><td>IP → MAC</td><td>ARP request / reply</td><td>`arp -a`</td></tr>
+<tr data-show="4" data-fx="up"><td>**MAC** (switch)</td><td>MAC → porta</td><td>MAC de **origem**</td><td>`host print`</td></tr>
+<tr data-show="5" data-fx="up"><td>**NAT**</td><td>IP:porta dentro ↔ fora</td><td>o 1.º pacote que sai</td><td>`connection print`</td></tr>
+</tbody>
+</table>
+
+<Notes>
+
+Antes do último exemplo, o resumo de tudo. Se tivesse de resumir o Lab 2 num slide, era este: a rede funciona com cinco tabelas, e cada uma traduz uma coisa noutra. Já as vimos todas; aqui estão pela ordem em que um pacote as usa.
+
+**[→]** O DNS traduz um nome, como ftp.netlab.fe.up.pt, num endereço IP. **[→]** A tabela de encaminhamento diz, para um destino, a quem entregar o pacote a seguir e por que interface. **[→]** O ARP traduz o IP desse próximo salto no seu endereço MAC, que é o que vai no cabeçalho Ethernet. **[→]** O switch tem a sua própria tabela, de MAC para porta, que aprende sozinho a partir dos endereços de origem. **[→]** E o router com NAT guarda que ligação interna corresponde a cada porta externa, para conseguir devolver as respostas.
+
+Nas perguntas do teste, metade do trabalho é saber que tabela é consultada e por quem.
+
+</Notes>
+</Slide>
+
+<Slide title="A viagem completa">
+
+## Tudo junto: o 1.º SYN do `download`
+
+<Topo
+  height={520}
+  {...FULL}
+  packets={[
+    { at: 2, path: ["tux73", "net70", "tux74"], label: "SYN", color: "orange", stay: true, trail: "2" },
+    { at: 3, path: ["tux74", "net71", "rc"], label: "SYN", color: "orange", stay: true, trail: "3" },
+    { at: 4, path: ["rc", "net1", "ftp"], label: "SYN", color: "orange", stay: true, trail: "4" },
+  ]}
+  notes={[
+    { at: "1-1", x: 30, y: 50, align: "left", text: "<strong>DNS</strong>: ftp.netlab.fe.up.pt<br/>→ `172.16.1.10`", color: "cyan", size: "sm" },
+    { at: "2-2", x: 30, y: 50, align: "left", text: "<strong>tux73</strong>: 172.16.1.0/24<br/>via `.70.254` → ARP", color: "cyan", size: "sm" },
+    { at: "3-3", x: 30, y: 50, align: "left", text: "<strong>tux74</strong>: 172.16.1.0/24<br/>via `.71.254` → ARP", color: "cyan", size: "sm" },
+    { at: "4", x: 30, y: 50, align: "left", text: "<strong>RC</strong>: rede direta, NAT<br/>→ ARP pelo `.1.10`", color: "cyan", size: "sm" },
+  ]}
+/>
+
+<div class="swap">
+<Step at="1-1"><p class="big">Primeiro o nome: `gethostbyname` pergunta ao DNS, por UDP.</p></Step>
+<Step at="2-2"><Frame title="**bridge70**" eth={["tux74.e1", "tux73"]} ip={["tux73", "ftp", 64]} payload={["TCP", "SYN → porta 21"]} /></Step>
+<Step at="3-3"><Frame title="**bridge71** · novo Ethernet, TTL − 1" eth={["rc.e2", "tux74.e2"]} ip={["tux73", "ftp", 63]} payload={["TCP", "SYN → porta 21"]} changed={["eth.dst", "eth.src", "ip.ttl"]} kept={["ip.src", "ip.dst"]} /></Step>
+<Step at="4"><Frame title="**rede do lab** · novo Ethernet, TTL − 1, e o NAT troca a origem" eth={["ftp", "rc.e1"]} ip={["rc.e1", "ftp", 62]} payload={["TCP", "SYN → porta 21"]} changed={["eth.dst", "eth.src", "ip.src", "ip.ttl"]} kept={["ip.dst"]} /></Step>
+</div>
+
+<Notes>
+
+Para fechar, juntamos tudo num só pacote: o primeiro SYN da nossa aplicação, do tux73 para o servidor FTP. Se conseguires explicar este slide de cor, estás pronto para o teste.
+
+**[→]** Antes de qualquer pacote para o servidor, o nome. A aplicação chama o gethostbyname, que pergunta ao servidor DNS e recebe 172.16.1.10.
+
+**[→]** O tux73 consulta a tabela de encaminhamento: para a rede 172.16.1.0 vai pelo .254, o tux74. Faz ARP pelo .254 se não o tiver em cache, e envia: MAC do tux74, IP do servidor, TTL 64. O switch entrega na bridge70.
+
+**[→]** O tux74 consulta a sua tabela: vai pelo RC, no .71.254. ARP pelo RC, e uma trama nova na bridge71: os dois MACs mudaram, o TTL desceu, os IPs são os mesmos.
+
+**[→]** E o RC: a rede do lab está ligada diretamente, por isso faz ARP pelo próprio servidor. Ao sair pela ether1, o NAT troca a origem pelo 172.16.1.79. Novos MACs, TTL 62, e desta vez também um IP diferente.
+
+Em quatro passos usámos as cinco tabelas: DNS, encaminhamento, ARP, a tabela MAC dos switches e a tabela NAT.
+
+</Notes>
+</Slide>
+
+<Slide title="Checklist: camadas 2 e 3">
+
+## Checklist: ligação, ARP e rotas
+
+<Cols columns="1fr 1fr" gap={72}>
+<div>
+
+### Ligação e ARP
+
+- MAC: só na rede local; IP: ponta a ponta
+- Tipo `0x0806` ARP, `0x0800` IP; protocolo 1 ICMP
+- Switch: aprende pela origem, inunda se não sabe
+- Uma bridge = um domínio de broadcast
+- ARP request broadcast, reply unicast, pelo **próximo salto**
+
+</div>
+<div>
+
+### Rotas e routers
+
+- Entrada: rede + máscara → gateway + interface
+- Rotas diretas aparecem com o `ifconfig`
+- Prefixo mais longo ganha; `/0` é a última
+- Router: MACs novos, IPs iguais, TTL − 1
+- Sem `ip_forward=1`, descarta o que não é seu
+
+</div>
+</Cols>
+
+<Notes>
+
+Se só tens dez minutos antes do teste, é aqui. Lê cada linha e confirma que a conseguias explicar em voz alta.
+
+Ligação e ARP. O MAC só vale dentro da rede local e o IP de ponta a ponta. Os campos que dizem o que vem dentro de cada cabeçalho: o tipo Ethernet e o protocolo IP. O switch aprende pela origem e inunda quando não conhece o destino, só dentro da bridge. Cada bridge é um domínio de broadcast. E o ARP: pedido em broadcast, resposta em unicast, sempre pelo próximo salto, que pode ser o gateway.
+
+Rotas. O que tem uma entrada, quem cria as rotas diretas, o prefixo mais longo, e a regra do router: cabeçalho Ethernet novo em cada salto, IP igual com o TTL a descer. E o que acontece quando o forwarding está desligado.
+
+</Notes>
+</Slide>
+
+<Slide title="Checklist: ICMP, NAT e aplicação">
+
+## Checklist: ICMP, NAT, DNS e FTP
+
+<Cols columns="1fr 1fr" gap={72}>
+<div>
+
+### ICMP e NAT
+
+- ICMP: erros e controlo do IP; echo 8/0, TTL 11, unreachable 3
+- traceroute: TTL a crescer; o fim é "porta inalcançável"
+- Redirect: sai pela interface por onde entrou
+- Masquerade: origem → IP da ether1 do RC
+- Sem NAT: o pedido chega, a resposta não volta
+
+</div>
+<div>
+
+### DNS, FTP e TCP
+
+- `resolv.conf`; UDP 53; registo A
+- FTP: duas ligações; controlo na 21
+- PASV: porta = p1 × 256 + p2
+- TCP: handshake, ack = próximo byte, FIN
+- cwnd: slow start, +1 por RTT, ÷ 2, timeout → 1
+
+</div>
+</Cols>
+
+<Notes>
+
+ICMP e NAT. Para que serve o ICMP e os tipos que vimos. Como o traceroute usa o TTL e como sabe que chegou. A condição do redirect, e o que muda entre aceitar e ignorar. O que faz o masquerade, e porque é que sem NAT o ping ao servidor fica sem resposta.
+
+DNS, FTP e TCP. Onde se configura o DNS e o que vai nos pacotes. As duas ligações do FTP e a conta do PASV. As fases do TCP e os números de sequência. E as fases do controlo de congestão.
+
+</Notes>
+</Slide>
+
+<Slide layout="title" title="Fim">
+
+# Boa sorte!
+
+<p class="lede">Os slides, as animações e o laboratório de rotas estão em <strong>rgo.pt/slides/rcom-lab2</strong>.</p>
+
+<Notes>
+
+E é isto. Os slides estão em rgo.pt/slides/rcom-lab2: podem voltar às animações, experimentar o laboratório das rotas e o do PASV, fazer zoom e desenhar por cima.
+
+Se o vídeo ajudou, deixa um like, e diz nos comentários o que ficou mais confuso. Boa sorte no mini-teste!
+
+</Notes>
+</Slide>
+
+</Chapter>
+</Part>

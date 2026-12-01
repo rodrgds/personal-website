@@ -1,0 +1,329 @@
+import {
+  Chapter,
+  Cols,
+  Flow,
+  Frame,
+  HexDump,
+  Notes,
+  Part,
+  Quiz,
+  Reveal,
+  Slide,
+  Step,
+  Topo,
+} from "../../../components/features/slides";
+
+export const LAN = [
+  { id: "net70", kind: "bus", x: 840, y: 130, w: 1240, label: "172.16.70.0/24", sub: "bridge70", color: "blue" },
+  { id: "tux73", x: 560, y: 270, label: "tux73", sub: "172.16.70.1\nec:75:0c:c2:3c:ab" },
+  { id: "tux74", x: 1120, y: 270, label: "tux74.e1", sub: "172.16.70.254\nec:75:0c:c2:26:6a" },
+];
+export const LAN_LINKS = [
+  { from: "tux73", to: "net70" },
+  { from: "tux74", to: "net70" },
+];
+
+<Part title="2 · ARP e tramas">
+<Chapter title="Exp. 1 · ARP" label="ARP">
+
+<Slide title="ARP: quem tem este IP?">
+
+## ARP: quem tem o 172.16.70.254?
+
+<Topo
+  height={350}
+  nodes={LAN}
+  links={LAN_LINKS}
+  packets={[
+    { at: 1, path: ["tux73", "net70", "tux74"], label: "ARP ?", color: "yellow" },
+    { at: 2, path: ["tux74", "net70", "tux73"], label: "ARP !", color: "yellow" },
+    { at: 3, path: ["tux73", "net70", "tux74"], label: "ICMP", color: "orange" },
+    { at: 4, path: ["tux74", "net70", "tux73"], label: "ICMP", color: "green" },
+  ]}
+  notes={[
+    { at: 1, x: 1290, y: 270, align: "left", text: "guarda logo:<br/>`.70.1 → 3c:ab`", color: "cyan", size: "sm" },
+    { at: 2, x: 390, y: 270, align: "right", text: "guarda:<br/>`.70.254 → 26:6a`", color: "cyan", size: "sm" },
+  ]}
+/>
+
+<div class="swap">
+<Step at="1-1"><Frame size="sm" title="**ARP request** · broadcast, porque ainda não sabe o MAC" eth={["broadcast", "tux73"]} arp={{ op: "request", sha: "tux73", spa: "tux73", tha: "zero", tpa: "tux74.e1" }} /></Step>
+<Step at="2-2"><Frame size="sm" title="**ARP reply** · unicast, já sabe quem perguntou" eth={["tux73", "tux74.e1"]} arp={{ op: "reply", sha: "tux74.e1", spa: "tux74.e1", tha: "tux73", tpa: "tux73" }} /></Step>
+<Step at="3-3"><Frame title="**ICMP echo request** · agora já há MAC de destino" eth={["tux74.e1", "tux73"]} ip={["tux73", "tux74.e1", 64]} payload={["ICMP", "echo request"]} /></Step>
+<Step at="4"><Frame title="**ICMP echo reply** · sem novo ARP: o tux74 aprendeu no pedido" eth={["tux73", "tux74.e1"]} ip={["tux74.e1", "tux73", 64]} payload={["ICMP", "echo reply"]} /></Step>
+</div>
+
+<Notes>
+
+Para que serve o ARP? Para enviar um pacote IP numa rede Ethernet, é preciso pôr no cabeçalho o MAC de quem o vai receber. O tux73 sabe o IP do tux74, mas não o MAC. O ARP traduz um IP no MAC correspondente, dentro da mesma rede local.
+
+**[→]** O tux73 envia um ARP request: "quem tem o 172.16.70.254? Diz ao 172.16.70.1". Vai em broadcast, MAC de destino tudo a ff, porque não sabe a quem mandar. Dentro da mensagem põe o seu MAC e IP como emissor, e no alvo o IP que procura com o MAC a zeros. E reparem na nota: o tux74, ao receber o pedido, guarda logo o par IP-MAC do tux73.
+
+**[→]** O tux74 responde com um ARP reply, em unicast, diretamente para o tux73: o emissor agora é ele, com o MAC que faltava. O tux73 guarda o par na sua cache ARP.
+
+**[→]** Só agora sai o ping: um ICMP echo request, com o MAC de destino do tux74 e os IPs dos dois. **[→]** E a resposta volta sem mais ARP, porque o tux74 já tinha aprendido o MAC do tux73 com o pedido. Isto aparece nas capturas: um só par de ARPs, mesmo com as tabelas vazias dos dois lados.
+
+</Notes>
+</Slide>
+
+<Slide title="Porquê estes endereços?">
+
+## Porquê estes endereços nos pacotes ARP?
+
+<Reveal>
+
+- O pedido vai para **`ff:ff:ff:ff:ff:ff`**: quem pergunta não sabe o MAC, é isso que procura
+- O **MAC alvo** vai a zeros pela mesma razão; o **IP alvo** é o que se procura
+- A resposta é **unicast**: o pedido trazia o MAC e o IP de quem perguntou
+- O ARP **não tem cabeçalho IP**: os IPs vão dentro da mensagem, e o tipo Ethernet é `0x0806`
+- Só funciona **dentro da mesma rede**: um router não reencaminha ARP
+
+</Reveal>
+
+<Notes>
+
+O guião pergunta quais são os endereços MAC e IP dos pacotes ARP e porquê. O porquê é o que conta.
+
+**[→]** O pedido vai para o MAC de broadcast porque quem pergunta não sabe a quem enviar: é exatamente o que quer descobrir. **[→]** Pela mesma razão, o campo MAC alvo vai a zeros, e o campo IP alvo leva o IP procurado. **[→]** A resposta já pode ser unicast, porque o pedido trazia o MAC e o IP do emissor.
+
+**[→]** Atenção a uma confusão comum: o ARP não vai dentro de IP. Não há cabeçalho IP numa trama ARP. Os IPs que vemos estão dentro da própria mensagem ARP, e o tipo Ethernet é 0806, não 0800. **[→]** E como é um broadcast de camada 2, morre na rede local. Um router nunca o passa para a outra rede. Isto vai ser decisivo quando o destino estiver noutra rede.
+
+</Notes>
+</Slide>
+
+<Slide title="A cache ARP">
+
+## A cache ARP
+
+<Cols columns="1.15fr 1fr" gap={72}>
+<div>
+
+```sh
+$ arp -a
+? (172.16.70.254) at ec:75:0c:c2:26:6a
+  [ether] on if_e1
+$ sudo arp -d 172.16.70.254
+```
+
+<Step at={2}>
+
+<p>As entradas **expiram**. Antes de expirar, o Linux confirma-as com um pedido **unicast**:</p>
+
+</Step>
+
+</div>
+<div>
+
+<Reveal>
+
+- `arp -a` mostra os pares IP → MAC conhecidos, por interface
+- `arp -d` apaga um; o próximo ping começa outra vez com ARP
+
+</Reveal>
+
+</div>
+</Cols>
+
+<Step at={3}>
+
+```text
+tux74 → tux73 (unicast!)  Who has 172.16.70.1? Tell 172.16.70.254
+tux73 → tux74             172.16.70.1 is at ec:75:0c:c2:3c:ab
+```
+
+</Step>
+
+<Notes>
+
+O resultado do ARP fica guardado numa cache, a tabela ARP.
+
+**[→]** Com arp -a vemos as entradas: cada IP com o seu MAC e a interface onde foi aprendido. **[→]** Na experiência 1, o guião pede para as apagar com arp -d antes de capturar. Assim, o primeiro ping começa obrigatoriamente com um ARP, e conseguimos vê-lo no Wireshark. E mesmo sem as apagarmos, as entradas não ficam para sempre: expiram, porque um IP pode mudar de máquina.
+
+**[→]** E há um detalhe que aparece nas nossas capturas e que pode confundir. A meio do ping, o tux74 envia "quem tem o 172.16.70.1?" mas não em broadcast: diretamente para o MAC do tux73. É o Linux a confirmar uma entrada que está a ficar velha. Se virem um ARP request unicast, não é um erro: é uma verificação.
+
+</Notes>
+</Slide>
+
+</Chapter>
+
+<Chapter title="Exp. 1 · dentro de uma trama" label="Tramas">
+
+<Slide title="Uma trama ARP, byte a byte">
+
+## Uma trama ARP, byte a byte
+
+<HexDump
+  hex="ff ff ff ff ff ff ec 75 0c c2 3c ab 08 06 00 01 08 00 06 04 00 01 ec 75 0c c2 3c ab ac 10 46 01 00 00 00 00 00 00 ac 10 46 fe 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00"
+  fields={[
+    { name: "destino", from: 0, len: 6, color: "purple", value: "ff:ff:ff:ff:ff:ff", at: "1-1" },
+    { name: "origem", from: 6, len: 6, color: "purple", value: "ec:75:0c:c2:3c:ab", at: "2-2" },
+    { name: "tipo", from: 12, len: 2, color: "purple", value: "0x0806 → ARP", at: "3-3" },
+    { name: "formato", from: 14, len: 6, color: "yellow", value: "Ethernet, IPv4, 6, 4", quiet: true },
+    { name: "operação", from: 20, len: 2, color: "yellow", value: "1 = request", at: "4-4" },
+    { name: "MAC emissor", from: 22, len: 6, color: "yellow", value: "ec:75:0c:c2:3c:ab", at: "5-5" },
+    { name: "IP emissor", from: 28, len: 4, color: "yellow", value: "ac 10 46 01 = 172.16.70.1", at: "5-5" },
+    { name: "MAC alvo", from: 32, len: 6, color: "orange", value: "00:00:00:00:00:00", at: "6-6" },
+    { name: "IP alvo", from: 38, len: 4, color: "orange", value: "ac 10 46 fe = 172.16.70.254", at: "6-6" },
+    { name: "enchimento", from: 42, len: 18, color: "cyan", value: "18 zeros → 60 bytes", at: "7" },
+  ]}
+/>
+
+<p class="small muted">Capturada no tux74.if_e1: o tux73 pergunta quem tem o 172.16.70.254.</p>
+
+<Notes>
+
+Já sabemos o que o ARP faz; agora vamos abrir uma trama ARP a sério, byte a byte. Esta é da nossa captura, no tux74: o tux73 a perguntar quem tem o 172.16.70.254. São 60 bytes, a cor de cada campo diz a que camada pertence.
+
+**[→]** Os primeiros 6 bytes são o MAC de destino. Tudo a ff: broadcast, porque o tux73 ainda não sabe a quem mandar. **[→]** Os 6 seguintes são o MAC de origem, o do tux73. **[→]** E os bytes 12 e 13 são o tipo: 08 06 quer dizer ARP. É este campo que diz ao recetor o que vem a seguir.
+
+Depois começa a mensagem ARP. **[→]** A operação 1 é um pedido, um request. A resposta teria 2. **[→]** O emissor põe o seu MAC e o seu IP: ac 10 46 01, que em decimal é 172.16.70.1. **[→]** E o alvo: o IP que procura, o .254, e um MAC a zeros, porque é exatamente isso que não sabe.
+
+**[→]** O resto são zeros de enchimento. A mensagem ARP só tem 28 bytes, e com os 14 do cabeçalho Ethernet dá 42. Mas uma trama Ethernet tem de ter pelo menos 64 bytes, 60 mais os 4 do FCS, por isso a placa enche com zeros. Daqui a três slides isto vai responder a uma pergunta do guião.
+
+</Notes>
+</Slide>
+
+<Slide title="Uma trama de ping, byte a byte">
+
+## Uma trama de ping, byte a byte
+
+<HexDump
+  hex="ec 75 0c c2 26 6a ec 75 0c c2 3c ab 08 00 45 00 00 54 ed 67 40 00 40 01 68 1e ac 10 46 01 ac 10 47 01 08 00 87 29 cd 21 00 01 0b 5c 05 6b 00 00"
+  more="… mais 50 bytes de dados do ping"
+  fields={[
+    { name: "MACs", from: 0, len: 12, color: "purple", value: "tux74.e1 ← tux73" },
+    { name: "tipo", from: 12, len: 2, color: "purple", value: "0x0800 → IPv4", at: "1-1" },
+    { name: "versão", from: 14, len: 1, color: "blue", value: "4 · cabeçalho de 20 bytes", at: "2-2" },
+    { name: "comprimento", from: 16, len: 2, color: "blue", value: "0x0054 = 84 bytes", at: "3-3" },
+    { name: "TTL", from: 22, len: 1, color: "blue", value: "64 · cada router tira 1", at: "4-4" },
+    { name: "protocolo", from: 23, len: 1, color: "blue", value: "1 → ICMP", at: "5-5" },
+    { name: "IPs", from: 26, len: 8, color: "blue", value: "172.16.70.1 → 172.16.71.1", at: "6-6" },
+    { name: "ICMP", from: 34, len: 8, color: "orange", value: "tipo 8 = echo request, seq 1", at: "7" },
+    { name: "dados", from: 42, len: 6, color: "green", value: "56 bytes do ping", quiet: true },
+  ]}
+/>
+
+<Notes>
+
+Agora um ping, também da captura do tux74. É o pedido do tux73 para o tux72, e são 98 bytes.
+
+**[→]** O tipo agora é 08 00: IPv4. Por isso o recetor sabe que a seguir vem um cabeçalho IP. **[→]** O primeiro byte do IP, 45, diz versão 4 e um cabeçalho de 5 palavras de 32 bits: 20 bytes. **[→]** O campo comprimento total, 00 54, dá 84: é o tamanho do pacote IP inteiro, cabeçalho mais dados.
+
+**[→]** O TTL, time to live, é 40 em hexadecimal, 64. Cada router por onde o pacote passar tira-lhe um, e se chegar a zero o pacote é descartado. Serve para um pacote perdido num ciclo não circular para sempre. **[→]** E o byte do protocolo diz 1: ICMP. É assim que se sabe que isto é um ping e não TCP ou UDP. **[→]** A seguir vêm os IPs de origem e destino: 172.16.70.1 para 172.16.71.1. Reparem que o destino é o tux72, mesmo que esta trama vá para o MAC do tux74. **[→]** E por fim o cabeçalho ICMP: tipo 8, echo request, com o identificador e o número de sequência.
+
+</Notes>
+</Slide>
+
+<Slide title="ARP, IP ou ICMP?">
+
+## ARP, IP ou ICMP: o que vem a seguir?
+
+<Flow
+  at={1}
+  items={[
+    "Ethernet · tipo|0x0806 ARP · 0x0800 IPv4",
+    "IPv4 · protocolo|1 ICMP · 6 TCP · 17 UDP",
+    "TCP / UDP · porta|21 FTP · 53 DNS · 80 HTTP",
+  ]}
+/>
+
+<Step at={4}>
+
+<p class="big">Nos bytes: **12–13** dizem ARP ou IP. Se for IP, o byte **23** diz ICMP, TCP ou UDP.</p>
+
+</Step>
+
+<Notes>
+
+Isto responde diretamente a uma pergunta do guião: como saber se uma trama recebida é ARP, IP ou ICMP? Chama-se desmultiplexagem: cada cabeçalho tem um campo que diz o que vem dentro dele.
+
+**[→]** No Ethernet é o campo tipo, o EtherType. 0806 é ARP, 0800 é IPv4. **[→]** Se for IP, o campo protocolo do cabeçalho IP diz o que vem dentro: 1 é ICMP, 6 é TCP, 17 é UDP. O UDP é o outro protocolo de transporte: mais simples que o TCP, sem ligação e sem garantias de entrega. O DNS, por exemplo, usa UDP. **[→]** E se for TCP ou UDP, a porta diz a que aplicação se destina: 21 para o FTP, 53 para o DNS, 80 para o HTTP.
+
+**[→]** Em termos de bytes da trama: os bytes 12 e 13 dizem se é ARP ou IP, e se for IP o byte 23 diz se é ICMP. Reparem que o ICMP não tem um EtherType próprio: viaja sempre dentro de IP.
+
+</Notes>
+</Slide>
+
+<Slide title="Comprimento da trama">
+
+## Que comprimento tem uma trama?
+
+<Cols columns="1fr 1fr" gap={96} align="center">
+<div>
+
+<Reveal>
+
+- O cabeçalho Ethernet II **não tem campo de comprimento**: tem o tipo
+- O comprimento vem da camada física, e o Wireshark mostra-o como _Frame length_
+- No IP, o campo **comprimento total** confirma: 84 + 14 = 98
+- Mínimo de 64 bytes com FCS: as tramas curtas levam enchimento
+
+</Reveal>
+
+</div>
+<div>
+
+<Step at={5}>
+
+<p class="huge">42 → 60</p>
+
+<p class="big">O mesmo ARP: 42 bytes no tux73 que o envia, 60 no tux74 que o recebe.</p>
+
+</Step>
+
+</div>
+</Cols>
+
+<Notes>
+
+Outra pergunta do guião: como determinar o comprimento de uma trama recebida?
+
+**[→]** Primeiro, o cabeçalho Ethernet que usamos não tem campo de comprimento. No lugar onde o IEEE 802.3 punha o comprimento, o Ethernet II põe o tipo. **[→]** Quem sabe o comprimento é a placa, que vê onde a trama começa e acaba no meio físico. O Wireshark mostra isso como Frame length. **[→]** Se for IP, há uma confirmação: o campo comprimento total do cabeçalho IP. Num ping são 84 bytes, mais 14 de Ethernet, 98.
+
+**[→]** E há um mínimo: 64 bytes contando com o FCS, ou seja 60 no Wireshark. Uma trama mais curta é enchida com zeros.
+
+**[→]** E isto vê-se nas nossas capturas. O ARP que o tux73 envia aparece com 42 bytes no próprio tux73, porque o Wireshark o apanha antes de a placa o encher. O mesmo ARP, capturado no tux74 que o recebe, tem 60. Se aparecer uma pergunta com estes números, já sabem porquê.
+
+</Notes>
+</Slide>
+
+<Slide title="Loopback">
+
+## A interface de loopback
+
+<Cols columns="1.2fr 1fr" gap={96} align="center">
+<div>
+
+<Reveal>
+
+- Interface virtual `lo`, com o endereço **127.0.0.1**
+- O que lá entra **nunca sai da máquina**: não há placa nem cabo
+- Serve para testar a pilha TCP/IP sem rede, e para ligar cliente e servidor no mesmo computador
+- Está sempre ativa, mesmo com os cabos desligados
+
+</Reveal>
+
+</div>
+<div>
+
+```sh
+$ ping 127.0.0.1
+64 bytes from 127.0.0.1:
+  icmp_seq=1 ttl=64
+  time=0.03 ms
+```
+
+</div>
+</Cols>
+
+<Notes>
+
+A última pergunta da experiência 1: o que é a interface de loopback e porque é importante?
+
+**[→]** É uma interface virtual, chamada lo, com o endereço 127.0.0.1. Na verdade é a rede 127 inteira. **[→]** Tudo o que é enviado para ela volta para a própria máquina sem passar por nenhuma placa. **[→]** Serve para duas coisas: testar se a pilha TCP/IP está a funcionar sem depender da rede, e permitir que um cliente e um servidor na mesma máquina falem por sockets. Foi assim que testámos o nosso cliente FTP contra um servidor local. **[→]** E como não depende de hardware, está sempre ativa.
+
+</Notes>
+</Slide>
+
+</Chapter>
+</Part>

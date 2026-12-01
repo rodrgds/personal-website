@@ -1,0 +1,202 @@
+import {
+  Chapter,
+  CodeSteps,
+  Frame,
+  Notes,
+  Part,
+  Quiz,
+  Slide,
+  Step,
+  Topo,
+} from "../../../components/features/slides";
+import { staged } from "./net";
+
+export const FULL = staged({ net70: 0, tux73: 0, tux74: 0, net71: 0, tux72: 0, rc: 0, net1: 0, ftp: 0, labgw: 0 });
+
+<Part title="6 · NAT">
+<Chapter title="Exp. 4 · router comercial e NAT" label="Exp. 4">
+
+<Slide title="Configurar o RC">
+
+## Configurar o RC pela consola
+
+<CodeSteps steps={["1", "2-3", "4-5", "6-7", "8"]}>
+
+```text
+/interface bridge port remove [find interface=ether2]
+/ip address add address=172.16.71.254/24 interface=ether2
+/ip address add address=172.16.1.79/24 interface=ether1
+/ip route add dst-address=172.16.70.0/24 gateway=172.16.71.253
+/ip route add dst-address=0.0.0.0/0 gateway=172.16.1.254
+/ip firewall nat disable [find where chain=srcnat action=masquerade]
+/ip firewall nat add chain=srcnat action=masquerade out-interface=ether1
+/ip route print
+```
+
+</CodeSteps>
+
+<div class="swap big">
+<Step at="1-1"><p>A ether2 sai da bridge por omissão: o RC tem de **encaminhar**, não comutar</p></Step>
+<Step at="2-2"><p>Um IP em cada rede: bridge71 e rede do lab</p></Step>
+<Step at="3-3"><p>Rota **estática** para a rede 70, e a rota **por omissão**</p></Step>
+<Step at="4-4"><p>NAT: o que sai pela ether1 passa a ter como origem o IP do RC</p></Step>
+<Step at="5"><p>No Linux seria `iptables -t nat -A POSTROUTING -o eth1 -j MASQUERADE`</p></Step>
+</div>
+
+<Notes>
+
+Na experiência 4 entra o router comercial, o MikroTik preto. Configura-se pela consola série, como o switch.
+
+**[→]** Depois do reset, o RC tem as portas 2 a 10 numa bridge, como um switch. A ether2 tem de sair dela, porque queremos que o RC encaminhe pacotes entre redes, e não que os comute.
+
+**[→]** Um IP em cada rede: o .254 na rede 71, pela ether2, e o .79 na rede do laboratório, pela ether1. No guião é 172.16.1.Y9.
+
+**[→]** As rotas. Como se configura uma rota estática num router comercial? Com /ip route add, dst-address e gateway. A primeira é para a rede 70 através do tux74. A segunda é a rota por omissão, 0.0.0.0/0, para o router do laboratório.
+
+**[→]** E o NAT. A configuração de fábrica já traz uma regra de masquerade; desativamo-la e criamos a do guião: na cadeia srcnat, ação masquerade, para o que sai pela ether1. Masquerade quer dizer: troca o IP de origem pelo IP da interface de saída.
+
+**[→]** Para comparar, no Linux o mesmo NAT faz-se com o iptables, na tabela nat, cadeia POSTROUTING.
+
+</Notes>
+</Slide>
+
+<Slide title="NAT ligado">
+
+## NAT ligado: ping ao servidor FTP
+
+<Topo
+  height={520}
+  {...FULL}
+  packets={[
+    { at: 1, path: ["tux73", "net70", "tux74", "net71", "rc"], label: "ICMP", color: "orange", stay: true },
+    { at: 2, path: ["rc", "net1", "ftp"], label: "ICMP", color: "orange", stay: true },
+    { at: 3, path: ["ftp", "net1", "rc"], label: "reply", color: "green", stay: true },
+    { at: 4, path: ["rc", "net71", "tux74", "net70", "tux73"], label: "reply", color: "green", stay: true },
+  ]}
+  notes={[
+    { at: 2, x: 30, y: 50, align: "left", text: "<strong>tabela NAT do RC</strong><br/>`172.16.70.1` ↔ `172.16.1.79`", color: "cyan", size: "sm" },
+  ]}
+/>
+
+<div class="swap">
+<Step at="1-1"><Frame title="**bridge71** · ainda com o IP privado do tux73" eth={["rc.e2", "tux74.e2"]} ip={["tux73", "ftp", 63]} payload={["ICMP", "echo request"]} /></Step>
+<Step at="2-2"><Frame title="**rede do lab** · o RC troca a origem pelo seu IP" eth={["ftp", "rc.e1"]} ip={["rc.e1", "ftp", 62]} payload={["ICMP", "echo request"]} changed={["ip.src", "eth.src", "eth.dst", "ip.ttl"]} /></Step>
+<Step at="3-3"><Frame title="**rede do lab** · o servidor responde ao RC, que conhece" eth={["rc.e1", "ftp"]} ip={["ftp", "rc.e1", 64]} payload={["ICMP", "echo reply"]} /></Step>
+<Step at="4"><Frame title="**bridge71** · o RC repõe o destino original" eth={["tux74.e2", "rc.e2"]} ip={["ftp", "tux73", 63]} payload={["ICMP", "echo reply"]} changed={["ip.dst", "eth.src", "eth.dst", "ip.ttl"]} /></Step>
+</div>
+
+<Notes>
+
+O que faz o NAT? Vamos ver com o ping do tux73 ao servidor FTP, com o NAT ligado.
+
+**[→]** O pedido atravessa o tux74 e chega ao RC. Até aqui é encaminhamento normal: o IP de origem é 172.16.70.1, um endereço privado.
+
+Porque é que isto é um problema? As redes 10.0.0.0/8, 172.16.0.0/12 e 192.168.0.0/16 são privadas: qualquer rede as pode usar por dentro, e por isso ninguém lá fora as encaminha. Todas as bancadas usam uma 172.16.Y0.
+
+**[→]** Ao sair pela ether1, o RC aplica a regra de masquerade: troca o IP de origem pelo seu, 172.16.1.79, e regista a troca numa tabela. Para o ping usa o identificador ICMP; para TCP e UDP usaria as portas. Esta é a outra exceção à regra do slide anterior: aqui o router muda de propósito um endereço IP.
+
+**[→]** O servidor recebe um pedido do 172.16.1.79, um endereço da sua própria rede, e responde para lá. Não precisa de saber nada sobre a rede 70.
+
+**[→]** O RC recebe a resposta, encontra a entrada na tabela, e repõe o destino original: 172.16.70.1. E o pacote segue pelo caminho normal até ao tux73. Para o tux73 é transparente: nunca vê o 172.16.1.79.
+
+</Notes>
+</Slide>
+
+<Slide title="NAT desligado">
+
+## NAT desligado: a resposta perde-se
+
+<Topo
+  height={520}
+  {...FULL}
+  packets={[
+    { at: 1, path: ["tux73", "net70", "tux74", "net71", "rc", "net1", "ftp"], label: "ICMP", color: "orange", stay: true },
+    { at: 2, path: ["ftp", "net1", "labgw"], label: "reply", color: "green" },
+  ]}
+  notes={[
+    { at: 2, x: 1560, y: 225, text: "✗ sem rota", color: "red", size: "sm" },
+    { at: 3, x: 30, y: 50, align: "left", text: "`$ ping 172.16.1.10`<br/>`… 100% packet loss`", color: "red", size: "sm" },
+  ]}
+/>
+
+<div class="swap">
+<Step at="1-1"><Frame title="**rede do lab** · sem NAT, a origem continua privada" eth={["ftp", "rc.e1"]} ip={["tux73", "ftp", 62]} payload={["ICMP", "echo request"]} kept={["ip.src"]} /></Step>
+<Step at="2-2"><Frame title="**rede do lab** · rede 70? o servidor usa o seu gateway" eth={["lab.gw", "ftp"]} ip={["ftp", "tux73", 64]} payload={["ICMP", "echo reply"]} /></Step>
+<Step at="3"><p class="big">O router do lab não tem rota de volta para 172.16.70.0/24 (e cada bancada usa uma rede destas). A resposta perde-se.</p></Step>
+</div>
+
+<Notes>
+
+E o que acontece quando o tux73 faz ping ao servidor com o NAT desativado? Esta é uma pergunta direta do guião.
+
+**[→]** O pedido chega lá. Os routers pelo caminho têm rotas, por isso o pacote atravessa o tux74 e o RC, só que agora sai com a origem original: 172.16.70.1.
+
+**[→]** O servidor quer responder ao 172.16.70.1. Consulta a sua tabela: essa rede não é a sua, e a única rota que serve é a por omissão, para o router do laboratório, no .254. Reparem no MAC de destino da resposta: é o do router do lab, não o do RC. O servidor nem sabe que o RC existe como caminho para a rede 70.
+
+**[→]** E o router do lab também não tem rota para a 172.16.70.0/24. Nem podia ter: é uma rede privada, e todas as bancadas usam uma rede 172.16.Y0. A resposta perde-se, e o ping dá 100% de perdas. Na captura do tux73 só se veem echo requests, sem replies.
+
+É por isso que o NAT existe: as redes privadas não são encaminhadas fora de casa, por isso tudo o que sai tem de levar um endereço que o outro lado saiba alcançar.
+
+</Notes>
+</Slide>
+
+<Slide title="Pergunta: NAT desligado">
+
+<Quiz
+  label="Pergunta de treino"
+  options={[
+    "Echo requests e echo replies, como antes.",
+    "Só echo requests, sem nenhuma resposta.",
+    "Um ICMP destination unreachable enviado pelo RC.",
+    "Nada: o pedido nem sai do tux73.",
+  ]}
+  correct={1}
+>
+
+Com o **NAT do RC desativado**, o tux73 faz `ping 172.16.1.10`. O que mostra o Wireshark **no tux73**?
+
+<div slot="answer">
+
+O pedido sai e até chega ao servidor; é a **resposta** que não encontra caminho de volta. O RC não tem razão para enviar erro: tem rota e encaminha.
+
+</div>
+</Quiz>
+
+<Notes>
+
+Pausa.
+
+**[→]** É a b. O tux73 tem rota, o tux74 e o RC também, por isso os pedidos saem e chegam. Ninguém gera um erro, porque ninguém falhou ao encaminhar o pedido: a resposta simplesmente vai para quem não a sabe entregar. A c seria verdade se o RC não tivesse rota, o que não é o caso.
+
+</Notes>
+</Slide>
+
+<Slide title="Pergunta: origem com NAT">
+
+<Quiz
+  label="Pergunta de treino"
+  options={["`172.16.70.1`", "`172.16.71.254`", "`172.16.1.79`", "`172.16.1.254`"]}
+  correct={2}
+  columns={2}
+>
+
+Com o NAT **ativo**, que **IP de origem** tem o echo request do tux73 quando chega ao servidor FTP?
+
+<div slot="answer">
+
+O IP da **interface de saída** do RC, a ether1: é o que masquerade quer dizer. O .254 seria o RC visto da bridge71.
+
+</div>
+</Quiz>
+
+<Notes>
+
+E a versão com NAT.
+
+**[→]** É a c, 172.16.1.79. Masquerade usa o endereço da interface por onde o pacote sai, que é a ether1. A b é o endereço do RC do lado de dentro, e a d é o router do laboratório.
+
+</Notes>
+</Slide>
+
+</Chapter>
+</Part>

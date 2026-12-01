@@ -1,0 +1,389 @@
+import {
+  Chapter,
+  Cols,
+  Ladder,
+  Notes,
+  Part,
+  PasvLab,
+  Quiz,
+  Reveal,
+  Slide,
+  Step,
+  TcpChart,
+} from "../../../components/features/slides";
+
+<Part title="7 · Aplicação">
+
+<Chapter title="Exp. 5 · DNS" label="Exp. 5">
+
+<Slide title="DNS">
+
+## DNS: de um nome a um IP
+
+<Cols columns="1fr 1000px" gap={64}>
+<div>
+
+```sh
+$ cat /etc/resolv.conf
+nameserver 10.227.20.3
+```
+
+<Reveal>
+
+- Pergunta e resposta em **UDP**, porta **53**
+- O **ID** liga a resposta à pergunta
+- Pergunta: nome + tipo (**A** = IPv4)
+- Resposta: os **registos** (A, CNAME), cada um com o tempo que pode ficar em cache
+
+</Reveal>
+
+</div>
+<Ladder
+  width={1000}
+  rowHeight={92}
+  lanes={["tux73", "services.netlab"]}
+  subs={["10.227.20.73", "10.227.20.3"]}
+  rows={[
+    { from: 0, to: 1, label: "A `ftp.netlab.fe.up.pt`?", sub: "id 0x2589", color: "cyan", at: 1 },
+    { from: 1, to: 0, label: "A `172.16.1.10`", sub: "id 0x2589", color: "cyan", at: 1 },
+    { from: 0, to: 1, label: "A `www.wikipedia.org`?", sub: "id 0xd0f7", color: "purple", at: 3 },
+    { from: 1, to: 0, label: "CNAME `dyna.wikimedia.org`", sub: "", color: "purple", at: 4 },
+    { from: 1, to: 0, label: "A `185.15.58.224`", sub: "", color: "purple", at: 4 },
+  ]}
+/>
+</Cols>
+
+<Notes>
+
+Experiência 5: como se configura o DNS num computador, e que pacotes troca?
+
+Configura-se no ficheiro /etc/resolv.conf, com uma linha nameserver e o IP do servidor. No laboratório é o services.netlab.fe.up.pt, no 10.227.20.3. A partir daí, sempre que um programa usa um nome, o sistema pergunta ao servidor. Na nossa aplicação é o gethostbyname que o faz.
+
+**[→]** As perguntas e respostas vão em UDP, para a porta 53. Na nossa captura o tux73 perguntou pelo ftp.netlab.fe.up.pt e recebeu 172.16.1.10. **[→]** Cada pergunta tem um identificador, aqui 0x2589, que a resposta repete: é assim que o cliente sabe a que pergunta corresponde. **[→]** A pergunta leva o nome e o tipo de registo: A quer dizer endereço IPv4. **[→]** E a resposta repete a pergunta e junta os registos. Às vezes vem um CNAME, um nome alternativo, e depois o A desse nome: foi o que aconteceu com a Wikipédia. Cada registo traz um TTL, que diz quanto tempo se pode guardar em cache.
+
+</Notes>
+</Slide>
+
+</Chapter>
+
+<Chapter title="Exp. 6 · FTP e TCP" label="Exp. 6">
+
+<Slide title="TCP: fases e ARQ">
+
+## TCP: as três fases, com seq e ack reais
+
+<Cols columns="900px 1fr" gap={56}>
+<Ladder
+  width={900}
+  rowHeight={60}
+  lanes={["tux73 :50650", "servidor :21"]}
+  rows={[
+    { from: 0, to: 1, label: "SYN", sub: "seq 0", color: "orange", at: 1 },
+    { from: 1, to: 0, label: "SYN, ACK", sub: "seq 0 · ack 1", color: "orange", at: 1 },
+    { from: 0, to: 1, label: "ACK", sub: "ack 1", color: "orange", at: 1 },
+    { from: 1, to: 0, label: "`220 …`", sub: "seq 1 · 50 bytes", at: 2 },
+    { from: 0, to: 1, label: "ACK", sub: "ack 51", at: 2 },
+    { from: 0, to: 1, label: "`USER rcom`", sub: "seq 1 · 11 bytes", at: 3 },
+    { from: 1, to: 0, label: "ACK", sub: "ack 12", at: 3 },
+    { from: 1, to: 0, label: "FIN", sub: "seq 298", color: "blue", at: 4 },
+    { from: 0, to: 1, label: "FIN, ACK", sub: "seq 101 · ack 299", color: "blue", at: 4 },
+    { from: 1, to: 0, label: "ACK", sub: "ack 102", color: "blue", at: 4 },
+  ]}
+/>
+<div>
+
+<Reveal>
+
+- **Abrir**: SYN, SYN-ACK, ACK
+- **Dados**: `seq` conta bytes, `ack` é o próximo byte esperado
+- `ack = seq + bytes`: 1 + 11 = 12
+- **Fechar**: um FIN de cada lado, que gasta 1 de seq
+
+</Reveal>
+
+</div>
+</Cols>
+
+<Notes>
+
+Quais são as fases de uma ligação TCP e como funciona o ARQ? O TCP é o protocolo de transporte que garante que os bytes chegam todos e por ordem, e o ARQ é o mecanismo que o consegue: confirmar o que chega e repetir o que não é confirmado. Estes números são de uma ligação real da nossa aplicação ao servidor FTP, na porta 21.
+
+**[→]** Estabelecimento: o handshake em três passos. O cliente envia SYN, o servidor responde SYN-ACK, o cliente confirma com ACK. Os números de sequência começam em 0, como o Wireshark os mostra, relativos.
+
+**[→]** Dados. Os dados aqui são as primeiras mensagens do FTP, que vemos já a seguir. O servidor envia as boas-vindas: 50 bytes a começar no byte 1. O cliente confirma com ack 51. O ack não diz "recebi o pacote 1": diz "o próximo byte que espero é o 51". É uma confirmação cumulativa, de bytes.
+
+**[→]** O mesmo no outro sentido: o USER rcom tem 11 bytes e começa no 1, por isso o servidor confirma com ack 12. Se a confirmação não chegar dentro do timeout, o emissor retransmite: é o ARQ do TCP.
+
+**[→]** Terminação: cada lado envia o seu FIN e o outro confirma. O FIN, tal como o SYN, gasta um número de sequência: o FIN do servidor é o 298, e o cliente confirma com 299.
+
+</Notes>
+</Slide>
+
+<Slide title="FTP: duas ligações">
+
+## FTP: duas ligações TCP
+
+<Ladder
+  rowHeight={52}
+  lanes={["tux73", "servidor :21", "servidor :41277"]}
+  subs={["download", "controlo", "dados"]}
+  rows={[
+    { from: 0, to: 1, label: "SYN · SYN-ACK · ACK", color: "orange", at: 1 },
+    { from: 1, to: 0, label: "`220 ProFTPD Server`", color: "orange", at: 1 },
+    { from: 0, to: 1, label: "`USER rcom` · `PASS rcom`", color: "orange", at: 2 },
+    { from: 1, to: 0, label: "`331` · `230 User rcom logged in`", color: "orange", at: 2 },
+    { from: 0, to: 1, label: "`PASV`", color: "orange", at: 3 },
+    { from: 1, to: 0, label: "`227 Entering Passive Mode (172,16,1,10,161,61)`", color: "orange", at: 3 },
+    { from: 0, to: 2, label: "SYN · SYN-ACK · ACK", color: "blue", at: 4 },
+    { from: 0, to: 1, label: "`RETR /var/ftp/pub/teste.txt`", color: "orange", at: 5 },
+    { from: 1, to: 0, label: "`150 Opening BINARY mode data connection`", color: "orange", at: 5 },
+    { from: 2, to: 0, label: "6 bytes do ficheiro · FIN", color: "blue", at: 6 },
+    { from: 1, to: 0, label: "`226 Transfer complete`", color: "orange", at: 7 },
+    { from: 0, to: 1, label: "`QUIT` · `221 Goodbye` · FIN", color: "orange", at: 7 },
+  ]}
+/>
+
+<Notes>
+
+Quantas ligações TCP abre a aplicação FTP, e em qual delas passa o controlo? Isto é uma transferência real da nossa aplicação, na captura da experiência 6.
+
+**[→]** Primeiro a ligação de controlo, para a porta 21: o handshake e a mensagem de boas-vindas, o código 220. **[→]** Autenticação: USER e PASS. O servidor responde 331, falta a password, e depois 230, sessão iniciada. **[→]** O cliente pede o modo passivo com PASV, e o servidor responde 227 com seis números: o IP e a porta onde vai esperar a ligação de dados.
+
+**[→]** Então o cliente abre a segunda ligação TCP, a de dados, para essa porta, a 41277. **[→]** Na ligação de controlo pede o ficheiro com RETR, e o servidor responde 150: vai começar. **[→]** O ficheiro vem pela ligação de dados, e o servidor fecha-a no fim. É o fim da ligação que diz ao cliente que o ficheiro acabou.
+
+**[→]** Por fim, 226 na ligação de controlo, e QUIT. Resposta ao guião: duas ligações TCP. O controlo, com os comandos e as respostas, vai sempre na ligação da porta 21. Os dados vão na outra.
+
+</Notes>
+</Slide>
+
+<Slide title="PASV">
+
+## A porta do `PASV`
+
+<PasvLab
+  presets={[
+    { at: 1, reply: "227 Entering Passive Mode (172,16,1,10,161,61)." },
+    { at: 2, reply: "227 Entering Passive Mode (193,137,29,15,211,225)." },
+  ]}
+/>
+
+<Step at={3}>
+
+<p class="big">No modo passivo é o **cliente** que abre a ligação de dados. Funciona através de NAT; no ativo (`PORT`), seria o servidor a ligar ao cliente.</p>
+
+</Step>
+
+<Notes>
+
+Os seis números do PASV são a pergunta de contas clássica.
+
+**[→]** Os quatro primeiros são o IP, 172.16.1.10. Os dois últimos são a porta, em dois bytes: o primeiro é o byte alto, por isso multiplica-se por 256 e soma-se o segundo. 161 vezes 256 mais 61 dá 41277. Foi exatamente a porta da captura.
+
+**[→]** O exemplo do guião, com o mirrors.up.pt: 211 vezes 256 mais 225, 54241. Nos slides online podem colar qualquer resposta.
+
+**[→]** Porquê passivo? No modo passivo é o cliente que abre as duas ligações. No modo ativo, o cliente enviava PORT e era o servidor a ligar-se ao cliente. Atrás de um NAT, como os tux atrás do RC, o servidor não conseguiria chegar ao 172.16.70.1, pelas mesmas razões do ping sem NAT.
+
+</Notes>
+</Slide>
+
+<Slide title="Respostas FTP">
+
+## Os códigos de resposta do FTP
+
+<Cols columns="1fr 1fr" gap={88}>
+<div>
+
+<Reveal>
+
+- **1xx** preliminar: `150 Opening … connection`
+- **2xx** feito: `220`, `230`, `226`
+- **3xx** falta algo: `331 Password required`
+- **4xx** erro temporário: tenta mais tarde
+- **5xx** erro definitivo: `550 No such file`
+
+</Reveal>
+
+</div>
+<div>
+
+<Step at={6}>
+
+```text
+220-Welcome to the University …
+220-
+220-All connections are logged.
+220 
+```
+
+<p>Uma resposta acaba na linha com o **código e um espaço**. `220-` quer dizer "há mais linhas".</p>
+
+</Step>
+
+</div>
+</Cols>
+
+<Notes>
+
+As respostas do FTP começam sempre por três dígitos, e o primeiro diz o que aconteceu.
+
+**[→]** 1 é uma resposta preliminar: vai acontecer alguma coisa, espera pela próxima. É o 150 antes da transferência. **[→]** 2 é sucesso: o 220 de boas-vindas, o 230 do login, o 226 do fim da transferência. **[→]** 3 quer dizer que o comando foi aceite mas falta informação: o 331 pede a password. **[→]** 4 é um erro temporário. **[→]** E 5 é um erro definitivo: na nossa captura apareceu o 550 quando pedimos um caminho que não existia.
+
+**[→]** E as respostas podem ter várias linhas. Uma linha com o código seguido de hífen quer dizer que a resposta continua; acaba na linha com o código seguido de espaço. O nosso cliente tem de ler até aí, senão confunde as boas-vindas com a resposta ao USER.
+
+</Notes>
+</Slide>
+
+<Slide title="ARQ: retransmissões">
+
+## ARQ: o que não é confirmado, repete-se
+
+<Cols columns="1.05fr 1fr" gap={80}>
+<div>
+
+```text
+226.9 s  SYN  seq=0
+227.9 s  SYN  retransmissão  +1 s
+228.9 s  SYN  retransmissão  +1 s
+  …
+234.1 s  SYN  retransmissão  +2 s
+238.1 s  SYN  retransmissão  +4 s
+```
+
+<p class="small muted">Captura do tux73, quando a rede para o servidor ainda não funcionava.</p>
+
+</div>
+<div>
+
+<Reveal>
+
+- Sem ACK até ao **timeout**, retransmite; o timeout vai **duplicando**
+- Timeout = RTT (ida e volta) estimado + 4 × desvio
+- 3 ACKs **duplicados** → retransmite já, sem esperar
+- **Window**: quanto o recetor aceita (controlo de fluxo)
+
+</Reveal>
+
+</div>
+</Cols>
+
+<Notes>
+
+O ARQ visto numa falha. Isto aconteceu-nos de verdade: na captura da experiência 6 há um SYN para o servidor que nunca teve resposta, porque a rede ainda não estava bem configurada.
+
+**[→]** O TCP espera pela confirmação até um tempo limite, o timeout. Se não chega, retransmite. Vejam os intervalos: primeiro cerca de um segundo, depois dois, depois quatro. O Linux começa com alguns intervalos fixos e depois duplica-os, o backoff exponencial, para não sobrecarregar uma rede que já está com problemas.
+
+**[→]** Numa ligação já estabelecida, o timeout é calculado a partir do RTT, o round-trip time: o tempo entre enviar um segmento e receber a sua confirmação. Usa-se a média mais quatro vezes o desvio. **[→]** E há uma forma mais rápida de detetar uma perda: se chegam três ACKs duplicados, com o mesmo número, é sinal de que um segmento se perdeu mas os seguintes chegaram, e o emissor retransmite logo.
+
+**[→]** O campo window é outra coisa: diz quantos bytes o recetor ainda consegue receber. Isso é controlo de fluxo, para não afogar o recetor. O controlo de congestão, a seguir, é para não afogar a rede.
+
+</Notes>
+</Slide>
+
+<Slide title="Controlo de congestão">
+
+## Controlo de congestão: a janela `cwnd`
+
+<TcpChart kind="cwnd" height={560} />
+
+<Step at={5}>
+
+<p class="big">Débito ≈ cwnd / RTT. A cwnd não está em nenhum campo: vive no emissor, e vê-se no **I/O Graph** do Wireshark.</p>
+
+</Step>
+
+<Notes>
+
+Como funciona o controlo de congestão do TCP, e como evolui o débito? Congestão é quando a rede recebe mais do que consegue encaminhar, e os routers começam a deitar pacotes fora. Para a evitar, o emissor mantém uma janela de congestionamento, a cwnd: quantos segmentos pode ter enviados sem confirmação. O tempo está em RTTs, idas e voltas. Este gráfico é esquemático, o comportamento clássico do TCP Reno.
+
+**[→]** Slow start: a janela começa pequena e duplica em cada RTT, porque cada ACK a aumenta um segmento. Cresce exponencialmente até um limiar, o ssthresh.
+
+**[→]** Congestion avoidance: a partir do limiar cresce devagar, um segmento por RTT. É o aumento aditivo.
+
+**[→]** Até haver uma perda. Se a perda é detetada por três ACKs duplicados, a rede ainda está a entregar alguma coisa, por isso a janela cai para metade e continua a crescer linearmente. É a diminuição multiplicativa: o famoso AIMD, que dá o dente de serra.
+
+**[→]** Se a perda é detetada por timeout, é mais grave: a janela volta a 1 e recomeça o slow start, com o limiar em metade do valor anterior.
+
+**[→]** O débito é aproximadamente a janela a dividir pelo RTT. E atenção a uma pergunta do guião sobre os campos relevantes: a cwnd não vai em nenhum cabeçalho, é uma variável do emissor. Na captura vê-se pelo efeito: bytes em voo e o I/O Graph do menu Statistics. Os campos que contam são os números de sequência e de ACK, e a janela do recetor.
+
+</Notes>
+</Slide>
+
+<Slide title="Duas transferências">
+
+## Uma segunda transferência a meio
+
+<TcpChart kind="share" height={520} />
+
+<Notes>
+
+O último passo da experiência 6: repetir a transferência no tux73 e, a meio, começar outra no tux72. O débito da primeira é afetado? De que forma? Mais uma vez, o gráfico é esquemático.
+
+**[→]** Sozinha, a transferência do tux73 ocupa o link e oscila em dente de serra perto da capacidade.
+
+**[→]** Quando começa a do tux72, as duas passam a disputar o mesmo link, o que sai do RC para a rede do laboratório. Há perdas, e as duas janelas reagem: a do tux73 desce.
+
+**[→]** Com o tempo, o AIMD leva as duas a dividir o link de forma aproximadamente justa: cada uma fica com cerca de metade. Por isso sim, o débito da primeira cai para perto de metade, e volta a subir quando a segunda acaba.
+
+</Notes>
+</Slide>
+
+<Slide title="Pergunta: ligações TCP">
+
+<Quiz
+  label="Pergunta de treino"
+  options={[
+    "Uma: comandos e dados na porta 21.",
+    "Duas: controlo na 21 e dados numa porta dada pelo `PASV`.",
+    "Duas: controlo na 21 e dados sempre na porta 20.",
+    "Três: DNS, controlo e dados.",
+  ]}
+  correct={1}
+>
+
+Quantas ligações **TCP** abre a aplicação `download` para trazer um ficheiro?
+
+<div slot="answer">
+
+Duas. A porta 20 é a do modo **ativo**, e o DNS usa **UDP**, não TCP.
+
+</div>
+</Quiz>
+
+<Notes>
+
+Pausa.
+
+**[→]** É a b. A c é a armadilha de quem decorou "FTP usa as portas 20 e 21": a 20 é a origem das ligações de dados no modo ativo. No passivo, a porta vem na resposta ao PASV. E a d não conta, porque a pergunta ao DNS vai em UDP.
+
+</Notes>
+</Slide>
+
+<Slide title="Pergunta: PASV">
+
+<Quiz
+  label="Pergunta de treino"
+  options={["`193.137.29.15:54100`", "`193.137.29.15:21715`", "`211.84.0.0:21`", "`193.137.29.15:295`"]}
+  correct={0}
+  columns={2}
+>
+
+O servidor responde `227 Entering Passive Mode (193,137,29,15,211,84)`. A que endereço se liga o cliente?
+
+<div slot="answer">
+
+211 × 256 + 84 = **54100**. A b troca os bytes (84 × 256 + 211), e a d soma-os.
+
+</div>
+</Quiz>
+
+<Notes>
+
+Esta foi tirada das nossas notas da primeira aula, com o telnet.
+
+**[→]** É a a. 211 vezes 256 são 54016, mais 84, 54100. A b usa os bytes ao contrário, e a d limita-se a somá-los.
+
+</Notes>
+</Slide>
+
+</Chapter>
+</Part>

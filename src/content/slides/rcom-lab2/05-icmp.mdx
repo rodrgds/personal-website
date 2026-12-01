@@ -1,0 +1,277 @@
+import {
+  Chapter,
+  Cols,
+  Frame,
+  Notes,
+  Part,
+  Quiz,
+  Reveal,
+  RouteLab,
+  Slide,
+  Step,
+  Topo,
+} from "../../../components/features/slides";
+import { staged } from "./net";
+
+export const EXP4 = staged({ net70: 0, tux73: 0, tux74: 0, net71: 0, tux72: 0, rc: 0 });
+
+<Part title="5 · ICMP">
+<Chapter title="ICMP · ping, traceroute e redirect" label="ICMP">
+
+<Slide title="Para que serve o ICMP">
+
+## ICMP: o IP a dar notícias
+
+<p class="big">O IP entrega sem garantias e não avisa ninguém. O ICMP leva **mensagens de erro e de controlo** sobre o IP, dentro de IP (protocolo 1).</p>
+
+<table class="map-table">
+<thead><tr><th>tipo</th><th>mensagem</th><th>onde a vimos</th></tr></thead>
+<tbody>
+<tr data-show="1" data-fx="up"><td>8 · 0</td><td>echo request · echo reply</td><td>`ping`</td></tr>
+<tr data-show="2" data-fx="up"><td>11</td><td>time exceeded: o TTL chegou a 0</td><td>`traceroute`, um por salto</td></tr>
+<tr data-show="3" data-fx="up"><td>3</td><td>destination unreachable (código 3: porta)</td><td>`traceroute`, no fim</td></tr>
+<tr data-show="4" data-fx="up"><td>5</td><td>redirect (código 1: para um host)</td><td>RC → tux72, exp. 4</td></tr>
+</tbody>
+</table>
+
+<Notes>
+
+Para que serve o ICMP? O IP é um serviço sem garantias: se um pacote se perde ou não tem caminho, o IP não diz nada a ninguém. O ICMP é o protocolo que routers e hosts usam para dar notícias sobre o IP: erros e mensagens de controlo. Viaja dentro de pacotes IP, com protocolo 1, mas faz parte da camada de rede.
+
+Estes são os quatro tipos que vimos no laboratório. **[→]** O echo request e o echo reply, tipos 8 e 0: é o ping, para testar se um destino está alcançável e medir o tempo de ida e volta. **[→]** O time exceeded, tipo 11: um router que recebe um pacote com o TTL a acabar descarta-o e avisa a origem. **[→]** O destination unreachable, tipo 3: com o código 3 quer dizer porta inalcançável, e é como o traceroute sabe que chegou. **[→]** E o redirect, tipo 5, que o RC nos mandou na experiência 4. Vamos ver os três últimos com as capturas.
+
+</Notes>
+</Slide>
+
+<Slide title="traceroute">
+
+## `traceroute`: o TTL a crescer
+
+<Topo
+  height={520}
+  {...EXP4}
+  packets={[
+    { at: 1, path: ["tux72", "net71", "rc"], label: "TTL 1", color: "orange" },
+    { at: 1, path: ["rc", "net71", "tux72"], label: "11", color: "magenta", delay: 1.2 },
+    { at: 2, path: ["tux72", "net71", "rc", "net71", "tux74"], label: "TTL 2", color: "orange" },
+    { at: 2, path: ["tux74", "net71", "tux72"], label: "11", color: "magenta", delay: 2.4 },
+    { at: 3, path: ["tux72", "net71", "rc", "net71", "tux74", "net70", "tux73"], label: "TTL 3", color: "orange" },
+    { at: 3, path: ["tux73", "net70", "tux74", "net71", "tux72"], label: "3", color: "magenta", delay: 3.6 },
+  ]}
+  notes={[
+    { at: 1, x: 30, y: 30, align: "left", text: "`$ traceroute 172.16.70.1`", color: "cyan", size: "sm" },
+    { at: 1, x: 30, y: 80, align: "left", text: "`1  172.16.71.254`" },
+    { at: 2, x: 30, y: 125, align: "left", text: "`2  172.16.71.253`" },
+    { at: 3, x: 30, y: 170, align: "left", text: "`3  172.16.70.1`" },
+  ]}
+/>
+
+<p class="small muted">No tux72, com a rota para 172.16.70.0/24 a passar pelo RC. Pacotes UDP para portas altas, três por TTL.</p>
+
+<Notes>
+
+O traceroute descobre o caminho até um destino usando duas mensagens ICMP. Isto é a nossa captura da experiência 4: o tux72 com a rota para a rede 70 a passar pelo RC.
+
+**[→]** O traceroute envia um pacote UDP com TTL 1. O primeiro router, o RC, tira-lhe um, fica a 0, e descarta-o. Responde com um ICMP time exceeded. A origem desse ICMP é o IP do RC: primeira linha, 172.16.71.254.
+
+**[→]** Depois TTL 2. O RC passa-o para o tux74, que o descarta e responde também com time exceeded. Reparem no IP que aparece: 172.16.71.253, e não o .70.254. O tux74 responde pela interface que usa para chegar ao tux72, a if_e2, e é esse o endereço de origem. E a resposta vai diretamente do tux74 para o tux72, sem passar pelo RC.
+
+**[→]** Com TTL 3 o pacote chega ao tux73. Não há nenhuma aplicação nessa porta UDP, por isso o tux73 responde com destination unreachable, porta inalcançável. O traceroute sabe que chegou e para. Três saltos.
+
+Quando voltamos a pôr a rota pelo tux74, o mesmo traceroute só tem duas linhas: .253 e o tux73.
+
+</Notes>
+</Slide>
+
+<Slide title="ICMP Redirect">
+
+## ICMP Redirect: "há um caminho melhor"
+
+<Topo
+  height={520}
+  {...EXP4}
+  packets={[
+    { at: 1, path: ["tux72", "net71", "rc"], label: "ICMP", color: "orange", stay: true },
+    { at: 2, path: ["rc", "net71", "tux74"], label: "ICMP", color: "orange" },
+    { at: 2, path: ["rc", "net71", "tux72"], label: "redirect", color: "magenta", delay: 0.4, stay: true },
+    { at: 3, path: ["tux74", "net70", "tux73"], label: "ICMP", color: "orange", stay: true },
+    { at: 4, path: ["tux73", "net70", "tux74", "net71", "tux72"], label: "reply", color: "green", stay: true },
+  ]}
+  notes={[
+    { at: "2-3", x: 30, y: 60, align: "left", text: "RC: rede 70 via `.253`,<br/>pela ether2: por onde entrou", size: "sm" },
+    { at: 4, x: 1200, y: 455, align: "left", text: "a resposta não passa<br/>pelo RC", color: "green", size: "sm" },
+  ]}
+/>
+
+<div class="swap">
+<Step at="1-1"><Frame title="**bridge71** · gateway do tux72 para a rede 70: o RC" eth={["rc.e2", "tux72"]} ip={["tux72", "tux73", 64]} payload={["ICMP", "echo request"]} /></Step>
+<Step at="2-2"><Frame title="**bridge71** · o RC encaminha, e avisa o tux72" eth={["tux72", "rc.e2"]} ip={["rc.e2", "tux72"]} payload={["ICMP 5", "redirect → .71.253"]} /></Step>
+<Step at="3-3"><Frame title="**bridge70** · dois routers, TTL 62" eth={["tux73", "tux74.e1"]} ip={["tux72", "tux73", 62]} payload={["ICMP", "echo request"]} /></Step>
+<Step at="4"><Frame title="**bridge71** · a resposta vem direta do tux74" eth={["tux72", "tux74.e2"]} ip={["tux73", "tux72", 63]} payload={["ICMP", "echo reply"]} /></Step>
+</div>
+
+<Notes>
+
+O ICMP redirect é a parte mais traiçoeira do Lab 2. Na experiência 4 mudamos a rota do tux72: para a rede 70, em vez do tux74, usa o RC.
+
+**[→]** O tux72 faz ping ao tux73. A trama vai para o MAC do RC, porque é o gateway.
+
+**[→]** O RC consulta a sua tabela: a rede 70 vai pelo tux74, no .253, pela ether2. Mas o pacote entrou precisamente pela ether2, e o tux72 está na mesma rede que o tux74. Ou seja, o tux72 podia ter mandado diretamente ao tux74. O RC encaminha o pacote na mesma, e envia ao tux72 um ICMP redirect, tipo 5, código 1: para este host, usa o 172.16.71.253.
+
+**[→]** O pacote chega ao tux73 depois de dois routers, com TTL 62.
+
+**[→]** E a resposta é o pormenor que o guião quer que se veja: o tux73 responde para o tux74, e o tux74 tem a rede 71 ligada diretamente, por isso entrega ao tux72 sem passar pelo RC. O caminho é assimétrico: a ida passa por dois routers, a volta só por um.
+
+</Notes>
+</Slide>
+
+<Slide title="accept_redirects">
+
+## Com e sem `accept_redirects`
+
+<Cols columns="1fr 1fr" gap={72}>
+<div>
+
+### `accept_redirects=0`
+
+```text
+seq 2  tux72 → RC     request
+       RC → tux72     redirect
+       tux74 → tux72  reply
+seq 3  tux72 → RC     request
+       RC → tux72     redirect
+       tux74 → tux72  reply
+```
+
+<p class="small muted">Ignora o aviso: todos os pedidos continuam a ir ao RC.</p>
+
+</div>
+<Step at={1}>
+
+### `accept_redirects=1`
+
+```text
+seq 1  tux72 → 74:4d:28:eb:18:d0  RC
+seq 2  tux72 → 74:4d:28:eb:18:d0  RC
+       RC → tux72  redirect
+seq 3  tux72 → ec:75:0c:c2:2d:ca  tux74
+seq 4  tux72 → ec:75:0c:c2:2d:ca  tux74
+```
+
+<p class="small muted">Aceita: a partir do redirect, vai direto ao tux74.</p>
+
+</Step>
+</Cols>
+
+<Step at={2}>
+
+<p class="big">O redirect não aparece no `route -n`: fica na **cache** de rotas (`ip route get 172.16.70.1`).</p>
+
+</Step>
+
+<Notes>
+
+Que percursos seguem os pacotes com e sem ICMP redirect ativo, e porquê? São as nossas duas capturas.
+
+À esquerda, com o tux72 a ignorar redirects, que é como o guião manda começar. Em cada pedido o RC envia um redirect, e o tux72 ignora-o: o pedido seguinte vai outra vez para o RC. As respostas vêm sempre do tux74. O caminho de ida fica com dois routers enquanto a rota estiver assim.
+
+**[→]** À direita, com accept_redirects a 1. Os primeiros pedidos ainda vão para o MAC do RC, o 74:4d. Depois do redirect, o tux72 guarda a indicação e o terceiro pedido já vai para o MAC da if_e2 do tux74, o 2d:ca. O caminho passou a ser direto nos dois sentidos.
+
+**[→]** E onde fica guardado? Não na tabela que o route -n mostra: a rota configurada continua a apontar para o RC. Fica numa cache de rotas, que se vê com ip route get, marcada como redirected, e que expira. É por isso que o guião fala em limpar e repetir.
+
+</Notes>
+</Slide>
+
+<Slide title="O redirect e o prefixo mais longo">
+
+## O redirect ganha por ser mais específico
+
+<RouteLab
+  tables={{
+    "tux72 depois do redirect": [
+      { dest: "172.16.71.0", len: 24, iface: "if_e1" },
+      { dest: "172.16.70.0", len: 24, gw: "172.16.71.254", iface: "if_e1", note: "route add" },
+      { dest: "172.16.70.1", len: 32, gw: "172.16.71.253", iface: "if_e1", note: "redirect" },
+    ],
+  }}
+  presets={[
+    { at: 1, host: "tux72 depois do redirect", dst: "172.16.70.1" },
+    { at: 2, host: "tux72 depois do redirect", dst: "172.16.70.2" },
+  ]}
+/>
+
+<Notes>
+
+Uma forma de pensar no redirect aceite: é como se o tux72 ganhasse uma rota para um só host, uma /32, para o 172.16.70.1 via tux74.
+
+**[→]** Para o tux73, servem as duas: a /24 que pusemos, via RC, e a /32 do redirect, via tux74. Ganha a mais específica, a /32. Por isso o tráfego para o tux73 vai direto.
+
+**[→]** Mas para outro endereço da mesma rede, como o .2, a /32 não serve, e ganha a nossa /24 via RC. O redirect é por host: o código 1 do ICMP quer dizer redirect para um host. Cada destino novo começa pelo RC e recebe o seu próprio redirect.
+
+</Notes>
+</Slide>
+
+<Slide title="Pergunta: porquê o redirect">
+
+<Quiz
+  label="Pergunta de treino"
+  options={[
+    "O tux72 não tem rota para 172.16.70.0/24.",
+    "O próximo salto (tux74) está na rede do tux72: o pacote sairia pela interface por onde entrou.",
+    "O NAT do RC não traduz pacotes para a rede 70.",
+    "O TTL do pacote chegou a 0 no RC.",
+  ]}
+  correct={1}
+>
+
+Porque é que o **RC** envia um ICMP **Redirect** ao tux72?
+
+<div slot="answer">
+
+O RC vê que o pacote entra e sai pela **ether2**, e que o tux72 podia entregá-lo diretamente ao .253. O redirect diz-lhe isso.
+
+</div>
+</Quiz>
+
+<Notes>
+
+Pausa.
+
+**[→]** É a b. O tux72 tem rota, só que aponta para o RC, por isso a a é falsa. O NAT não tem nada a ver: só se aplica ao que sai pela ether1. E o TTL não chegou a 0. A condição do redirect é esta: o router reencaminha o pacote pela mesma interface por onde ele entrou, e o próximo salto está na mesma rede que a origem.
+
+</Notes>
+</Slide>
+
+<Slide title="Pergunta: traceroute">
+
+<Quiz
+  label="Pergunta de treino"
+  options={[
+    "`172.16.71.254`, `172.16.70.1`",
+    "`172.16.71.254`, `172.16.71.253`, `172.16.70.1`",
+    "`172.16.71.254`, `172.16.70.254`, `172.16.70.1`",
+    "`172.16.71.253`, `172.16.70.1`",
+  ]}
+  correct={1}
+>
+
+O tux72 usa o **RC** como gateway para a rede 70 e ignora redirects. Que endereços mostra `traceroute 172.16.70.1`?
+
+<div slot="answer">
+
+RC, depois tux74, depois o destino. O tux74 aparece como **.253**: responde com o IP da interface por onde envia o ICMP de volta. A d é o que se vê com a rota pelo tux74.
+
+</div>
+</Quiz>
+
+<Notes>
+
+Última desta parte, e é das que enganam.
+
+**[→]** É a b, e foi o que a nossa captura mostrou. Três saltos: o RC, o tux74 e o tux73. A c parece lógica, porque o pacote sai do tux74 pela if_e1, mas o time exceeded vem do endereço da interface que o tux74 usa para responder ao tux72, a if_e2. E a d é o resultado depois de repor a rota pelo tux74: só dois saltos.
+
+</Notes>
+</Slide>
+
+</Chapter>
+</Part>

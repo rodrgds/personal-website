@@ -1,0 +1,254 @@
+import {
+  Chapter,
+  Cols,
+  Flow,
+  Notes,
+  Part,
+  Quiz,
+  Reveal,
+  RouteLab,
+  Slide,
+  Step,
+} from "../../../components/features/slides";
+
+<Part title="3 · Rotas">
+<Chapter title="Tabelas de encaminhamento" label="Rotas">
+
+<Slide title="route -n">
+
+## `route -n`, coluna a coluna
+
+```text
+$ route -n                          (no tux73, sem Metric, Ref e Use)
+Destination   Gateway        Genmask         Flags  Iface
+10.227.20.0   0.0.0.0        255.255.255.0   U      if_mng
+172.16.1.0    172.16.70.254  255.255.255.0   UG     if_e1
+172.16.70.0   0.0.0.0        255.255.255.0   U      if_e1
+172.16.71.0   172.16.70.254  255.255.255.0   UG     if_e1
+```
+
+<Cols columns="1fr 1fr" gap={72}>
+<Reveal>
+
+- **Destination** + **Genmask** (a máscara): a rede de destino
+- **Gateway**: o próximo salto; `0.0.0.0` é **rede direta**
+
+</Reveal>
+<Reveal start={3}>
+
+- **Flags**: `U` ativa, `G` via gateway, `H` um só host
+- **Iface**: a interface por onde o pacote sai
+
+</Reveal>
+</Cols>
+
+<Notes>
+
+Que rotas existem nos tux, e que informação contém uma entrada? Esta é a tabela do tux73 no fim da experiência 4, como o route -n a mostra. Tirei três colunas que não interessam aqui.
+
+**[→]** Destination e Genmask juntos dão a rede de destino: 172.16.71.0 com máscara 255.255.255.0 é a rede 172.16.71.0/24. **[→]** O Gateway é o próximo salto, a quem entregar o pacote. Quando está a zeros, a rede está ligada diretamente a esta máquina, e o pacote vai direto para o destino.
+
+**[→]** As flags: U quer dizer que a rota está ativa, G que passa por um gateway, e H, que aqui não aparece, que a rota é para um único host e não para uma rede. **[→]** E o Iface diz por que placa sai o pacote. Por isso uma entrada responde a duas perguntas: para onde, e por onde.
+
+</Notes>
+</Slide>
+
+<Slide title="As quatro tabelas">
+
+## As quatro tabelas da bancada
+
+<Cols columns="1fr 1fr" gap={56}>
+<Step at={1}>
+
+### tux73
+
+```text
+172.16.70.0/24  direta         if_e1
+172.16.71.0/24  172.16.70.254  if_e1
+172.16.1.0/24   172.16.70.254  if_e1
+```
+
+</Step>
+<Step at={2}>
+
+### tux74 · router
+
+```text
+172.16.70.0/24  direta         if_e1
+172.16.71.0/24  direta         if_e2
+172.16.1.0/24   172.16.71.254  if_e2
+```
+
+</Step>
+<Step at={3}>
+
+### tux72
+
+```text
+172.16.71.0/24  direta         if_e1
+172.16.70.0/24  172.16.71.253  if_e1
+172.16.1.0/24   172.16.71.254  if_e1
+```
+
+</Step>
+<Step at={4}>
+
+### RC · MikroTik
+
+```text
+172.16.71.0/24  direta         ether2
+172.16.1.0/24   direta         ether1
+172.16.70.0/24  172.16.71.253  ether2
+0.0.0.0/0       172.16.1.254   ether1
+```
+
+</Step>
+</Cols>
+
+<Notes>
+
+Estas são as quatro tabelas da bancada depois da experiência 4, sem a rede de gestão. Vale a pena olhar com calma, porque é aqui que estão quase todas as respostas.
+
+**[→]** O tux73. A primeira linha aparece sozinha quando damos o IP à interface com o ifconfig: é a rede direta. As outras duas foram postas por nós com route add, e as duas apontam para o mesmo sítio: o tux74, no .254.
+
+**[→]** O tux74 tem duas redes diretas, uma em cada placa. É por isso que pode ser router: está ligado às duas. Só precisa de uma rota estática, para a rede do lab, através do RC.
+
+**[→]** O tux72 é o espelho do tux73: para a rede 70 vai pelo tux74, no .253, e para a rede do lab vai pelo RC.
+
+**[→]** E o RC, configurado com /ip route add. Tem a rota para a rede 70 através do tux74, e uma rota por omissão, 0.0.0.0/0, para o router do laboratório. Reparem: sem a rota para a rede 70, o RC não saberia devolver nada aos tux. O encaminhamento tem de funcionar nos dois sentidos.
+
+</Notes>
+</Slide>
+
+<Slide title="O algoritmo">
+
+## Como se escolhe a rota
+
+<Flow
+  at={1}
+  items={[
+    "1 · destino E máscara|em cada entrada",
+    "2 · dá o prefixo?|então serve",
+    "3 · a mais longa|longest prefix match",
+    "4 · tem gateway?|sim: para ele · não: direto",
+  ]}
+  highlight={[2]}
+/>
+
+<Step at={5}>
+
+<p class="big">E só depois o ARP, pelo **próximo salto**: o gateway, ou o próprio destino se a rede for direta.</p>
+
+</Step>
+
+<Notes>
+
+O algoritmo, como está nos slides das teóricas. Chega um pacote com um IP de destino.
+
+**[→]** Para cada entrada da tabela, faz-se um E bit a bit entre o destino e a máscara da entrada: os bits da rede ficam como estão, os bits de host passam a zero. **[→]** Se o resultado for igual à rede da entrada, a entrada serve. Pode servir mais do que uma. **[→]** Entre as que servem ganha a de prefixo mais longo, a mais específica. Em inglês, longest prefix match. Uma rota /32 ganha a uma /24, e a rota por omissão, /0, serve sempre mas só ganha se não houver mais nenhuma. **[→]** Depois: se a entrada tem gateway, o pacote vai para o gateway; se não, a rede é direta e vai para o próprio destino.
+
+**[→]** E só agora entra o ARP: a máquina precisa do MAC do próximo salto. Do gateway, se houver gateway. É a pergunta do slide do ARP outra vez.
+
+</Notes>
+</Slide>
+
+<Slide title="Longest prefix match">
+
+## O prefixo mais longo, ao vivo
+
+<RouteLab
+  presets={[
+    { at: 1, host: "tux73", dst: "172.16.71.1" },
+    { at: 2, host: "tux73", dst: "172.16.70.255" },
+    { at: 3, host: "tux72", dst: "172.16.1.10" },
+    { at: 4, host: "RC", dst: "172.16.70.1" },
+    { at: 5, host: "RC", dst: "8.8.8.8" },
+  ]}
+/>
+
+<Notes>
+
+Aqui está o algoritmo a funcionar nas nossas tabelas. Cada linha tem uma barra com os bits do destino comparados com a rede da entrada, só nos bits da máscara. Verde se o bit coincide, vermelho se não. Uma entrada serve se a barra for toda verde, e ganha a que tem a barra verde mais comprida.
+
+**[→]** O tux73 envia para o tux72, 172.16.71.1. Os primeiros 16 bits coincidem com todas as redes 172.16, mas no terceiro byte só a 71 coincide. Ganha a 172.16.71.0/24, com gateway 172.16.70.254. Ou seja, o ARP vai perguntar pelo .254.
+
+**[→]** Broadcast da própria rede, o .255: ganha a rede direta, e vai para o MAC de broadcast, sem ARP. Foi o nosso ping -b.
+
+**[→]** O tux72 para o servidor FTP: ganha a rota para 172.16.1.0/24, através do RC.
+
+**[→]** O RC para o tux73. A rota para a rede 70 ganha: vai para o tux74, no .253, pela ether2. Fixem esta, porque é a origem do ICMP redirect daqui a pouco.
+
+**[→]** E o RC para um endereço da Internet: nenhuma rede específica serve, por isso ganha a rota por omissão, /0, que serve sempre. Vai para o router do laboratório.
+
+Nos slides online podem escolher a máquina e escrever qualquer IP.
+
+</Notes>
+</Slide>
+
+<Slide title="Pergunta: prefixo mais longo">
+
+<Quiz
+  label="Pergunta de treino"
+  options={["A", "B", "C", "D"]}
+  correct={3}
+  columns={2}
+>
+
+Para que gateway vai um pacote para **172.16.71.200**?
+
+<table class="map-table">
+<tbody>
+<tr><td>`0.0.0.0/0`</td><td>A</td><td>`172.16.71.0/24`</td><td>C</td></tr>
+<tr><td>`172.16.0.0/16`</td><td>B</td><td>`172.16.71.128/25`</td><td>D</td></tr>
+</tbody>
+</table>
+
+<div slot="answer">
+
+Todas servem, mas **/25** é a mais longa: 200 = `1100 1000`, o primeiro bit é 1, e a /25 cobre de .128 a .255.
+
+</div>
+</Quiz>
+
+<Notes>
+
+Pausa e faz as contas.
+
+**[→]** É a D. As quatro rotas servem: a /0 serve sempre, a /16 e a /24 também. A /25 cobre metade da rede 71: de .128 a .255. 200 em binário começa por 1, por isso está nessa metade. É a mais longa, logo ganha. Se o destino fosse .100, a /25 já não servia e ganhava a C.
+
+</Notes>
+</Slide>
+
+<Slide title="Pergunta: a resposta não volta">
+
+<Quiz
+  label="Pergunta de treino"
+  options={[
+    "Uma rota no tux73 para 172.16.71.0/24.",
+    "`ip_forward=1` no tux74.",
+    "Uma rota no tux72 para 172.16.70.0/24 via 172.16.71.253.",
+    "Uma entrada ARP estática no tux72.",
+  ]}
+  correct={2}
+>
+
+O tux73 faz ping ao tux72. No tux74.if_e2 vês os **echo request** a sair para o tux72, mas **nenhum echo reply**. O que falta?
+
+<div slot="answer">
+
+O pedido chegou, por isso o tux73 e o tux74 estão bem. É o tux72 que não sabe **voltar** para a rede 70.
+
+</div>
+</Quiz>
+
+<Notes>
+
+Esta é um diagnóstico.
+
+**[→]** É a c. Se os pedidos estão a sair pela if_e2 do tux74, o tux73 tem a rota e o tux74 está a encaminhar, por isso a e b estão feitas. O pedido chega ao tux72, mas para responder ao 172.16.70.1 o tux72 precisa de uma rota para a rede 70. Sem ela, a resposta não sai. As rotas têm de existir nos dois sentidos.
+
+</Notes>
+</Slide>
+
+</Chapter>
+</Part>

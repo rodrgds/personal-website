@@ -1,0 +1,260 @@
+import {
+  Chapter,
+  CodeSteps,
+  Cols,
+  Notes,
+  Part,
+  Quiz,
+  Reveal,
+  Slide,
+  Step,
+  Topo,
+} from "../../../components/features/slides";
+import { BRIDGES, EXP2, SWITCH_LINKS, SWITCH_NODES } from "./net";
+
+<Part title="1 · Ligação">
+
+{/* ------------------------------------------------------------ frames */}
+
+<Chapter title="Exp. 1 · endereços" label="Endereços">
+
+<Slide title="MAC e IP">
+
+## Dois endereços, dois alcances
+
+<Cols columns="1fr 1fr" gap={96}>
+<div>
+
+### MAC · 48 bits
+
+<p class="big"><code>ec:75:0c</code><code class="muted">:c2:3c:ab</code></p>
+
+- Gravado na placa: fabricante + número
+- Só vale **dentro da mesma rede local**
+- Broadcast, para todos na rede local: `ff:ff:ff:ff:ff:ff`
+
+</div>
+<div>
+
+### IP · 32 bits
+
+<p class="big"><code>172.16.70</code><code class="muted">.1/24</code></p>
+
+- Configurado: `ifconfig if_e1 172.16.70.1/24`
+- Rede (24 bits) + host (8 bits)
+- Vale **de ponta a ponta**
+
+</div>
+</Cols>
+
+<Step at={1}>
+
+<p class="big">O IP diz **para onde vai** o pacote. O MAC diz **quem o recebe a seguir**.</p>
+
+</Step>
+
+<Notes>
+
+Primeira ideia, e a mais importante do vídeo inteiro: cada placa de rede tem dois endereços, e eles têm alcances diferentes.
+
+O MAC tem 48 bits e vem gravado na placa. Os três primeiros bytes identificam o fabricante, os outros três a placa. Este é o MAC do tux73, tirado das nossas capturas. Um MAC só serve dentro da mesma rede local: um switch sabe o que fazer com ele, um router não o passa para a frente. E há um MAC especial, tudo a ff, que é o broadcast: chega a todas as placas da rede local.
+
+O IP tem 32 bits e é configurado por nós, com o ifconfig. O /24 diz que os primeiros 24 bits são a rede e os últimos 8 o host. E o IP vale de ponta a ponta: o pacote leva o IP do destino final desde que sai até que chega.
+
+**[→]** Por isso, a frase a guardar: o IP diz para onde vai o pacote, o MAC diz quem o recebe a seguir. Quando chegarmos aos routers, é isto que explica porque é que o MAC muda em cada salto e o IP não.
+
+</Notes>
+</Slide>
+
+</Chapter>
+
+{/* ------------------------------------------------------------ switches */}
+
+<Chapter title="Exp. 2 · switches e bridges" label="Exp. 2">
+
+<Slide title="O switch aprende sozinho">
+
+## O switch aprende pelo MAC de origem
+
+<Topo
+  height={470}
+  nodes={SWITCH_NODES}
+  links={SWITCH_LINKS}
+  regions={BRIDGES}
+  packets={[
+    { at: 1, path: ["tux72", "e1", "e4", "tux74"], label: "→ RC", color: "orange", stay: true },
+    { at: 1, path: ["tux72", "e1", "e5", "rc"], label: "→ RC", color: "orange", stay: true },
+    { at: 2, path: ["rc", "e5", "e1", "tux72"], label: "→ tux72", color: "green", stay: true },
+    { at: 3, path: ["tux72", "e1", "e5", "rc"], label: "→ RC", color: "orange", stay: true },
+  ]}
+  notes={[
+    { at: "1-1", x: 760, y: 190, text: "não é para mim: descarta", color: "red", size: "sm" },
+  ]}
+/>
+
+<Cols columns="1.3fr 1fr" gap={64} align="center">
+<table class="map-table">
+<thead><tr><th>MAC aprendido</th><th>porta</th></tr></thead>
+<tbody>
+<tr data-show="1" data-fx="up"><td>`ec:75:0c:c2:3c:d1` (tux72)</td><td>ether1</td></tr>
+<tr data-show="2" data-fx="up"><td>`74:4d:28:eb:18:d0` (RC)</td><td>ether5</td></tr>
+</tbody>
+</table>
+<div class="swap big">
+<Step at="1-1"><p>Destino desconhecido: **inunda** a bridge71</p></Step>
+<Step at="2-2"><p>Destino conhecido: só **ether1**</p></Step>
+<Step at="3"><p>Já sabe os dois: só **ether5**</p></Step>
+</div>
+</Cols>
+
+<Notes>
+
+Agora o switch. Um switch não tem IPs nem tabelas de rotas: tem uma tabela que diz, para cada MAC, em que porta está. E não é configurada: aprende sozinha.
+
+Aqui está o nosso switch com as duas bridges, e a tabela da bridge71 vazia. **[→]** O tux72 manda uma trama para o RC. Primeiro o switch olha para o MAC de origem e aprende: o tux72 está na ether1. Depois olha para o destino, o MAC do RC, e não o conhece. Então inunda: envia a trama por todas as portas da mesma bridge, menos aquela por onde entrou. Chega ao RC e também ao tux74, que vê que o MAC de destino não é o seu e descarta. Reparem que nada passa para a bridge70.
+
+**[→]** O RC responde. O switch aprende que o RC está na ether5, e agora o destino, o tux72, já está na tabela: a trama sai só pela ether1. **[→]** E a partir daqui o switch conhece os dois, por isso o tráfego entre eles já não incomoda mais ninguém.
+
+As entradas expiram ao fim de algum tempo, e no MikroTik veem-se com /interface bridge host print. Guardem a regra: aprende pela origem, encaminha pelo destino, e inunda quando não sabe.
+
+</Notes>
+</Slide>
+
+<Slide title="Dois domínios de broadcast">
+
+## Duas bridges, dois domínios de broadcast
+
+<Topo
+  height={470}
+  nodes={EXP2.nodes}
+  links={EXP2.links}
+  regions={BRIDGES}
+  packets={[
+    { at: 1, path: ["tux73", "e2", "e3", "tux74"], label: "ping -b", color: "orange", stay: true },
+    { at: 2, path: ["tux74", "e3", "e2", "tux73"], label: "reply", color: "green", stay: true },
+    { at: 3, path: ["tux72", "e1"], label: "ping -b", color: "orange", stay: true },
+  ]}
+  notes={[
+    { at: "1-2", x: 1120, y: 190, text: "o tux72 não vê nada", color: "red", size: "sm" },
+    { at: "3", x: 1120, y: 190, text: "ninguém responde", color: "red", size: "sm" },
+  ]}
+/>
+
+<table class="map-table">
+<thead><tr><th>visto na captura do…</th><th>tux73</th><th>tux74</th><th>tux72</th></tr></thead>
+<tbody>
+<tr data-show="1" data-fx="up"><td>`ping -b 172.16.70.255` no tux73</td><td>5 + 5 respostas</td><td>5 + 5</td><td>nada</td></tr>
+<tr data-show="3" data-fx="up"><td>`ping -b 172.16.71.255` no tux72</td><td>nada</td><td>nada</td><td>5, sem resposta</td></tr>
+</tbody>
+</table>
+
+<Notes>
+
+Pergunta do guião: quantos domínios de broadcast existem, e como se conclui isso a partir dos registos?
+
+Primeiro, o que é um domínio de broadcast: é o conjunto de máquinas a que chega uma trama enviada para o MAC de broadcast, o ff:ff:ff:ff:ff:ff. Na experiência 2 criámos duas bridges no mesmo switch. **[→]** O tux73 faz ping -b para o endereço de broadcast IP da sua rede, o .255, o último endereço da sub-rede, que quer dizer "todos". Vai para o MAC ff:ff:ff:ff:ff:ff, e o switch entrega-o a todas as portas da bridge70. O tux74 recebe. O tux72 não recebe nada, apesar de estar ligado ao mesmo switch.
+
+**[→]** O tux74 responde. Na tabela estão os nossos números: cinco pedidos e cinco respostas nas capturas do tux73 e do tux74, e zero pacotes na do tux72.
+
+**[→]** Ao contrário: o tux72 faz broadcast na rede 71. Está sozinho na bridge71, por isso ninguém responde, e nas capturas do tux73 e do tux74 não aparece nada.
+
+Conclusão: há dois domínios de broadcast, um por bridge. Cada bridge é um switch lógico separado. E para as duas redes falarem vai ser preciso um router: na camada 2 estão isoladas.
+
+</Notes>
+</Slide>
+
+<Slide title="Configurar as bridges">
+
+## Configurar a bridge70 no MikroTik
+
+<CodeSteps steps={["1-2", "3", "4-5", "6", "7"]}>
+
+```text
+/interface bridge add name=bridge70
+/interface bridge add name=bridge71
+/interface bridge port remove [find interface=ether2]
+/interface bridge port add bridge=bridge70 interface=ether2
+/interface bridge port add bridge=bridge70 interface=ether3
+/interface bridge port print
+/interface bridge host print
+```
+
+</CodeSteps>
+
+<div class="swap big">
+<Step at="1-1"><p>Criar as duas bridges</p></Step>
+<Step at="2-2"><p>Tirar a porta da bridge por omissão, onde estão todas</p></Step>
+<Step at="3-3"><p>Pô-la na bridge certa: ether2 e ether3 para a 70</p></Step>
+<Step at="4-4"><p>Confirmar que porta ficou em que bridge</p></Step>
+<Step at="5"><p>Ver a **tabela MAC**: que MAC aprendeu em que porta</p></Step>
+</div>
+
+<Notes>
+
+Como configurar a bridge70? É pela consola série do switch, com o GTKTerm.
+
+**[→]** Primeiro criamos as bridges, com /interface bridge add. **[→]** Depois de um reset, todas as portas estão na bridge por omissão, que se chama só bridge. Uma porta só pode estar numa bridge, por isso primeiro tiramo-la de lá. **[→]** E depois adicionamo-la à bridge certa. Na nossa bancada, a ether2 é o tux73 e a ether3 é o tux74. **[→]** O port print confirma as associações. **[→]** E este último comando é o que mostra a tabela MAC de que falámos: os MACs aprendidos e a porta de cada um.
+
+</Notes>
+</Slide>
+
+<Slide title="Pergunta: domínios de broadcast">
+
+<Quiz
+  label="Pergunta de treino"
+  options={["1", "2", "3", "5"]}
+  correct={2}
+  columns={2}
+>
+
+No fim da experiência 4, quantos **domínios de broadcast** há na bancada, sem contar a rede de gestão?
+
+<div slot="answer">
+
+**3**: bridge70, bridge71 e a rede do lab 172.16.1.0/24. Um switch não separa domínios de broadcast; um router (tux74, RC) separa.
+
+</div>
+</Quiz>
+
+<Notes>
+
+Pausa e responde.
+
+**[→]** São três. A bridge70, a bridge71 e a rede do laboratório onde está o servidor FTP. A pergunta tem uma armadilha: as duas bridges estão no mesmo switch físico, mas são dois domínios. E os routers, o tux74 e o RC, não deixam passar broadcasts: cada interface de um router está num domínio diferente.
+
+</Notes>
+</Slide>
+
+<Slide title="Pergunta: destino desconhecido">
+
+<Quiz
+  label="Pergunta de treino"
+  options={[
+    "Descarta a trama.",
+    "Envia-a por todas as portas do switch.",
+    "Envia-a pelas portas da mesma bridge, menos a de entrada.",
+    "Faz um pedido ARP para descobrir a porta.",
+  ]}
+  correct={2}
+>
+
+Uma trama unicast entra na ether2 com um **MAC de destino que não está na tabela**. O que faz o switch?
+
+<div slot="answer">
+
+Inunda, mas só dentro da bridge70. O ARP é coisa de IP: o switch nem olha para o IP.
+
+</div>
+</Quiz>
+
+<Notes>
+
+Mais uma.
+
+**[→]** É a c. O switch inunda, mas só dentro da bridge da porta de entrada, e nunca de volta pela própria porta. A b é a armadilha: com duas bridges, a trama não passa para a outra. E a d mistura camadas: o switch trabalha com MACs e não sabe o que é um IP, por isso nunca faz ARP.
+
+</Notes>
+</Slide>
+
+</Chapter>
+</Part>

@@ -1,0 +1,303 @@
+import {
+  Chapter,
+  CodeSteps,
+  Cols,
+  Frame,
+  Notes,
+  Part,
+  Quiz,
+  Slide,
+  Step,
+  Topo,
+} from "../../../components/features/slides";
+import { staged } from "./net";
+
+export const EXP3 = staged({ net70: 0, tux73: 0, tux74: 0, net71: 0, tux72: 0 });
+
+<Part title="4 · Router">
+<Chapter title="Exp. 3 · um router em Linux" label="Exp. 3">
+
+<Slide title="O tux74 passa a router">
+
+## Transformar o tux74 num router
+
+<CodeSteps steps={["1", "2", "3-4", "5-6"]}>
+
+```sh
+sudo ifconfig if_e2 172.16.71.253/24 up
+sudo sysctl -w net.ipv4.ip_forward=1
+sudo iptables -P FORWARD ACCEPT
+sudo iptables -F FORWARD
+sudo sysctl -w net.ipv4.icmp_echo_ignore_broadcasts=0
+sudo route add -net 172.16.70.0/24 gw 172.16.71.253   # no tux72
+```
+
+</CodeSteps>
+
+<div class="swap big">
+<Step at="1-1"><p>Um pé em cada rede: a segunda placa na bridge71</p></Step>
+<Step at="2-2"><p>Sem isto, um pacote que **não é para ele** é descartado</p></Step>
+<Step at="3-3"><p>A firewall não pode bloquear o que passa de uma rede para a outra</p></Step>
+<Step at="4"><p>Responder a pings em broadcast, e rotas nos tux para usar o router</p></Step>
+</div>
+
+<Notes>
+
+Na experiência 3, o tux74 passa a router. Um router é só uma máquina com várias interfaces que aceita reencaminhar pacotes que não são para ela.
+
+**[→]** Primeiro, a segunda placa: configuramos a if_e2 na rede 71 e ligamo-la à bridge71. Agora o tux74 tem uma interface em cada rede, e as duas rotas diretas aparecem sozinhas.
+
+**[→]** Depois, a linha mais importante: ip_forward igual a 1. Por omissão, o Linux é um host: se recebe um pacote cujo IP de destino não é seu, descarta-o. Com o forwarding ativo, consulta a tabela de rotas e reencaminha-o.
+
+**[→]** O iptables é a firewall do Linux: um conjunto de regras que deixam passar ou bloqueiam pacotes. A cadeia FORWARD é a que se aplica aos pacotes que atravessam a máquina. Estas duas linhas põem a política dessa cadeia a aceitar e apagam regras antigas, para a firewall não bloquear o tráfego do router.
+
+**[→]** O icmp_echo_ignore_broadcasts a 0 faz o tux74 responder a pings para o broadcast, como vimos. E por fim, os tux das pontas precisam de rotas que usem o router: o tux73 para a rede 71 via .254, e o tux72 para a rede 70 via .253.
+
+</Notes>
+</Slide>
+
+<Slide title="Pergunta: ARP para outra rede">
+
+<Quiz
+  label="Pergunta de treino"
+  options={[
+    "`Who has 172.16.71.1? Tell 172.16.70.1`",
+    "`Who has 172.16.70.254? Tell 172.16.70.1`",
+    "`Who has 172.16.71.253? Tell 172.16.70.1`",
+    "Nenhum: o pacote vai em broadcast.",
+  ]}
+  correct={1}
+>
+
+Com as tabelas ARP vazias, o tux73 faz `ping 172.16.71.1` (o tux72, noutra rede). Que **ARP request** envia o tux73?
+
+<div slot="answer">
+
+Pergunta pelo **gateway**, o tux74 (.254). O tux72 está noutra rede: o tux73 nunca precisa do MAC dele, e o pedido nem lá chegaria.
+
+</div>
+</Quiz>
+
+<Notes>
+
+Esta é das perguntas mais importantes. Pensa antes de eu clicar.
+
+**[→]** É a b. O tux73 consulta a tabela de encaminhamento: o destino está noutra rede, por isso o próximo salto é o gateway, o tux74, no .254. É do MAC do gateway que precisa para construir a trama. Pedir o MAC do tux72 não serviria de nada, porque a trama nunca vai diretamente para ele, e o broadcast nem atravessaria o router. E a c é a interface errada do tux74: o .253 está na outra rede.
+
+</Notes>
+</Slide>
+
+<Slide title="Salto a salto">
+
+## Ping do tux73 ao tux72, salto a salto
+
+<Topo
+  height={520}
+  {...EXP3}
+  packets={[
+    { at: 1, path: ["tux73", "net70", "tux74"], label: "ARP ?", color: "yellow" },
+    { at: 2, path: ["tux74", "net70", "tux73"], label: "ARP !", color: "yellow" },
+    { at: 3, path: ["tux73", "net70", "tux74"], label: "ICMP", color: "orange", stay: true },
+    { at: 4, path: ["tux74", "net71", "tux72"], label: "ARP ?", color: "yellow" },
+    { at: 5, path: ["tux72", "net71", "tux74"], label: "ARP !", color: "yellow" },
+    { at: 6, path: ["tux74", "net71", "tux72"], label: "ICMP", color: "orange", stay: true },
+    { at: 7, path: ["tux72", "net71", "tux74"], label: "reply", color: "green", stay: true },
+    { at: 8, path: ["tux74", "net70", "tux73"], label: "reply", color: "green", stay: true },
+  ]}
+  notes={[
+    { at: "1-3", x: 1160, y: 130, text: "tux73: 172.16.71.0/24 via `.70.254`", align: "left", size: "sm" },
+    { at: "4-6", x: 1160, y: 130, text: "tux74: 172.16.71.0/24 é <strong>direta</strong> na if_e2", align: "left", size: "sm" },
+  ]}
+/>
+
+<div class="swap">
+<Step at="1-1"><Frame size="sm" title="**bridge70** · ARP pelo **gateway**, não pelo tux72" eth={["broadcast", "tux73"]} arp={{ op: "request", sha: "tux73", spa: "tux73", tha: "zero", tpa: "tux74.e1" }} /></Step>
+<Step at="2-2"><Frame size="sm" title="**bridge70** · o tux74 responde com o MAC da if_e1" eth={["tux73", "tux74.e1"]} arp={{ op: "reply", sha: "tux74.e1", spa: "tux74.e1", tha: "tux73", tpa: "tux73" }} /></Step>
+<Step at="3-3"><Frame title="**bridge70** · MAC do tux74, IP do tux72" eth={["tux74.e1", "tux73"]} ip={["tux73", "tux72", 64]} payload={["ICMP", "echo request"]} /></Step>
+<Step at="4-4"><Frame size="sm" title="**bridge71** · agora é o tux74 que pergunta, pela if_e2" eth={["broadcast", "tux74.e2"]} arp={{ op: "request", sha: "tux74.e2", spa: "tux74.e2", tha: "zero", tpa: "tux72" }} /></Step>
+<Step at="5-5"><Frame size="sm" title="**bridge71** · o tux72 responde" eth={["tux74.e2", "tux72"]} arp={{ op: "reply", sha: "tux72", spa: "tux72", tha: "tux74.e2", tpa: "tux74.e2" }} /></Step>
+<Step at="6-6"><Frame title="**bridge71** · cabeçalho Ethernet novo, IP igual, TTL − 1" eth={["tux72", "tux74.e2"]} ip={["tux73", "tux72", 63]} payload={["ICMP", "echo request"]} changed={["eth.dst", "eth.src", "ip.ttl"]} kept={["ip.src", "ip.dst"]} /></Step>
+<Step at="7-7"><Frame title="**bridge71** · a resposta, sem ARP: o tux72 aprendeu no pedido" eth={["tux74.e2", "tux72"]} ip={["tux72", "tux73", 64]} payload={["ICMP", "echo reply"]} /></Step>
+<Step at="8"><Frame title="**bridge70** · outra vez novo Ethernet, TTL − 1" eth={["tux73", "tux74.e1"]} ip={["tux72", "tux73", 63]} payload={["ICMP", "echo reply"]} changed={["eth.dst", "eth.src", "ip.ttl"]} kept={["ip.src", "ip.dst"]} /></Step>
+</div>
+
+<Notes>
+
+Este é o slide mais importante do vídeo. O tux73 faz ping ao tux72, as tabelas ARP estão vazias, e vamos seguir cada trama. Os MACs são os das capturas.
+
+**[→]** O tux73 consulta a tabela: o destino 172.16.71.1 está noutra rede, e a rota diz via 172.16.70.254. Por isso o ARP pergunta pelo gateway, o tux74, e não pelo tux72. **[→]** O tux74 responde com o MAC da sua if_e1.
+
+**[→]** Sai o echo request. Olhem para o cabeçalho: o MAC de destino é o do tux74, mas o IP de destino é o do tux72. O MAC diz quem recebe a seguir, o IP diz para onde vai. TTL 64.
+
+**[→]** O tux74 recebe a trama, porque o MAC é seu. Vê que o IP não é seu e, como tem o forwarding ligado, consulta a tabela: a rede 71 é direta na if_e2. Então precisa do MAC do tux72, e faz o seu próprio ARP, agora na bridge71, com o seu IP .253 como emissor. **[→]** O tux72 responde.
+
+**[→]** E agora o momento chave. O tux74 constrói uma trama nova: MAC de origem é o da sua if_e2, MAC de destino é o do tux72. Os dois MACs mudaram. Os IPs ficaram iguais: continua a ser do tux73 para o tux72. E o TTL desceu para 63, porque passou por um router. O cabeçalho IP tem um checksum, um código de verificação calculado sobre o cabeçalho para detetar erros. Como o TTL mudou, o router recalcula-o.
+
+**[→]** O tux72 responde. Não precisa de ARP: aprendeu o MAC do tux74 com o pedido de há pouco. A resposta vai para o MAC da if_e2 do tux74, com o IP de destino do tux73. **[→]** E o tux74 faz o mesmo no regresso: cabeçalho Ethernet novo na bridge70, IPs iguais, TTL 63. Na captura do tux73 a resposta chega com TTL 63, e é assim que se vê que passou por um router.
+
+</Notes>
+</Slide>
+
+<Slide title="O MAC muda, o IP não">
+
+## O MAC muda, o IP não
+
+<Frame title="**bridge70** · tux73 → tux74, o pedido" eth={["tux74.e1", "tux73"]} ip={["tux73", "tux72", 64]} payload={["ICMP", "echo request"]} />
+
+<Step at={1}>
+
+<Frame title="**bridge71** · tux74 → tux72, o mesmo pedido" eth={["tux72", "tux74.e2"]} ip={["tux73", "tux72", 63]} payload={["ICMP", "echo request"]} changed={["eth.dst", "eth.src", "ip.ttl"]} kept={["ip.src", "ip.dst"]} />
+
+</Step>
+
+<Step at={2}>
+
+<p class="big">Cada salto: **Ethernet novo** (MACs do salto), **IP igual** (só o TTL desce 1, e o checksum que o verifica). A exceção é o NAT, que muda o IP de origem.</p>
+
+</Step>
+
+<Notes>
+
+Juntando as duas tramas do pedido, uma por cima da outra. Na bridge70: do tux73 para o MAC da if_e1 do tux74, IPs do tux73 para o tux72, TTL 64.
+
+**[→]** Na bridge71, o mesmo pacote. Os dois MACs mudaram: agora a origem é a if_e2 do tux74 e o destino é o tux72. Os IPs estão iguais. Só o TTL desceu um.
+
+**[→]** Esta é a resposta à pergunta "o MAC muda ou não?". Muda em cada salto, porque o cabeçalho Ethernet só vale numa rede local: cada router tira o cabeçalho da trama que recebe e põe um novo para a rede seguinte. O IP mantém-se de ponta a ponta, tirando o TTL e o checksum. A única exceção que vamos ver é o NAT, em que o router muda de propósito o IP de origem. E um switch não muda nada: nem MACs, nem IPs.
+
+</Notes>
+</Slide>
+
+<Slide title="As capturas confirmam">
+
+## As capturas do tux74 confirmam
+
+<p class="small muted">Wireshark na **if_e1** (bridge70)</p>
+
+```text
+ec:75:0c:c2:3c:ab → ff:ff:ff:ff:ff:ff  ARP  Who has 172.16.70.254? Tell 172.16.70.1
+ec:75:0c:c2:26:6a → ec:75:0c:c2:3c:ab  ARP  172.16.70.254 is at ec:75:0c:c2:26:6a
+ec:75:0c:c2:3c:ab → ec:75:0c:c2:26:6a  172.16.70.1 → 172.16.71.1  request  ttl=64
+ec:75:0c:c2:26:6a → ec:75:0c:c2:3c:ab  172.16.71.1 → 172.16.70.1  reply    ttl=63
+```
+
+<Step at={1}>
+
+<p class="small muted">Wireshark na **if_e2** (bridge71), ao mesmo tempo</p>
+
+```text
+ec:75:0c:c2:2d:ca → ff:ff:ff:ff:ff:ff  ARP  Who has 172.16.71.1? Tell 172.16.71.253
+ec:75:0c:c2:3c:d1 → ec:75:0c:c2:2d:ca  ARP  172.16.71.1 is at ec:75:0c:c2:3c:d1
+ec:75:0c:c2:2d:ca → ec:75:0c:c2:3c:d1  172.16.70.1 → 172.16.71.1  request  ttl=63
+ec:75:0c:c2:3c:d1 → ec:75:0c:c2:2d:ca  172.16.71.1 → 172.16.70.1  reply    ttl=64
+```
+
+</Step>
+
+<Notes>
+
+E isto não é teoria: são as nossas duas capturas no tux74, uma por interface, como o guião pede, e com as tabelas ARP limpas.
+
+Na if_e1: o tux73 pergunta pelo .254 em broadcast, o tux74 responde, e depois o pedido e a resposta do ping, o pedido com TTL 64 e a resposta com 63.
+
+**[→]** Na if_e2, ao mesmo tempo: o tux74 pergunta pelo tux72 a partir do .253, o tux72 responde, e o mesmo ping com o mesmo identificador, mas outros MACs. Aqui é o pedido que tem TTL 63, porque já passou pelo router, e a resposta que tem 64, porque acabou de sair do tux72.
+
+Respondendo à pergunta do guião sobre os ARPs: em cada rede há exatamente um par pedido-resposta, e é sempre quem precisa de enviar que pergunta pelo próximo salto.
+
+</Notes>
+</Slide>
+
+<Slide title="Pergunta: MAC de origem">
+
+<Quiz
+  label="Pergunta de treino"
+  options={[
+    "`ec:75:0c:c2:3c:ab` (tux73)",
+    "`ec:75:0c:c2:26:6a` (tux74.e1)",
+    "`ec:75:0c:c2:2d:ca` (tux74.e2)",
+    "`ec:75:0c:c2:3c:d1` (tux72)",
+  ]}
+  correct={2}
+>
+
+Na captura da **if_e2 do tux74** há um echo request de 172.16.70.1 para 172.16.71.1. Qual é o **MAC de origem**?
+
+<div slot="answer">
+
+Quem pôs a trama na bridge71 foi a **if_e2 do tux74**. O MAC do tux73 nunca sai da bridge70.
+
+</div>
+</Quiz>
+
+<Notes>
+
+Pausa e responde.
+
+**[→]** É a c. O IP de origem é do tux73, mas a trama na bridge71 foi construída pelo tux74, pela if_e2. A armadilha é a a: o MAC do tux73 só existe na rede dele. Se te perguntarem o MAC de destino da mesma trama, é o do tux72.
+
+</Notes>
+</Slide>
+
+<Slide title="Pergunta: o que muda no IP">
+
+<Quiz
+  label="Pergunta de treino"
+  options={[
+    "Nada: o router não toca no cabeçalho IP.",
+    "O TTL e o checksum do cabeçalho.",
+    "O IP de origem, que passa a ser o do router.",
+    "Os IPs de origem e de destino.",
+  ]}
+  correct={1}
+>
+
+Quando o tux74 reencaminha o pedido (**sem NAT**), que campos do **cabeçalho IP** mudam?
+
+<div slot="answer">
+
+O TTL desce 1, e por isso o checksum do cabeçalho tem de ser recalculado. A c só acontece com NAT, no RC.
+
+</div>
+</Quiz>
+
+<Notes>
+
+Esta parece fácil mas tem uma armadilha.
+
+**[→]** É a b. O TTL desce um em cada router, e como o checksum do cabeçalho IP cobre o TTL, também muda. A a é a resposta de quem se esqueceu do TTL. A c é o que faz o NAT, e o tux74 não faz NAT. E a d nunca acontece num reencaminhamento normal.
+
+</Notes>
+</Slide>
+
+<Slide title="Pergunta: sem ip_forward">
+
+<Quiz
+  label="Pergunta de treino"
+  options={[
+    "O tux73 nem envia: não há rota.",
+    "O ARP pelo .254 falha.",
+    "O pedido chega ao tux74 e é descartado; não há resposta.",
+    "O tux74 responde ele próprio ao ping.",
+  ]}
+  correct={2}
+>
+
+Esqueceste o `ip_forward=1` no tux74. O tux73 faz `ping 172.16.71.1`. O que acontece?
+
+<div slot="answer">
+
+A rota e o ARP do tux73 funcionam, e a trama chega ao tux74 (o MAC é dele). Mas o IP de destino não é seu, e sem forwarding o Linux **descarta**.
+
+</div>
+</Quiz>
+
+<Notes>
+
+Última desta parte.
+
+**[→]** É a c. Do lado do tux73 está tudo bem: tem a rota, faz ARP pelo .254, o tux74 responde ao ARP, e o pedido chega. O problema é dentro do tux74: o IP de destino não é dele e o forwarding está desligado, por isso deita o pacote fora. Na captura da if_e2 não aparece nada.
+
+</Notes>
+</Slide>
+
+</Chapter>
+</Part>

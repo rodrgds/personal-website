@@ -1,0 +1,228 @@
+import { Chapter, Cols, Notes, Part, Reveal, Slide, Step, Topo } from "../../../components/features/slides";
+import { staged } from "./net";
+
+<Part title="Início">
+<Chapter title="Lab 2 · o mini-teste" label="Início">
+
+<Slide layout="title" title="Capa">
+
+# Lab 2 de RCOM:<br/>tudo para o mini-teste
+
+<p class="lede">Tramas, ARP, tabelas de encaminhamento, ICMP e NAT, com cada pacote desenhado salto a salto. Os MACs são os da nossa bancada.</p>
+
+<p class="small muted">Slides interativos em <strong>rgo.pt/slides/rcom-lab2</strong></p>
+
+<Notes>
+
+Olá! Este vídeo é sobre o mini-teste do segundo trabalho de Redes de Computadores: o Lab 2, a rede que montámos na bancada e a aplicação de download por FTP.
+
+A ideia não é ler o guião. É perceber o que acontece a cada pacote: que endereços leva, quem os muda, que tabela é consultada em cada salto. É isso que o teste pergunta.
+
+E há uma vantagem: os endereços MAC e as sequências de pacotes que vão ver são os das capturas que fizemos na bancada 7. Os slides estão em rgo.pt/slides/rcom-lab2, com o link na descrição.
+
+</Notes>
+</Slide>
+
+<Slide title="O que sai">
+
+## O que sai no mini-teste
+
+<Cols columns="1fr 1fr" gap={88}>
+<div>
+
+<p class="big">15 minutos, individual, na última aula antes da apresentação.</p>
+
+<p class="muted">As perguntas vêm das questões do guião, experiência a experiência.</p>
+
+</div>
+<div>
+
+<Reveal>
+
+- **Tabelas de encaminhamento**: o que são e para que servem
+- **Tabelas MAC** e **ARP**: quem aprende o quê
+- **ICMP**: para que serve, ping, traceroute, redirect
+- Um pacote que passa num router: **o MAC muda, o IP não**
+- **NAT**, **DNS** e as duas ligações do **FTP**
+
+</Reveal>
+
+</div>
+</Cols>
+
+<Notes>
+
+O mini-teste é curto: quinze minutos, individual, feito na sala na última aula antes da apresentação. As perguntas saem quase sempre das questões que o guião faz no fim de cada experiência, por isso vamos seguir as experiências por ordem.
+
+O professor deu algumas pistas do que é importante. **[→]** As tabelas de encaminhamento e para que servem. **[→]** As tabelas MAC dos switches e as tabelas ARP. **[→]** O ICMP e para que serve. **[→]** E a pergunta clássica: quando um pacote é reencaminhado por um router, o que muda e o que fica igual? **[→]** E no fim, a parte de cima da pilha: NAT, DNS e o FTP da aplicação de download.
+
+</Notes>
+</Slide>
+
+<Slide title="A bancada 7">
+
+## A bancada 7
+
+<Cols columns="1020px 1fr" gap={64} align="center">
+<figure class="photo">
+<img src="/slides/rcom-lab2/bancada7.jpg" alt="Bastidor da bancada 7: patch panel, switch MikroTik branco e router MikroTik preto, com cabos ligados." width="1600" height="1200" />
+<span class="photo-pin" data-show="1" style={{ left: "83%", top: "47.5%" }}>1</span>
+<span class="photo-pin" data-show="2" style={{ left: "85%", top: "68%" }}>2</span>
+<span class="photo-pin" data-show="3" style={{ left: "65.5%", top: "26%" }}>3</span>
+<span class="photo-pin" data-show="4" style={{ left: "22.5%", top: "25%" }}>4</span>
+</figure>
+<div>
+
+<Reveal>
+
+1. **Switch branco** (CRS326): liga os tux entre si
+2. **Router preto** (RB3011): o RC, a saída para a rede do lab
+3. **Patch panel**: 13 tux72, 16 tux73, 19 e 20 tux74
+4. **Consolas** para configurar os dois: GTKTerm a 115200
+
+</Reveal>
+
+</div>
+</Cols>
+
+<Notes>
+
+Antes da teoria, a bancada real. Esta é a bancada 7.
+
+**[→]** O switch branco é um MikroTik CRS326: é ele que liga os computadores, os tux, uns aos outros. **[→]** O router preto é um MikroTik RB3011, a que o guião chama RC, de router comercial. É por ele que a bancada sai para a rede do laboratório, onde está o servidor FTP.
+
+**[→]** No patch panel estão as placas dos tux: a porta 13 é a E1 do tux72, a 16 a E1 do tux73, e a 19 e a 20 são as duas placas do tux74, que vai ser router. **[→]** E as portas 1 e 2 são as consolas série do router e do switch: ligam-se à porta série S0 de um tux, e é com o programa GTKTerm, a 115200 baud, que escrevemos os comandos de configuração. Nos próximos dois slides fica o vocabulário para percebermos o que cada um destes aparelhos faz.
+
+</Notes>
+</Slide>
+
+<Slide title="Camadas e encapsulamento">
+
+## Camadas: cada uma põe o seu cabeçalho
+
+<div class="encap">
+<div class="encap-label" data-show="1" data-fx="up"><strong>aplicação</strong><small>mensagem</small></div>
+<div class="encap-strip" data-show="1" data-fx="up"><div class="encap-seg" data-color="cyan"><b>FTP</b><span>RETR teste.txt</span></div></div>
+<div class="encap-label" data-show="2" data-fx="up"><strong>transporte</strong><small>segmento</small></div>
+<div class="encap-strip" data-show="2" data-fx="up"><div class="encap-seg" data-color="green"><b>TCP</b><span>porta 38890 → 21</span></div><div class="encap-seg encap-seg--old" data-color="cyan"><b>FTP</b><span>dados</span></div></div>
+<div class="encap-label" data-show="3" data-fx="up"><strong>rede</strong><small>pacote IP</small></div>
+<div class="encap-strip" data-show="3" data-fx="up"><div class="encap-seg" data-color="blue"><b>IP</b><span>172.16.70.1 → 172.16.1.10</span></div><div class="encap-seg encap-seg--old" data-color="green"><b>TCP</b><span>portas</span></div><div class="encap-seg encap-seg--old" data-color="cyan"><b>FTP</b><span>dados</span></div></div>
+<div class="encap-label" data-show="4" data-fx="up"><strong>ligação</strong><small>trama Ethernet</small></div>
+<div class="encap-strip" data-show="4" data-fx="up"><div class="encap-seg" data-color="purple"><b>Ethernet</b><span>MAC → MAC</span></div><div class="encap-seg encap-seg--old" data-color="blue"><b>IP</b><span>IPs</span></div><div class="encap-seg encap-seg--old" data-color="green"><b>TCP</b><span>portas</span></div><div class="encap-seg encap-seg--old" data-color="cyan"><b>FTP</b><span>dados</span></div><div class="encap-seg" data-color="purple"><b>FCS</b><span>✓</span></div></div>
+</div>
+
+<Step at={5}>
+
+<p class="big">Um **switch** só lê o Ethernet (camada 2). Um **router** lê também o IP (camada 3). Só as pontas leem o TCP e a aplicação.</p>
+
+</Step>
+
+<Notes>
+
+Antes de entrarmos no laboratório, o vocabulário que vamos usar o tempo todo. Uma rede funciona em camadas, e cada camada acrescenta um cabeçalho, um bloco de informação de controlo, à frente dos dados da camada de cima. Chama-se encapsulamento. O exemplo é um pedido da nossa aplicação de download.
+
+**[→]** No topo, a aplicação: o nosso cliente FTP quer enviar o comando RETR, para pedir um ficheiro.
+
+**[→]** A camada de transporte, aqui o TCP, junta-lhe um cabeçalho com as portas: a porta identifica o programa dentro de cada máquina. A porta 21 é a do servidor FTP. A esta unidade chama-se segmento.
+
+**[→]** A camada de rede, o IP, junta o cabeçalho com os endereços IP de origem e de destino: a máquina que envia e a que deve receber. Isto é um pacote IP.
+
+**[→]** E a camada de ligação, o Ethernet, junta o cabeçalho com os endereços MAC, os endereços das placas de rede, e no fim um código de verificação, o FCS, para detetar erros. Isto é uma trama: é o que realmente passa no cabo.
+
+**[→]** Esta divisão vai explicar quase tudo. Um switch é um aparelho de camada 2: só olha para o cabeçalho Ethernet. Um router é de camada 3: olha também para o IP. E o TCP e a aplicação só são lidos nas pontas, pelo cliente e pelo servidor. No destino, cada camada tira o seu cabeçalho e passa o resto à de cima.
+
+</Notes>
+</Slide>
+
+<Slide title="Quem é quem">
+
+## Quem é quem na bancada
+
+<div class="cards" style={{ "--n": 2 }}>
+<Step at={1} class="card">
+
+### Host e interface
+
+Um computador (tux73, tux72). Cada placa de rede é uma **interface** (`if_e1`, `if_e2`), com um MAC e um IP.
+
+</Step>
+<Step at={2} class="card">
+
+### Sub-rede
+
+`172.16.70.0/24`: os IPs com os mesmos **24 primeiros bits** (máscara `255.255.255.0`). Falam diretamente.
+
+</Step>
+<Step at={3} class="card">
+
+### Switch e bridge
+
+Liga as máquinas de uma sub-rede, só pelos MACs. Uma **bridge** é um switch lógico dentro do switch.
+
+</Step>
+<Step at={4} class="card">
+
+### Router e gateway
+
+Liga sub-redes diferentes, pelos IPs (tux74, RC). O router por onde um host sai da sua rede é o seu **gateway**.
+
+</Step>
+</div>
+
+<Step at={5}>
+
+<p class="big">**ping**: envia ao destino um **ICMP echo request** ("estás aí?") e espera o **echo reply**.</p>
+
+</Step>
+
+<Notes>
+
+Mais algumas palavras, e depois já não precisamos de parar para as explicar.
+
+**[→]** Um host é um computador, como os tux. Cada placa de rede de um host é uma interface, com nome, como if_e1, e cada interface tem o seu MAC e o seu IP. O tux74 tem duas interfaces, por isso tem dois MACs e dois IPs.
+
+**[→]** Uma sub-rede é um conjunto de endereços IP que começam da mesma forma. O /24 quer dizer que os primeiros 24 bits identificam a rede: tudo o que começa por 172.16.70 está na mesma sub-rede. Escrito como máscara, 24 uns seguidos de zeros, dá 255.255.255.0. Máquinas da mesma sub-rede falam diretamente, sem intermediários.
+
+**[→]** O switch é o aparelho que liga fisicamente as máquinas de uma sub-rede. Só olha para MACs. No MikroTik criamos bridges: cada bridge funciona como um switch independente, mesmo estando todas no mesmo aparelho.
+
+**[→]** O router liga sub-redes diferentes e decide pelo IP para onde mandar cada pacote. Na nossa bancada há dois: o tux74 e o RC. Para um host, o router a quem entrega os pacotes que saem da sua rede chama-se gateway.
+
+**[→]** E a ferramenta que vamos usar em todas as experiências: o ping. Envia ao destino uma mensagem chamada ICMP echo request, que quer dizer "estás aí?", e espera a resposta, o echo reply. O ICMP tem uma parte só para ele mais à frente; por agora basta saber que o ping é isto.
+
+</Notes>
+</Slide>
+
+<Slide title="A rede que montámos">
+
+## A rede que montámos
+
+<Topo
+  height={540}
+  {...staged(
+    { net70: 1, tux73: 1, tux74: 1, net71: 2, tux72: 2, rc: 4, net1: 4, ftp: 4 },
+    { "tux74-net71": 3 },
+  )}
+/>
+
+<div class="swap big">
+<Step at="1-1"><p>**Exp. 1** · uma rede IP: tux73 e tux74 na mesma sub-rede</p></Step>
+<Step at="2-2"><p>**Exp. 2** · duas bridges no switch: duas redes isoladas</p></Step>
+<Step at="3-3"><p>**Exp. 3** · o tux74 passa a **router** entre as duas</p></Step>
+<Step at="4"><p>**Exp. 4** · o RC liga à rede do lab e traduz endereços (**NAT**)</p></Step>
+</div>
+
+<Notes>
+
+Esta é a topologia final, desenhada como no guião: cada linha horizontal é uma sub-rede, e as caixas penduradas nela são as interfaces.
+
+**[→]** Na experiência 1 só há uma rede, 172.16.70.0/24, com o tux73 no .1 e o tux74 no .254. **[→]** Na experiência 2 criamos duas bridges no switch e o tux72 fica sozinho na 172.16.71.0/24. As duas redes ainda não falam uma com a outra.
+
+**[→]** Na experiência 3 ligamos a segunda placa do tux74 à bridge71 e ele passa a router: tem um pé em cada rede. **[→]** E na experiência 4 entra o router comercial, o RC, com uma perna na bridge71 e outra na rede do laboratório, onde está o servidor FTP. O RC faz também NAT, uma tradução de endereços que tem uma parte só para ela mais à frente.
+
+Guardem este desenho, porque vamos usá-lo para animar todos os pacotes.
+
+</Notes>
+</Slide>
+
+</Chapter>
+</Part>
