@@ -2045,3 +2045,972 @@ span.step-focus[data-focused] {
   color: var(--accent);
   font-weight: 650;
 }
+
+/* ------------------------------------------------------------ swap */
+
+/* Children share one place; give each a step range so they replace each other. */
+.swap {
+  display: grid;
+}
+
+.swap > * {
+  grid-area: 1 / 1;
+}
+
+/* ------------------------------------------------------------ topology */
+
+.topo {
+  position: relative;
+  flex: none;
+  margin: 0;
+}
+
+.topo-wires {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.topo-link {
+  fill: none;
+  stroke: var(--c, var(--border-strong));
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.topo-link--dashed {
+  stroke-dasharray: 14 12;
+}
+
+.topo-trail {
+  fill: none;
+  stroke: var(--c);
+  stroke-width: 12;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  opacity: 0.5;
+  animation: topo-draw var(--dur) var(--wait) cubic-bezier(0.45, 0.05, 0.4, 1)
+    both;
+}
+
+.topo-trail[data-off] {
+  animation: none;
+}
+
+@keyframes topo-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.topo-region {
+  position: absolute;
+  z-index: 1;
+  border: 3px dashed color-mix(in srgb, var(--c) 60%, transparent);
+  border-radius: 24px;
+  background: color-mix(in srgb, var(--c) 10%, transparent);
+}
+
+.topo-region > span {
+  position: absolute;
+  bottom: 14px;
+  left: 22px;
+  font-family: var(--font-mono);
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--c);
+}
+
+.topo-node {
+  position: absolute;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 170px;
+  padding: 14px 24px;
+  border: 4px solid var(--c, var(--border-strong));
+  border-radius: 18px;
+  background: var(--slide-bg);
+  text-align: center;
+  line-height: 1.1;
+  transform: translate(-50%, -50%);
+  transition:
+    opacity 0.35s ease,
+    visibility 0.35s,
+    border-color 0.3s,
+    box-shadow 0.3s;
+}
+
+.topo-node strong {
+  font-size: 36px;
+  font-weight: 650;
+  color: var(--fg-strong);
+  white-space: nowrap;
+}
+
+.topo-node small {
+  font-family: var(--font-mono);
+  font-size: 24px;
+  color: var(--fg-muted);
+  white-space: nowrap;
+}
+
+.topo-node--router {
+  border-width: 8px;
+  border-style: double;
+  border-radius: 999px;
+}
+
+.topo-node--server {
+  border-radius: 8px;
+}
+
+.topo-node--cloud {
+  border-style: dashed;
+  border-radius: 999px;
+}
+
+.topo-node--switch {
+  z-index: 0;
+  align-items: flex-end;
+  justify-content: flex-end;
+  padding: 16px 24px;
+  border-radius: 16px;
+  background: transparent;
+}
+
+.topo-node--switch strong {
+  font-size: 28px;
+  font-weight: 600;
+  color: var(--fg-muted);
+}
+
+.topo-node--port {
+  min-width: 0;
+  padding: 6px 12px;
+  border-width: 3px;
+  border-radius: 10px;
+}
+
+.topo-node--port strong {
+  font-family: var(--font-mono);
+  font-size: 22px;
+  font-weight: 600;
+}
+
+.topo-node[data-focused] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 12px
+    color-mix(in srgb, var(--accent) var(--tint), transparent);
+}
+
+.topo-bus {
+  position: absolute;
+  z-index: 1;
+  height: 8px;
+  margin-top: -4px;
+  border-radius: 8px;
+  background: var(--c);
+  transition:
+    opacity 0.35s ease,
+    visibility 0.35s,
+    box-shadow 0.3s;
+}
+
+.topo-bus[data-focused] {
+  box-shadow: 0 0 0 10px
+    color-mix(in srgb, var(--accent) var(--tint), transparent);
+}
+
+.topo-bus-label {
+  position: absolute;
+  bottom: 18px;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.topo-bus-label strong {
+  font-family: var(--font-mono);
+  font-size: 28px;
+  font-weight: 600;
+  color: var(--c);
+}
+
+.topo-bus-label small {
+  font-size: 24px;
+  color: var(--fg-muted);
+}
+
+.topo-link-label {
+  position: absolute;
+  z-index: 1;
+  padding: 2px 12px;
+  background: var(--slide-bg);
+  font-family: var(--font-mono);
+  font-size: 24px;
+  color: var(--fg-muted);
+  white-space: nowrap;
+  transform: translate(-50%, -50%);
+}
+
+.topo-pkt {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 46px;
+  padding: 0 16px;
+  border-radius: 12px;
+  background: var(--c);
+  color: var(--slide-bg);
+  font-family: var(--font-mono);
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  box-shadow: 0 8px 22px rgb(0 0 0 / 0.28);
+  offset-anchor: 50% 50%;
+  offset-rotate: 0deg;
+  offset-distance: 100%;
+  animation:
+    topo-move var(--dur) var(--wait) cubic-bezier(0.45, 0.05, 0.4, 1) both,
+    topo-in 0.01s var(--wait) both,
+    topo-out 0.4s calc(var(--wait) + var(--dur) + 0.6s) forwards;
+}
+
+.topo-pkt--stay {
+  animation:
+    topo-move var(--dur) var(--wait) cubic-bezier(0.45, 0.05, 0.4, 1) both,
+    topo-in 0.01s var(--wait) both;
+}
+
+.topo-pkt:empty {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: 50%;
+}
+
+.topo-pkt[data-off] {
+  transition: none;
+  animation: none;
+}
+
+@keyframes topo-move {
+  from {
+    offset-distance: 0%;
+  }
+  to {
+    offset-distance: 100%;
+  }
+}
+
+@keyframes topo-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes topo-out {
+  to {
+    opacity: 0;
+  }
+}
+
+.topo-note {
+  position: absolute;
+  z-index: 4;
+  margin: 0;
+  font-size: 30px;
+  line-height: 1.25;
+  color: var(--c);
+  white-space: nowrap;
+  transform: translate(-50%, -50%);
+}
+
+.topo-note--left {
+  transform: translate(0, -50%);
+}
+
+.topo-note--right {
+  transform: translate(-100%, -50%);
+}
+
+.topo-note--sm {
+  font-size: 24px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .topo-pkt,
+  .topo-trail,
+  .tcp-line {
+    animation: none;
+  }
+}
+
+/* ------------------------------------------------------------ frames */
+
+.frame {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+}
+
+.frame figcaption {
+  font-size: 30px;
+  color: var(--fg-muted);
+}
+
+.frame figcaption strong {
+  color: var(--fg-strong);
+}
+
+.frame-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: stretch;
+}
+
+.frame-layer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 8px solid var(--c);
+}
+
+.frame-layer h4 {
+  font-family: var(--font-mono);
+  font-size: 22px;
+  font-weight: 650;
+  letter-spacing: 0;
+  color: var(--c);
+}
+
+.frame-fields {
+  display: flex;
+  flex: 1;
+  gap: 6px;
+}
+
+.frame-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 16px;
+  border-radius: 12px;
+  background: var(--surface);
+  transition:
+    background-color 0.3s,
+    box-shadow 0.3s;
+}
+
+.frame-field small {
+  font-size: 20px;
+  line-height: 1.1;
+  color: var(--fg-muted);
+  white-space: nowrap;
+}
+
+.slide .frame-field code {
+  font-family: var(--font-mono);
+  font-size: 28px;
+  font-weight: 500;
+  line-height: 1.2;
+  color: var(--fg-strong);
+  white-space: nowrap;
+}
+
+.frame-field em {
+  font-size: 20px;
+  font-style: normal;
+  line-height: 1.1;
+  color: var(--fg-muted);
+  white-space: nowrap;
+}
+
+.frame-field--text {
+  justify-content: center;
+}
+
+.frame-field[data-changed] {
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
+  box-shadow: inset 0 0 0 3px var(--accent);
+}
+
+.frame-field[data-changed] small::after {
+  content: " · mudou";
+  font-weight: 650;
+  color: var(--accent);
+}
+
+.frame-field[data-kept] {
+  box-shadow: inset 0 0 0 3px
+    color-mix(in srgb, var(--c-green) 70%, transparent);
+}
+
+.frame-field[data-kept] small::after {
+  content: " · igual";
+  font-weight: 650;
+  color: var(--c-green);
+}
+
+.frame .frame-unknown {
+  font-style: italic;
+  color: var(--fg-muted);
+}
+
+.frame--sm .frame-field {
+  padding: 8px 12px;
+}
+
+.slide .frame--sm .frame-field code {
+  font-size: 24px;
+}
+
+.frame--sm .frame-layer h4 {
+  font-size: 20px;
+}
+
+/* ------------------------------------------------------------ hex dump */
+
+.hexdump {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 72px;
+  align-items: start;
+}
+
+.hex-bytes {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 30px;
+}
+
+.hex-line {
+  display: flex;
+  gap: 8px;
+}
+
+.hex-offset {
+  margin-right: 20px;
+  color: var(--fg-muted);
+}
+
+.hex-b {
+  padding: 2px 6px;
+  border-radius: 8px;
+  color: var(--c);
+  transition:
+    background-color 0.3s,
+    color 0.3s,
+    opacity 0.3s;
+}
+
+.hex-line > .hex-b:nth-child(10) {
+  margin-left: 18px;
+}
+
+.hex-b--plain {
+  color: var(--fg-muted);
+}
+
+.hexdump:has([data-focused]) .hex-b:not([data-focused]),
+.hexdump:has([data-focused]) .hex-field:not([data-focused]) {
+  opacity: 0.32;
+}
+
+.hex-b[data-focused] {
+  background: color-mix(in srgb, var(--c) 32%, transparent);
+  color: var(--fg-strong);
+}
+
+.hex-more {
+  margin-top: 10px !important;
+  font-size: 28px;
+  color: var(--fg-muted);
+}
+
+.hex-legend {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  font-size: 28px;
+}
+
+.hex-field {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  gap: 20px;
+  padding: 6px 16px;
+  border-radius: 12px;
+  transition:
+    background-color 0.3s,
+    opacity 0.3s;
+}
+
+.hex-field dt {
+  font-weight: 650;
+  color: var(--c);
+}
+
+.hex-field dd {
+  margin: 0;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-size: 0.88em;
+  color: var(--fg-strong);
+}
+
+.hex-field[data-focused] {
+  background: color-mix(in srgb, var(--c) 18%, transparent);
+}
+
+/* ------------------------------------------------------------ route lab */
+
+.route-lab {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  font-size: 30px;
+}
+
+.route-controls {
+  display: flex;
+  gap: 48px;
+  align-items: end;
+}
+
+.route-hosts {
+  display: flex;
+  gap: 12px;
+}
+
+.route-lab button[aria-pressed="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.route-dst {
+  width: 480px;
+}
+
+.route-table {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-family: var(--font-mono);
+}
+
+.route-row {
+  display: grid;
+  grid-template-columns: 410px 260px 150px auto 140px;
+  gap: 24px;
+  align-items: center;
+  padding: 8px 16px;
+  border-radius: 12px;
+  font-size: 30px;
+  color: var(--fg-strong);
+  transition: background-color 0.3s;
+}
+
+.route-row--head {
+  font-family: var(--font-sans);
+  font-size: 24px;
+  color: var(--fg-muted);
+}
+
+.route-row:not([data-match], .route-row--head) {
+  color: var(--fg-muted);
+}
+
+.route-row[data-best] {
+  background: color-mix(in srgb, var(--c-green) 18%, transparent);
+}
+
+.route-dest small {
+  font-size: 22px;
+  color: var(--fg-muted);
+}
+
+.route-gw--direct {
+  color: var(--c-cyan);
+}
+
+.route-row:not([data-match], .route-row--head) .route-gw--direct {
+  color: inherit;
+}
+
+.route-bits {
+  display: flex;
+  gap: 3px;
+}
+
+.route-bits i {
+  width: 12px;
+  height: 30px;
+  border-radius: 3px;
+}
+
+.route-bits i:nth-child(8n + 1):not(:first-child) {
+  margin-left: 8px;
+}
+
+.route-bits i[data-state="match"] {
+  background: var(--c-green);
+}
+
+.route-bits i[data-state="miss"] {
+  background: var(--c-red);
+}
+
+.route-bits i[data-state="mask"] {
+  background: var(--border-strong);
+}
+
+.route-bits i[data-state="free"] {
+  box-shadow: inset 0 0 0 2px var(--border);
+}
+
+.route-row[data-best] .route-mark {
+  font-weight: 700;
+  color: var(--c-green);
+}
+
+.route-verdict {
+  font-size: 34px;
+}
+
+/* ------------------------------------------------------------ PASV lab */
+
+.pasv-lab {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+.pasv-numbers {
+  display: flex;
+  gap: 14px;
+  min-height: 72px;
+  font-family: var(--font-mono);
+  font-size: 44px;
+}
+
+.pasv-n {
+  padding: 4px 20px;
+  border: 3px solid var(--c);
+  border-radius: 14px;
+  color: var(--c);
+}
+
+.pasv-n--ip {
+  --c: var(--c-blue);
+}
+
+.pasv-n--port {
+  --c: var(--c-orange);
+}
+
+.pasv-n--ip + .pasv-n--port {
+  margin-left: 32px;
+}
+
+.pasv-math {
+  min-height: 52px;
+  font-family: var(--font-mono);
+  font-size: 38px;
+  color: var(--fg-strong);
+}
+
+/* ------------------------------------------------------------ photos */
+
+.photo {
+  position: relative;
+  margin: 0;
+}
+
+.photo img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 20px;
+}
+
+.photo-pin {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  margin: -32px 0 0 -32px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fffcf0;
+  font-size: 34px;
+  font-weight: 700;
+  box-shadow: 0 0 0 6px rgb(0 0 0 / 0.4);
+}
+
+/* ------------------------------------------------------------ tables */
+
+.slide .map-table {
+  font-size: 36px;
+}
+
+.slide .map-table td,
+.slide .map-table th {
+  padding: 16px 40px 16px 0;
+}
+
+.slide .map-table td {
+  white-space: nowrap;
+}
+
+/* ------------------------------------------------------------ ladder */
+
+.ladder {
+  position: relative;
+  flex: none;
+  margin: 0;
+}
+
+.ladder-lines {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+}
+
+.ladder-axis {
+  stroke: var(--border-strong);
+  stroke-width: 4;
+  stroke-dasharray: 2 12;
+  stroke-linecap: round;
+}
+
+.ladder-arrow line {
+  stroke: var(--c);
+  stroke-width: 4;
+}
+
+.ladder-arrow polygon {
+  fill: var(--c);
+}
+
+.ladder-lost {
+  fill: none;
+  stroke: var(--c-red);
+  stroke-width: 6;
+  stroke-linecap: round;
+}
+
+.ladder-lane {
+  position: absolute;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.15;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+.ladder-lane strong {
+  font-size: 36px;
+  color: var(--fg-strong);
+}
+
+.ladder-lane small {
+  font-family: var(--font-mono);
+  font-size: 24px;
+  color: var(--fg-muted);
+}
+
+.ladder-label {
+  position: absolute;
+  display: flex;
+  justify-content: center;
+  font-size: 28px;
+  line-height: 1.2;
+  color: var(--c);
+  white-space: nowrap;
+  transform: translateY(-50%);
+}
+
+.ladder-chip {
+  display: inline-flex;
+  gap: 16px;
+  align-items: baseline;
+  padding: 0 14px;
+  background: var(--slide-bg);
+}
+
+.ladder-label small {
+  font-size: 22px;
+  color: var(--fg-muted);
+}
+
+.slide .ladder-label code {
+  font-family: var(--font-mono);
+  font-size: 0.92em;
+  color: inherit;
+}
+
+/* ------------------------------------------------------------ TCP charts */
+
+.tcp-chart {
+  flex: none;
+  margin: 0;
+}
+
+.slide .tcp-legend {
+  flex-direction: row;
+  gap: 56px;
+  margin: 0 0 4px;
+  padding: 0;
+  list-style: none;
+  font-size: 30px;
+  color: var(--fg);
+}
+
+.tcp-legend li::before {
+  display: inline-block;
+  width: 40px;
+  height: 6px;
+  margin-right: 14px;
+  border-radius: 3px;
+  background: var(--c);
+  vertical-align: middle;
+  content: "";
+}
+
+.tcp-grid line {
+  stroke: var(--border);
+  stroke-width: 2;
+}
+
+.tcp-grid text,
+.tcp-tick {
+  fill: var(--fg-muted);
+  font-family: var(--font-mono);
+  font-size: 24px;
+}
+
+.tcp-axis {
+  fill: var(--fg-muted);
+  font-size: 26px;
+}
+
+.tcp-line {
+  fill: none;
+  stroke: var(--c);
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  animation: topo-draw 1.4s ease both;
+}
+
+.tcp-line[data-off] {
+  animation: none;
+}
+
+.tcp-line--dashed {
+  stroke-width: 3;
+  stroke-dasharray: 10 12;
+  animation: none;
+}
+
+.tcp-label {
+  fill: var(--fg-strong);
+  font-size: 28px;
+  font-weight: 500;
+}
+
+.slide .topo-note code {
+  color: inherit;
+}
+
+.slide code.muted {
+  color: var(--fg-muted);
+}
+
+/* ------------------------------------------------------------ encapsulation */
+
+.encap {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  gap: 26px 40px;
+  align-items: center;
+}
+
+.encap-label {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+
+.encap-label strong {
+  font-size: 40px;
+}
+
+.encap-label small {
+  font-size: 28px;
+  color: var(--fg-muted);
+}
+
+.encap-strip {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.encap-seg {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 18px 12px;
+  border-top: 8px solid var(--c);
+  border-radius: 0 0 12px 12px;
+  background: var(--surface);
+  font-family: var(--font-mono);
+  white-space: nowrap;
+}
+
+.encap-seg b {
+  font-size: 22px;
+  color: var(--c);
+}
+
+.encap-seg span {
+  font-size: 28px;
+  color: var(--fg-strong);
+}
+
+.encap-seg--old {
+  opacity: 0.55;
+}

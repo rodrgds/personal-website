@@ -1,0 +1,73 @@
+---
+// A captured frame as Wireshark's bytes pane shows it. Each field colours its
+// bytes by layer and lights up, with its decoded value, during its step range.
+import type { MarkColor } from "./Mark.astro";
+
+export interface HexField {
+  name: string;
+  /** Byte offset of the first byte. */
+  from: number;
+  len: number;
+  color: MarkColor;
+  /** Decoded value shown in the legend. */
+  value?: string;
+  /** Step range while the field is highlighted. */
+  at?: string;
+  /** Leave the field out of the legend (still coloured). */
+  quiet?: boolean;
+}
+
+export interface Props {
+  hex: string;
+  fields: HexField[];
+  /** Only the first rows are shown; the rest is summarised. */
+  rows?: number;
+  more?: string;
+}
+
+const { hex, fields, rows, more } = Astro.props;
+const bytes = hex.match(/[0-9a-fA-F]{2}/g) ?? [];
+const perRow = 16;
+const lines: number[][] = [];
+for (let index = 0; index < bytes.length; index += perRow) {
+  lines.push(
+    Array.from(
+      { length: Math.min(perRow, bytes.length - index) },
+      (_, offset) => index + offset,
+    ),
+  );
+}
+const shown = rows ? lines.slice(0, rows) : lines;
+const fieldOf = (index: number) =>
+  fields.find((item) => index >= item.from && index < item.from + item.len);
+---
+
+<div class="hexdump">
+  <div class="hex-bytes">
+    {shown.map((line) => <div class="hex-line">
+      <span class="hex-offset">{line[0].toString(16).padStart(4, "0")}</span>
+      {line.map((index) => {
+        const item = fieldOf(index);
+        return <span
+          class:list={["hex-b", item ? "" : "hex-b--plain"]}
+          data-focus={item?.at}
+          style={item ? `--c:var(--c-${item.color})` : undefined}
+          >{bytes[index]}</span
+        >;
+      })}
+    </div>)}
+    {more && <p class="hex-more">{more}</p>}
+  </div>
+  <dl class="hex-legend">
+    {fields
+      .filter((item) => !item.quiet)
+      .map((item) => <div
+        class="hex-field"
+        data-focus={item.at}
+        style={`--c:var(--c-${item.color})`}
+      >
+        <dt>{item.name}</dt>
+        <dd>{item.value}</dd>
+      </div>)}
+  </dl>
+</div>

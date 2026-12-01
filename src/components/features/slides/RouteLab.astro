@@ -1,0 +1,46 @@
+---
+// Longest prefix match on the bench's routing tables. Each row draws the
+// destination's bits against its prefix: the longest fully green bar wins.
+import { ROUTES, type Route } from "./net/bench";
+
+export interface Preset {
+  at: number;
+  host: string;
+  dst: string;
+}
+
+export interface Props {
+  presets?: Preset[];
+  tables?: Record<string, Route[]>;
+}
+
+const { presets = [], tables = ROUTES } = Astro.props;
+const hosts = Object.keys(tables);
+---
+
+<div
+  class="lab route-lab"
+  data-widget="route"
+  data-tables={JSON.stringify(tables)}
+  data-presets={JSON.stringify(presets)}
+  data-steps={presets.reduce((max, preset) => Math.max(max, preset.at), 0)}
+>
+  <div class="route-controls">
+    <div class="route-hosts" role="group" aria-label="Máquina">
+      {hosts.map((host) => <button type="button" data-route-host={host}>
+        {host}
+      </button>)}
+    </div>
+    <label class="lab-field route-dst"
+      ><span>destino do pacote</span
+      ><input
+        type="text"
+        spellcheck="false"
+        autocomplete="off"
+        inputmode="decimal"
+        data-route-dst
+    /></label>
+  </div>
+  <div class="route-table" data-route-table></div>
+  <p class="lab-status route-verdict" data-route-verdict aria-live="polite"></p>
+</div>

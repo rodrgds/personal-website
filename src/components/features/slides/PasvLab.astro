@@ -1,0 +1,29 @@
+---
+// Decodes an FTP "227 Entering Passive Mode" reply into the data address.
+
+export interface Preset {
+  at: number;
+  reply: string;
+}
+
+export interface Props {
+  presets?: Preset[];
+}
+
+const { presets = [] } = Astro.props;
+---
+
+<div
+  class="lab pasv-lab"
+  data-widget="pasv"
+  data-presets={JSON.stringify(presets)}
+  data-steps={presets.reduce((max, preset) => Math.max(max, preset.at), 0)}
+>
+  <label class="lab-field"
+    ><span>resposta do servidor ao <code>PASV</code></span
+    ><input type="text" spellcheck="false" autocomplete="off" data-pasv-input
+  /></label>
+  <div class="pasv-numbers" data-pasv-numbers></div>
+  <p class="pasv-math" data-pasv-math></p>
+  <p class="lab-status" data-pasv-verdict aria-live="polite"></p>
+</div>

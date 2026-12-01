@@ -1,0 +1,151 @@
+---
+// One frame as it travels on one wire: its headers in wire order, with the
+// fields that changed since the previous hop marked. Names like "tux73" are
+// resolved to the bench's real MAC and IP addresses.
+import { resolve } from "./net/bench";
+
+export interface ArpFields {
+  op: "request" | "reply";
+  /** Sender MAC and IP, target MAC and IP. */
+  sha: string;
+  spa: string;
+  tha: string;
+  tpa: string;
+}
+
+export interface Props {
+  /** Destination, source and EtherType, in wire order. */
+  eth?: [string, string, string?];
+  /** Source, destination, TTL and protocol. */
+  ip?: [string, string, (string | number)?, string?];
+  arp?: ArpFields;
+  /** Transport or ICMP summary, e.g. ["ICMP", "echo request · seq 1"]. */
+  payload?: [string, string];
+  /** Field keys drawn as changed: eth.dst, eth.src, ip.src, ip.dst, ip.ttl, … */
+  changed?: string[];
+  /** Field keys drawn as kept. */
+  kept?: string[];
+  title?: string;
+  size?: "md" | "sm";
+}
+
+const {
+  eth,
+  ip,
+  arp,
+  payload,
+  changed = [],
+  kept = [],
+  title,
+  size = "md",
+} = Astro.props;
+
+interface Field {
+  key: string;
+  label: string;
+  value: string;
+  alias?: string;
+  unknown?: boolean;
+  wide?: boolean;
+}
+
+interface Layer {
+  name: string;
+  color: string;
+  fields: Field[];
+}
+
+const field = (
+  key: string,
+  label: string,
+  raw: string,
+  kind: "mac" | "ip" | "raw",
+): Field => {
+  if (kind === "raw") return { key, label, value: raw };
+  const resolved = resolve(raw, kind);
+  return { key, label, ...resolved };
+};
+
+const ETHERTYPES = new Map([
+  ["0x0800", "IPv4"],
+  ["0x0806", "ARP"],
+]);
+
+const layers: Layer[] = [];
+if (eth) {
+  const type = eth[2] ?? (arp ? "0x0806" : "0x0800");
+  layers.push({
+    name: "Ethernet",
+    color: "purple",
+    fields: [
+      field("eth.dst", "destino", eth[0], "mac"),
+      field("eth.src", "origem", eth[1], "mac"),
+      {
+        key: "eth.type",
+        label: "tipo",
+        value: type,
+        alias: ETHERTYPES.get(type),
+      },
+    ],
+  });
+}
+if (arp) {
+  layers.push({
+    name: `ARP ${arp.op === "request" ? "request" : "reply"}`,
+    color: "yellow",
+    fields: [
+      field("arp.sha", "MAC emissor", arp.sha, "mac"),
+      field("arp.spa", "IP emissor", arp.spa, "ip"),
+      field("arp.tha", "MAC alvo", arp.tha, "mac"),
+      field("arp.tpa", "IP alvo", arp.tpa, "ip"),
+    ],
+  });
+}
+if (ip) {
+  const fields = [
+    field("ip.src", "origem", ip[0], "ip"),
+    field("ip.dst", "destino", ip[1], "ip"),
+  ];
+  if (ip[2] !== undefined)
+    fields.push({ key: "ip.ttl", label: "TTL", value: String(ip[2]) });
+  if (ip[3] !== undefined)
+    fields.push({ key: "ip.proto", label: "protocolo", value: ip[3] });
+  layers.push({ name: "IPv4", color: "blue", fields });
+}
+if (payload) {
+  layers.push({
+    name: payload[0],
+    color: payload[0].startsWith("ICMP") ? "orange" : "green",
+    fields: [{ key: "payload", label: "", value: payload[1], wide: true }],
+  });
+}
+---
+
+<figure class:list={["frame", `frame--${size}`]}>
+  {title && (
+    <figcaption
+      set:html={title.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")}
+    />
+  )}
+  <div class="frame-row">
+    {layers.map((layer) => <section
+      class="frame-layer"
+      data-color={layer.color}
+    >
+      <h4>{layer.name}</h4>
+      <div class="frame-fields">
+        {layer.fields.map((item) => <div
+          class:list={["frame-field", item.wide && "frame-field--text"]}
+          data-changed={changed.includes(item.key) ? "" : undefined}
+          data-kept={kept.includes(item.key) ? "" : undefined}
+        >
+          {item.label && <small>{item.label}</small>}
+          <code class:list={[item.unknown && "frame-unknown"]}
+            >{item.value}</code
+          >
+          {item.alias && <em>{item.alias}</em>}
+        </div>)}
+      </div>
+    </section>)}
+  </div>
+</figure>

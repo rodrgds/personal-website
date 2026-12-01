@@ -1,0 +1,131 @@
+---
+// A message sequence chart: one vertical timeline per lane and one slanted
+// arrow per message, each shown from its step on.
+import type { MarkColor } from "./net/types";
+
+export interface LadderRow {
+  from: number;
+  to: number;
+  /** Main text above the arrow; text between backticks renders as code. */
+  label: string;
+  /** Smaller text under the arrow. */
+  sub?: string;
+  color?: MarkColor;
+  at?: number | string;
+  /** Draw a lost message that stops halfway with a cross. */
+  lost?: boolean;
+}
+
+export interface Props {
+  lanes: string[];
+  rows: LadderRow[];
+  width?: number;
+  /** Vertical distance between messages. */
+  rowHeight?: number;
+  /** Lane label under each name. */
+  subs?: string[];
+}
+
+const { lanes, rows, width = 1680, rowHeight = 70, subs = [] } = Astro.props;
+const top = 110;
+const margin = 170;
+const laneX = (index: number) =>
+  lanes.length === 1
+    ? width / 2
+    : margin + (index * (width - 2 * margin)) / (lanes.length - 1);
+const slope = Math.min(20, rowHeight * 0.3);
+const height = top + rows.length * rowHeight + 20;
+
+const arrows = rows.map((row, index) => {
+  const x1 = laneX(row.from);
+  const x2 = laneX(row.to);
+  const y1 = top + index * rowHeight + 18;
+  const fullY2 = y1 + slope;
+  const end = row.lost ? 0.55 : 1;
+  const xe = x1 + (x2 - x1) * end;
+  const ye = y1 + (fullY2 - y1) * end;
+  const angle = Math.atan2(ye - y1, xe - x1);
+  const head = 18;
+  const wing = 0.45;
+  const points = [
+    [xe, ye],
+    [xe - head * Math.cos(angle - wing), ye - head * Math.sin(angle - wing)],
+    [xe - head * Math.cos(angle + wing), ye - head * Math.sin(angle + wing)],
+  ]
+    .map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`)
+    .join(" ");
+  const show = row.at === undefined ? undefined : String(row.at);
+  return {
+    ...row,
+    x1,
+    y1,
+    xe,
+    ye,
+    points,
+    show,
+    mid: (x1 + x2) / 2,
+    left: Math.min(x1, x2),
+    span: Math.abs(x2 - x1),
+  };
+});
+
+const code = (text: string) =>
+  text
+    .split("`")
+    .map((part, index) => (index % 2 === 1 ? `<code>${part}</code>` : part))
+    .join("");
+---
+
+<figure class="ladder" style={`width:${width}px;height:${height}px`}>
+  {lanes.map((lane, index) => <div
+    class="ladder-lane"
+    style={`left:${laneX(index)}px`}
+  >
+    <strong>{lane}</strong>
+    {subs[index] && <small>{subs[index]}</small>}
+  </div>)}
+  <svg
+    class="ladder-lines"
+    width={width}
+    height={height}
+    viewBox={`0 0 ${width} ${height}`}
+    aria-hidden="true"
+  >
+    {lanes.map((_, index) => (
+      <line
+        class="ladder-axis"
+        x1={laneX(index)}
+        x2={laneX(index)}
+        y1={top - 6}
+        y2={height}
+      />
+    ))}
+    {arrows.map((arrow) => <g
+      class="ladder-arrow"
+      data-show={arrow.show}
+      data-fx="fade"
+      style={`--c:${arrow.color ? `var(--c-${arrow.color})` : "var(--fg-strong)"}`}
+    >
+      <line x1={arrow.x1} y1={arrow.y1} x2={arrow.xe} y2={arrow.ye} />
+      {arrow.lost ? (
+        <path
+          class="ladder-lost"
+          d={`M${arrow.xe - 14} ${arrow.ye - 14} L${arrow.xe + 14} ${arrow.ye + 14} M${arrow.xe + 14} ${arrow.ye - 14} L${arrow.xe - 14} ${arrow.ye + 14}`}
+        />
+      ) : (
+        <polygon points={arrow.points} />
+      )}
+    </g>)}
+  </svg>
+  {arrows.map((arrow) => <div
+    class="ladder-label"
+    data-show={arrow.show}
+    data-fx="fade"
+    style={`left:${arrow.left}px;width:${arrow.span}px;top:${arrow.y1 + slope / 2}px;--c:${arrow.color ? `var(--c-${arrow.color})` : "var(--fg-strong)"}`}
+  >
+    <span class="ladder-chip">
+      <span set:html={code(arrow.label)} />
+      {arrow.sub && <small set:html={code(arrow.sub)} />}
+    </span>
+  </div>)}
+</figure>

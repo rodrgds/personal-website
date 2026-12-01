@@ -393,6 +393,14 @@ part from `src/content/slides/<slug>/`. Author with the components exported by
   the next marker.
 - Drawings stay in the viewer's browser (`localStorage`); nothing is saved
   server-side.
+- Network decks (`rcom-lab2`) use `<Topo>` (a network in slide pixels whose
+  packets travel by CSS animation; a numeric `at` shows a packet during that
+  step only, except the last), `<Frame>` (headers in wire order, names like
+  `tux73` resolved through `net/bench.ts`), `<HexDump>`, `<Ladder>` (message
+  sequences), `<RouteLab>`, `<PasvLab>` and `<TcpChart>`. Shared drawings of
+  a bench live beside the deck (`rcom-lab2/net.ts`).
+- Teach before use: every term on a slide or in its notes is introduced on an
+  earlier slide or where it first appears.
 
 ## Push-to-deploy maintenance
 

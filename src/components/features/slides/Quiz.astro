@@ -10,10 +10,20 @@ export interface Props {
   at?: number;
   /** Lay short options out in two columns. */
   columns?: 1 | 2;
+  /** Replaces the default label, e.g. for decks in another language. */
+  label?: string;
 }
 
-const { source, options = [], correct, at = 1, columns = 1 } = Astro.props;
-const label = source ? `Past test · ${source}` : "Practice question";
+const {
+  source,
+  options = [],
+  correct,
+  at = 1,
+  columns = 1,
+  label: customLabel,
+} = Astro.props;
+const label =
+  customLabel ?? (source ? `Past test · ${source}` : "Practice question");
 ---
 
 <div class="quiz">

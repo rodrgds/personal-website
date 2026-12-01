@@ -713,12 +713,226 @@ function initCookie(lab: HTMLElement): void {
   render();
 }
 
+// ---------------------------------------------------------------- routes
+
+const routeSchema = z.object({
+  dest: z.string(),
+  len: z.number(),
+  gw: z.string().optional(),
+  iface: z.string(),
+  note: z.string().optional(),
+});
+type RouteRow = z.infer<typeof routeSchema>;
+
+function parseIp(text: string): number | null {
+  const parts = text.trim().split(".");
+  if (parts.length !== 4) return null;
+  let value = 0;
+  for (const part of parts) {
+    if (!/^\d{1,3}$/.test(part) || Number(part) > 255) return null;
+    value = value * 256 + Number(part);
+  }
+  return value;
+}
+
+const bitAt = (value: number, index: number) =>
+  Math.floor(value / 2 ** (31 - index)) % 2;
+
+function element(tag: string, className: string, text?: string): HTMLElement {
+  const node = document.createElement(tag);
+  node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+function initRoute(lab: HTMLElement): void {
+  const input = find<HTMLInputElement>(lab, "[data-route-dst]");
+  const table = find<HTMLElement>(lab, "[data-route-table]");
+  const verdict = find<HTMLElement>(lab, "[data-route-verdict]");
+  if (!input || !table || !verdict) return;
+  const parsed = z
+    .record(z.string(), z.array(routeSchema))
+    .safeParse(JSON.parse(lab.dataset.tables ?? "{}"));
+  const tables: Record<string, RouteRow[]> = parsed.success ? parsed.data : {};
+  const buttons = [
+    ...lab.querySelectorAll<HTMLButtonElement>("[data-route-host]"),
+  ];
+  const presets = presetsOf(
+    lab,
+    z.object({ at: z.number(), host: z.string(), dst: z.string() }),
+  );
+  let host = buttons[0]?.dataset.routeHost ?? "";
+
+  const render = () => {
+    for (const button of buttons)
+      button.setAttribute(
+        "aria-pressed",
+        String(button.dataset.routeHost === host),
+      );
+    const rows = tables[host] ?? [];
+    const dst = parseIp(input.value);
+    const results = rows.map((row) => {
+      const prefix = parseIp(row.dest) ?? 0;
+      let match = dst !== null;
+      for (let index = 0; dst !== null && index < row.len; index += 1)
+        if (bitAt(dst, index) !== bitAt(prefix, index)) match = false;
+      return { row, prefix, match };
+    });
+    const best = results
+      .filter((result) => result.match)
+      .reduce<(typeof results)[number] | undefined>(
+        (winner, result) =>
+          !winner || result.row.len > winner.row.len ? result : winner,
+        undefined,
+      );
+
+    table.replaceChildren();
+    const head = element("div", "route-row route-row--head");
+    for (const label of [
+      "destino",
+      "gateway",
+      "iface",
+      "bits do destino vs prefixo",
+      "",
+    ])
+      head.append(element("span", "", label));
+    table.append(head);
+    for (const result of results) {
+      const { row, prefix, match } = result;
+      const line = element("div", "route-row");
+      line.toggleAttribute("data-match", match);
+      line.toggleAttribute("data-best", result === best);
+      const dest = element("span", "route-dest", `${row.dest}/${row.len}`);
+      if (row.note) dest.append(element("small", "", ` ${row.note}`));
+      line.append(dest);
+      line.append(
+        element(
+          "span",
+          row.gw ? "route-gw" : "route-gw route-gw--direct",
+          row.gw ?? "direta",
+        ),
+      );
+      line.append(element("span", "route-iface", row.iface));
+      const bits = element("span", "route-bits");
+      for (let index = 0; index < 32; index += 1) {
+        const bit = element("i", "");
+        if (index >= row.len) bit.dataset.state = "free";
+        else if (dst === null) bit.dataset.state = "mask";
+        else
+          bit.dataset.state =
+            bitAt(dst, index) === bitAt(prefix, index) ? "match" : "miss";
+        bits.append(bit);
+      }
+      line.append(bits);
+      line.append(
+        element(
+          "span",
+          "route-mark",
+          result === best ? "◀ ganha" : match ? "✓" : "✗",
+        ),
+      );
+      table.append(line);
+    }
+
+    if (dst === null) {
+      verdict.dataset.tone = "warn";
+      verdict.textContent = "escreve um IPv4, por exemplo 172.16.71.1";
+      return;
+    }
+    if (!best) {
+      verdict.dataset.tone = "bad";
+      verdict.textContent = `✗ nenhuma rota serve: connect: Network is unreachable`;
+      return;
+    }
+    const { row } = best;
+    const hostBits = 32 - row.len;
+    const isBroadcast =
+      row.len > 0 && hostBits > 0 && dst % 2 ** hostBits === 2 ** hostBits - 1;
+    verdict.dataset.tone = "ok";
+    if (row.gw)
+      verdict.textContent = `→ /${row.len} ganha: envia ao gateway ${row.gw} pela ${row.iface}. O ARP pergunta por ${row.gw}, não por ${input.value.trim()}`;
+    else if (isBroadcast)
+      verdict.textContent = `→ broadcast da sub-rede pela ${row.iface}: MAC destino ff:ff:ff:ff:ff:ff, sem ARP`;
+    else
+      verdict.textContent = `→ /${row.len} ganha: rede ligada diretamente à ${row.iface}. O ARP pergunta pelo próprio ${input.value.trim()}`;
+  };
+
+  for (const button of buttons)
+    button.addEventListener("click", () => {
+      host = button.dataset.routeHost ?? host;
+      render();
+    });
+  input.addEventListener("input", render);
+  onStep(lab, ({ step }) => {
+    const preset = presetAt(presets, step) ?? presets[0];
+    if (!preset) return;
+    host = preset.host;
+    input.value = preset.dst;
+    render();
+  });
+  render();
+}
+
+// ---------------------------------------------------------------- PASV
+
+function initPasv(lab: HTMLElement): void {
+  const input = find<HTMLInputElement>(lab, "[data-pasv-input]");
+  const numbers = find<HTMLElement>(lab, "[data-pasv-numbers]");
+  const math = find<HTMLElement>(lab, "[data-pasv-math]");
+  const verdict = find<HTMLElement>(lab, "[data-pasv-verdict]");
+  if (!input || !numbers || !math || !verdict) return;
+  const presets = presetsOf(
+    lab,
+    z.object({ at: z.number(), reply: z.string() }),
+  );
+
+  const render = () => {
+    const found = input.value.match(
+      /(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/,
+    );
+    numbers.replaceChildren();
+    if (!found || found.slice(1).some((part) => Number(part) > 255)) {
+      math.textContent = "";
+      verdict.dataset.tone = "warn";
+      verdict.textContent =
+        "à espera de seis números entre 0 e 255: (h1,h2,h3,h4,p1,p2)";
+      return;
+    }
+    const values = found.slice(1).map(Number);
+    values.forEach((value, index) => {
+      const chip = element(
+        "span",
+        index < 4 ? "pasv-n pasv-n--ip" : "pasv-n pasv-n--port",
+        String(value),
+      );
+      numbers.append(chip);
+    });
+    const [p1, p2] = values.slice(4);
+    const port = p1 * 256 + p2;
+    const ip = values.slice(0, 4).join(".");
+    math.textContent = `porta = ${p1} × 256 + ${p2} = ${port}   (0x${p1.toString(16).padStart(2, "0")}${p2.toString(16).padStart(2, "0")})`;
+    verdict.dataset.tone = "ok";
+    verdict.textContent = `→ o cliente abre a 2.ª ligação TCP para ${ip}:${port}`;
+  };
+
+  input.addEventListener("input", render);
+  onStep(lab, ({ step }) => {
+    const preset = presetAt(presets, step) ?? presets[0];
+    if (!preset) return;
+    input.value = preset.reply;
+    render();
+  });
+  render();
+}
+
 const WIDGETS = new Map<string, (element: HTMLElement) => void>(
   Object.entries({
     overflow: initOverflow,
     sql: initSql,
     uid: initUid,
     cookie: initCookie,
+    route: initRoute,
+    pasv: initPasv,
   }),
 );
 

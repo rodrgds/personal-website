@@ -1,0 +1,278 @@
+---
+// Schematic TCP charts drawn at build time. "cwnd" shows Reno's congestion
+// window over RTTs, one phase per step; "share" shows two transfers splitting
+// a link when the second one starts.
+
+export interface Props {
+  kind: "cwnd" | "share";
+  width?: number;
+  height?: number;
+}
+
+const { kind, width = 1680, height = 540 } = Astro.props;
+const pad = { left: 120, right: 60, top: 64, bottom: 80 };
+const plotW = width - pad.left - pad.right;
+const plotH = height - pad.top - pad.bottom;
+
+type Point = [number, number];
+interface Series {
+  points: Point[];
+  color: string;
+  at?: string;
+  dashed?: boolean;
+}
+interface Label {
+  x: number;
+  y: number;
+  text: string;
+  at?: string;
+  anchor?: "start" | "middle" | "end";
+}
+
+let xMax = 22;
+let yMax = 24;
+let yTicks = [0, 8, 16, 24];
+let xTitle = "tempo (em RTTs)";
+let yTitle = "cwnd (segmentos)";
+const series: Series[] = [];
+const labels: Label[] = [];
+const legend: { name: string; color: string; at?: string }[] = [];
+
+if (kind === "cwnd") {
+  const phase = (from: number, values: number[]): Point[] =>
+    values.map((value, index) => [from + index, value]);
+  series.push(
+    { points: phase(0, [1, 2, 4, 8, 16]), color: "var(--c-orange)", at: "1" },
+    {
+      points: phase(4, [16, 17, 18, 19, 20, 21, 22]),
+      color: "var(--c-orange)",
+      at: "2",
+    },
+    {
+      points: [
+        [10, 22],
+        [10, 11],
+        [11, 12],
+        [12, 13],
+        [13, 14],
+        [14, 15],
+        [15, 16],
+        [16, 17],
+      ],
+      color: "var(--c-orange)",
+      at: "3",
+    },
+    {
+      points: [
+        [16, 17],
+        [16, 1],
+        [17, 2],
+        [18, 4],
+        [19, 8],
+        [20, 9],
+        [21, 10],
+        [22, 11],
+      ],
+      color: "var(--c-orange)",
+      at: "4",
+    },
+    {
+      points: [
+        [0, 16],
+        [10, 16],
+      ],
+      color: "var(--fg-muted)",
+      at: "1",
+      dashed: true,
+    },
+    {
+      points: [
+        [10, 11],
+        [16, 11],
+      ],
+      color: "var(--fg-muted)",
+      at: "3",
+      dashed: true,
+    },
+    {
+      points: [
+        [16, 8],
+        [22, 8],
+      ],
+      color: "var(--fg-muted)",
+      at: "4",
+      dashed: true,
+    },
+  );
+  labels.push(
+    { x: 0.3, y: 17.2, text: "ssthresh", at: "1" },
+    { x: 2.9, y: 13.5, text: "slow start: ×2 por RTT", at: "1", anchor: "end" },
+    {
+      x: 6.4,
+      y: 23,
+      text: "congestion avoidance: +1 por RTT",
+      at: "2",
+      anchor: "middle",
+    },
+    { x: 10.3, y: 8.6, text: "3 ACKs duplicados: ÷ 2", at: "3" },
+    { x: 15.7, y: 3, text: "timeout: cwnd = 1", at: "4", anchor: "end" },
+  );
+} else {
+  xMax = 30;
+  yMax = 100;
+  yTicks = [0, 50, 100];
+  xTitle = "tempo (s)";
+  yTitle = "débito (% do link)";
+  const saw = (
+    t: number,
+    start: number,
+    period: number,
+    low: number,
+    high: number,
+  ) => {
+    const phase = (((t - start) % period) + period) % period;
+    return low + ((high - low) * phase) / period;
+  };
+  const a: Point[] = [];
+  const b: Point[] = [];
+  const step = 0.05;
+  for (let t = 0; t <= xMax + 1e-9; t += step) {
+    let va: number;
+    if (t < 1) va = Math.min(100, 2 ** (t * 7));
+    else if (t < 10) va = saw(t, 1, 3, 55, 100);
+    else if (t < 11.5) va = 52 - (t - 10) * 4;
+    else va = saw(t, 11.5, 4, 26, 50);
+    a.push([t, va]);
+    if (t >= 10) {
+      let vb: number;
+      if (t < 11) vb = Math.min(46, 2 ** ((t - 10) * 6));
+      else vb = saw(t, 9.5, 4, 26, 50);
+      b.push([t, vb]);
+    }
+  }
+  // Keep only the corners of each sawtooth so the paths stay small.
+  const corners = (points: Point[]) =>
+    points.filter((point, index) => {
+      if (index === 0 || index === points.length - 1) return true;
+      const before = point[1] - points[index - 1][1];
+      const after = points[index + 1][1] - point[1];
+      return (
+        Math.abs(after - before) > 0.4 ||
+        points[index][0] < 1.2 ||
+        (point[0] > 9.9 && point[0] < 11.6)
+      );
+    });
+  series.push(
+    {
+      points: [
+        [0, 100],
+        [xMax, 100],
+      ],
+      color: "var(--fg-muted)",
+      dashed: true,
+    },
+    {
+      points: corners(a.filter(([t]) => t <= 10)),
+      color: "var(--c-orange)",
+      at: "1",
+    },
+    {
+      points: corners(a.filter(([t]) => t >= 10 - 1e-9)),
+      color: "var(--c-orange)",
+      at: "2",
+    },
+    { points: corners(b), color: "var(--c-blue)", at: "2" },
+  );
+  legend.push(
+    { name: "tux73 · 1.ª transferência", color: "var(--c-orange)", at: "1" },
+    { name: "tux72 · 2.ª transferência", color: "var(--c-blue)", at: "2" },
+  );
+  labels.push(
+    { x: 29.8, y: 104, text: "capacidade do link", anchor: "end" },
+    {
+      x: 20,
+      y: 64,
+      text: "cada uma fica com ≈ metade",
+      at: "3",
+      anchor: "middle",
+    },
+    { x: 11, y: 76, text: "a 2.ª começa", at: "2", anchor: "start" },
+  );
+}
+
+const sx = (x: number) => pad.left + (x / xMax) * plotW;
+const sy = (y: number) => pad.top + plotH - (y / yMax) * plotH;
+const d = (points: Point[]) =>
+  points
+    .map(
+      ([x, y], index) =>
+        `${index ? "L" : "M"}${sx(x).toFixed(1)} ${sy(y).toFixed(1)}`,
+    )
+    .join(" ");
+const xTicks = Array.from(
+  { length: Math.floor(xMax / (kind === "cwnd" ? 2 : 5)) + 1 },
+  (_, i) => i * (kind === "cwnd" ? 2 : 5),
+);
+---
+
+<figure class="tcp-chart" style={`width:${width}px`}>
+  {legend.length > 0 && <ul class="tcp-legend">
+    {legend.map((item) => <li
+      data-show={item.at}
+      data-fx="fade"
+      style={`--c:${item.color}`}
+    >
+      {item.name}
+    </li>)}
+  </ul>}
+  <svg
+    width={width}
+    height={height}
+    viewBox={`0 0 ${width} ${height}`}
+    role="img"
+    aria-label={
+      kind === "cwnd"
+        ? "Janela de congestionamento do TCP ao longo do tempo: cresce para o dobro em cada RTT até ao ssthresh, depois uma unidade por RTT; com três ACKs duplicados cai para metade, com timeout volta a 1."
+        : "Débito de duas transferências TCP: a primeira ocupa o link sozinha; quando a segunda começa, as duas oscilam à volta de metade da capacidade cada uma."
+    }
+  >
+    {yTicks.map((tick) => <g class="tcp-grid">
+      <line x1={pad.left} x2={pad.left + plotW} y1={sy(tick)} y2={sy(tick)} />
+      <text x={pad.left - 18} y={sy(tick) + 8} text-anchor="end">{tick}</text>
+    </g>)}
+    {xTicks.map((tick) => <text
+      class="tcp-tick"
+      x={sx(tick)}
+      y={pad.top + plotH + 40}
+      text-anchor="middle"
+      >{tick}</text
+    >)}
+    <text
+      class="tcp-axis"
+      x={pad.left + plotW}
+      y={pad.top + plotH + 76}
+      text-anchor="end"
+      >{xTitle}</text
+    >
+    <text class="tcp-axis" x={24} y={30} text-anchor="start">{yTitle}</text>
+    {series.map((line) => (
+      <path
+        class:list={["tcp-line", line.dashed && "tcp-line--dashed"]}
+        d={d(line.points)}
+        pathLength={line.dashed ? undefined : 1}
+        data-show={line.at}
+        data-fx="fade"
+        style={`--c:${line.color}`}
+      />
+    ))}
+    {labels.map((label) => <text
+      class="tcp-label"
+      x={sx(label.x)}
+      y={sy(label.y)}
+      text-anchor={label.anchor ?? "start"}
+      data-show={label.at}
+      data-fx="fade"
+      >{label.text}</text
+    >)}
+  </svg>
+</figure>

@@ -1,0 +1,285 @@
+---
+// A network drawn in slide pixels, with packets that travel along its links
+// when their step is reached. Everything is declarative: the packets restart
+// their CSS animation whenever the deck shows them.
+import type {
+  MarkColor,
+  TopoLink,
+  TopoNode,
+  TopoNote,
+  TopoPacket,
+  TopoRegion,
+} from "./net/types";
+
+export interface Props {
+  width?: number;
+  height?: number;
+  nodes: TopoNode[];
+  links?: TopoLink[];
+  packets?: TopoPacket[];
+  notes?: TopoNote[];
+  regions?: TopoRegion[];
+  class?: string;
+}
+
+const {
+  width = 1680,
+  height = 520,
+  nodes,
+  links = [],
+  packets = [],
+  notes = [],
+  regions = [],
+  class: className,
+} = Astro.props;
+
+type Point = [number, number];
+const byId = new Map(nodes.map((node) => [node.id, node]));
+
+function node(id: string): TopoNode {
+  const found = byId.get(id);
+  if (!found) throw new Error(`Topo: unknown node "${id}"`);
+  return found;
+}
+
+/** Where a link to `other` touches `self`: a bus is tapped below the other end. */
+function endpoint(self: TopoNode, other: TopoNode): Point {
+  if (self.kind !== "bus") return [self.x, self.y];
+  const half = (self.w ?? 600) / 2;
+  const x = Math.min(self.x + half, Math.max(self.x - half, other.x));
+  return [x, self.y];
+}
+
+function linkPoints(link: TopoLink): Point[] {
+  const from = node(link.from);
+  const to = node(link.to);
+  const end = (self: TopoNode, other: TopoNode): Point =>
+    self.kind === "bus" && link.tap !== undefined
+      ? [link.tap, self.y]
+      : endpoint(self, other);
+  return [end(from, to), ...(link.via ?? []), end(to, from)];
+}
+
+function segment(a: string, b: string): Point[] {
+  const link = links.find(
+    (candidate) =>
+      (candidate.from === a && candidate.to === b) ||
+      (candidate.from === b && candidate.to === a),
+  );
+  if (!link) return [endpoint(node(a), node(b)), endpoint(node(b), node(a))];
+  const points = linkPoints(link);
+  return link.from === a ? points : points.reverse();
+}
+
+/** Moves `from` towards `to` by up to `distance`, leaving at least 25%. */
+function inset(from: Point, to: Point, distance: number): Point {
+  const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
+  if (!length) return from;
+  const step = Math.min(distance, length * 0.75) / length;
+  return [
+    from[0] + (to[0] - from[0]) * step,
+    from[1] + (to[1] - from[1]) * step,
+  ];
+}
+
+/** Rough box size from its text, so packets stop outside it. */
+function boxSize(item: TopoNode): [number, number] {
+  const lines = item.sub?.split("\n") ?? [];
+  const chars = Math.max(
+    item.label?.length ?? 0,
+    ...lines.map((line) => line.length),
+  );
+  const border = item.kind === "router" ? 16 : 8;
+  const width = item.w ?? chars * 16 + 48 + border;
+  const height =
+    item.h ?? (item.label ? 42 : 0) + lines.length * 29 + 30 + border;
+  return [width, height];
+}
+
+/** How far from a box's centre a packet coming from `other` must stop. */
+function clearance(id: string, other: Point): number {
+  const item = node(id);
+  if (["bus", "port"].includes(item.kind ?? "")) return 0;
+  const [width, height] = boxSize(item);
+  const vertical = Math.abs(other[1] - item.y) >= Math.abs(other[0] - item.x);
+  return (vertical ? height : width) / 2 + 26;
+}
+
+function pathPoints(ids: string[], trim = false): Point[] {
+  const points: Point[] = [];
+  for (let index = 0; index < ids.length - 1; index += 1) {
+    for (const point of segment(ids[index], ids[index + 1])) {
+      const last = points.at(-1);
+      if (!last || last[0] !== point[0] || last[1] !== point[1])
+        points.push(point);
+    }
+  }
+  if (trim && points.length > 1) {
+    points[0] = inset(points[0], points[1], clearance(ids[0], points[1]));
+    const end = points.length - 1;
+    points[end] = inset(
+      points[end],
+      points[end - 1],
+      clearance(ids.at(-1) ?? "", points[end - 1]),
+    );
+  }
+  return points;
+}
+
+const d = (points: Point[]) =>
+  points
+    .map(([x, y], index) => `${index === 0 ? "M" : "L"}${x} ${y}`)
+    .join(" ");
+
+function length(points: Point[]): number {
+  let total = 0;
+  for (let index = 1; index < points.length; index += 1) {
+    total += Math.hypot(
+      points[index][0] - points[index - 1][0],
+      points[index][1] - points[index - 1][1],
+    );
+  }
+  return total;
+}
+
+// A numeric step shows a packet during that step only, except the last one,
+// which stays open so it does not add an extra, empty step to the slide.
+const lastAt = Math.max(
+  0,
+  ...packets.map((packet) =>
+    Number.isInteger(packet.at) ? Number(packet.at) : 0,
+  ),
+);
+const range = (at: number | string) =>
+  !Number.isInteger(at)
+    ? String(at)
+    : Number(at) === lastAt
+      ? `${at}`
+      : `${at}-${at}`;
+
+const color = (name: MarkColor | undefined, fallback = "var(--fg-muted)") =>
+  name ? `var(--c-${name})` : fallback;
+
+const travel = packets.map((packet) => {
+  const points = pathPoints(packet.path, true);
+  const seconds = Math.max(0.6, length(points) / (packet.speed ?? 650));
+  return {
+    ...packet,
+    d: d(points),
+    dur: `${seconds.toFixed(2)}s`,
+    wait: `${(packet.delay ?? 0).toFixed(2)}s`,
+  };
+});
+
+const code = (text: string) =>
+  text
+    .split("`")
+    .map((part, index) => (index % 2 === 1 ? `<code>${part}</code>` : part))
+    .join("");
+---
+
+<figure
+  class:list={["topo", className]}
+  style={`width:${width}px;height:${height}px`}
+>
+  {regions.map((region) => <div
+    class="topo-region"
+    data-show={region.show}
+    data-fx="fade"
+    style={`left:${region.x}px;top:${region.y}px;width:${region.w}px;height:${region.h}px;--c:${color(region.color, "var(--fg-muted)")}`}
+  >
+    {region.label && <span>{region.label}</span>}
+  </div>)}
+  <svg
+    class="topo-wires"
+    width={width}
+    height={height}
+    viewBox={`0 0 ${width} ${height}`}
+    aria-hidden="true"
+  >
+    {links
+      .filter((link) => !link.hidden)
+      .map((link) => (
+        <path
+          class:list={["topo-link", link.dashed && "topo-link--dashed"]}
+          d={d(linkPoints(link))}
+          data-show={link.show}
+          data-fx="fade"
+          style={link.color ? `--c:${color(link.color)}` : undefined}
+        />
+      ))}
+    {travel
+      .filter((packet) => packet.trail)
+      .map((packet) => (
+        <path
+          class="topo-trail"
+          d={packet.d}
+          pathLength="1"
+          data-show={packet.trail}
+          data-fx="fade"
+          style={`--c:${color(packet.color, "var(--accent)")};--dur:${packet.dur};--wait:${packet.wait}`}
+        />
+      ))}
+  </svg>
+  {links
+    .filter((link) => link.label && !link.hidden)
+    .map((link) => {
+      const points = linkPoints(link);
+      const [x, y] = points[Math.floor((points.length - 1) / 2)];
+      const [x2, y2] = points[Math.floor((points.length - 1) / 2) + 1];
+      return <span
+        class="topo-link-label"
+        data-show={link.show}
+        data-fx="fade"
+        style={`left:${(x + x2) / 2}px;top:${(y + y2) / 2}px`}
+        >{link.label}</span
+      >;
+    })}
+  {nodes.map((item) =>
+    item.kind === "bus" ? (
+      <div
+        class="topo-bus"
+        data-show={item.show}
+        data-focus={item.focus}
+        data-fx="fade"
+        style={`left:${item.x - (item.w ?? 600) / 2}px;top:${item.y}px;width:${item.w ?? 600}px;--c:${color(item.color, "var(--border-strong)")}`}
+      >
+        {item.label && <span class="topo-bus-label">
+          <strong>{item.label}</strong>
+          {item.sub && <small>{item.sub}</small>}
+        </span>}
+      </div>
+    ) : (
+      <div
+        class:list={["topo-node", `topo-node--${item.kind ?? "host"}`]}
+        data-show={item.show}
+        data-focus={item.focus}
+        data-fx="fade"
+        style={`left:${item.x}px;top:${item.y}px;${item.w ? `width:${item.w}px;` : ""}${item.h ? `height:${item.h}px;` : ""}${item.color ? `--c:${color(item.color)};` : ""}`}
+      >
+        {item.label && <strong>{item.label}</strong>}
+        {item.sub?.split("\n").map((line) => <small>{line}</small>)}
+      </div>
+    ),
+  )}
+  {travel.map((packet) => <span
+    class:list={["topo-pkt", packet.stay && "topo-pkt--stay"]}
+    data-show={range(packet.at)}
+    data-fx="fade"
+    style={`offset-path:path('${packet.d}');--c:${color(packet.color, "var(--accent)")};--dur:${packet.dur};--wait:${packet.wait}`}
+    >{packet.label ?? ""}</span
+  >)}
+  {notes.map((note) => (
+    <p
+      class:list={[
+        "topo-note",
+        `topo-note--${note.align ?? "center"}`,
+        note.size === "sm" && "topo-note--sm",
+      ]}
+      data-show={note.at === undefined ? undefined : String(note.at)}
+      data-fx="fade"
+      style={`left:${note.x}px;top:${note.y}px;--c:${color(note.color, "var(--fg-strong)")}`}
+      set:html={code(note.text)}
+    />
+  ))}
+</figure>
