@@ -113,6 +113,12 @@ request and cached until its source changes, so the runtime needs Typst too.
   `src/pages/media/[id].ts` proxies them (with `?width=`), so pages never
   link to the Directus host. Bodies render through `src/lib/cms/markdown.ts`
   (sanitised allowlist).
+- Logos are the files in the Directus `Logos` folder (`logo` fields on
+  `cv_entries`, `uses` and `socials`; `MediaLogo.astro` renders them). A
+  file tag sets contrast: `white` (darkened on light pages), `black`
+  (lightened on dark ones) or `monochrome`. In Markdown, a logo is an image
+  inside the link, `[![](/media/<id>)feup](...)`. Fave covers, posters
+  included, are Directus files too, never outside links.
 - The blog and CV MDX files, `src/assets/cv`, `src/data/about.md` and
   `uses.mdx` were migrated into Directus (Dec 2026) and deleted. The old
   terminal UI still in the tree (tty, home windows) is unused by the pages
@@ -125,6 +131,10 @@ request and cached until its source changes, so the runtime needs Typst too.
   (served at `/db/rgo.sqlite`, rebuilt at most every ten minutes). Only the
   tables and columns in `src/lib/db/schema.ts` are public; add new public
   data there, never by exposing Directus' own database.
+- The /db question box posts to `/api/db-query`, which asks OpenRouter
+  `openrouter/free` (the `ask` key and limits) for SQL using the schema in
+  `src/lib/db/prompt.ts`; the browser checks the query and sends one error
+  back for a fix before running it.
 
 ## CV and content workflow
 
