@@ -106,6 +106,16 @@ async function start(): Promise<void> {
     tables,
     check: (text) => check(text).problems,
     columns: () => last?.columns ?? [],
+    columnsOf: (sql) => {
+      try {
+        const statement = db.prepare(sql);
+        const names = statement.getColumnNames();
+        statement.free();
+        return names;
+      } catch {
+        return [];
+      }
+    },
     onRun: () => run(),
   });
 

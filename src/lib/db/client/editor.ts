@@ -1,12 +1,6 @@
 import { autocompletion, completionKeymap } from "@codemirror/autocomplete";
-import type {
-  Completion,
-  CompletionContext,
-  CompletionResult,
-} from "@codemirror/autocomplete";
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
 import { SQLite, sql } from "@codemirror/lang-sql";
-import type { SQLNamespace } from "@codemirror/lang-sql";
 import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
 import { linter } from "@codemirror/lint";
 import { tags } from "@lezer/highlight";
@@ -14,9 +8,8 @@ import type { Diagnostic } from "@codemirror/lint";
 import { EditorState } from "@codemirror/state";
 import { EditorView, keymap, placeholder } from "@codemirror/view";
 
-import { FUNCTIONS } from "./database";
+import { sqlCompletion } from "./complete";
 import type { TableInfo } from "./database";
-import { COMMANDS } from "./pipeline";
 import type { Problem } from "./pipeline";
 
 export interface EditorOptions {
@@ -25,66 +18,8 @@ export interface EditorOptions {
   tables: TableInfo[];
   check: (text: string) => Problem[];
   columns: () => string[];
+  columnsOf: (sql: string) => string[];
   onRun: () => void;
-}
-
-function buildSchema(tables: TableInfo[]): SQLNamespace {
-  const schema: Record<string, SQLNamespace> = {};
-  for (const table of tables) {
-    schema[table.name] = {
-      self: {
-        label: table.name,
-        type: table.type === "view" ? "class" : "type",
-        info: table.description,
-      },
-      children: table.columns.map((column): Completion => ({
-        label: column.name,
-        type: "property",
-        detail: column.type.toLowerCase(),
-        info: column.description,
-      })),
-    };
-  }
-  return schema;
-}
-
-function extraSource(columns: () => string[]) {
-  const commands: Completion[] = [...COMMANDS].map(([name, spec]) => ({
-    label: name,
-    type: "keyword",
-    detail: spec.usage,
-    info: spec.info,
-    apply: `${name}(`,
-  }));
-  const functions: Completion[] = FUNCTIONS.map((fn) => ({
-    label: fn.name,
-    type: "function",
-    detail: fn.usage,
-    info: fn.info,
-    apply: `${fn.name}(`,
-  }));
-  return (context: CompletionContext): CompletionResult | null => {
-    const word = context.matchBefore(/\w*/);
-    if (!word || (word.from === word.to && !context.explicit)) return null;
-    const before = context.state.doc.sliceString(0, context.pos);
-    const pipe = before.lastIndexOf("|>");
-    if (pipe < 0) {
-      if (before[word.from - 1] === ".") return null;
-      return { from: word.from, options: functions, validFor: /^\w*$/ };
-    }
-    const segment = before.slice(pipe + 2);
-    if (segment.includes("(")) {
-      return {
-        from: word.from,
-        options: columns().map((name): Completion => ({
-          label: name,
-          type: "property",
-        })),
-        validFor: /^\w*$/,
-      };
-    }
-    return { from: word.from, options: commands, validFor: /^\w*$/ };
-  };
 }
 
 /** SQL colours that read in both themes. */
@@ -104,21 +39,25 @@ const HIGHLIGHT = HighlightStyle.define([
 ]);
 
 export function createEditor(options: EditorOptions): EditorView {
-  const extra = extraSource(options.columns);
   return new EditorView({
     parent: options.parent,
     state: EditorState.create({
       doc: options.doc,
       extensions: [
         history(),
-        sql({
-          dialect: SQLite,
-          schema: buildSchema(options.tables),
-          upperCaseKeywords: true,
-        }),
+        sql({ dialect: SQLite }),
         syntaxHighlighting(HIGHLIGHT),
-        EditorState.languageData.of(() => [{ autocomplete: extra }]),
-        autocompletion(),
+        // Our own completer replaces lang-sql's, which offers every SQLite
+        // keyword everywhere.
+        autocompletion({
+          override: [
+            sqlCompletion({
+              tables: options.tables,
+              columnsOf: options.columnsOf,
+              resultColumns: options.columns,
+            }),
+          ],
+        }),
         linter(
           (view): Diagnostic[] =>
             options.check(view.state.doc.toString()).map((problem) => ({
