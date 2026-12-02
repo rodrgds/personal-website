@@ -17,6 +17,19 @@ import Footer from "../../components/common/Footer.astro";
     <main>
       <h1>Database</h1>
 
+      <form id="ask" class="ask">
+        <input
+          id="question"
+          name="question"
+          type="text"
+          maxlength="500"
+          autocomplete="off"
+          aria-label="Question"
+          placeholder="Ask in plain words: which artists did I play most this year?"
+        />
+        <button type="submit">Write query</button>
+      </form>
+
       <p id="presets"></p>
       <div id="editor" class="editor"><p>Loading the database...</p></div>
       <p>
@@ -39,8 +52,16 @@ import Footer from "../../components/common/Footer.astro";
     </script>
 
     <style is:global>
-      #db-none {
-        display: none;
+      .ask {
+        display: flex;
+        gap: 0.5rem;
+        margin: 1rem 0;
+      }
+      .ask input {
+        flex: 1;
+        min-width: 0;
+        font: inherit;
+        padding: 0.25rem 0.4rem;
       }
       .editor {
         border: 1px solid GrayText;

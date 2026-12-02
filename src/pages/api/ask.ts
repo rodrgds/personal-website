@@ -2,6 +2,7 @@ import type { APIRoute } from "astro";
 import { z } from "astro/zod";
 import { OPENROUTER_API_KEY } from "astro:env/server";
 import { getAskContext } from "../../lib/ask/context";
+import { clientOf, createRateLimiter } from "../../lib/rate-limit";
 
 // Answers questions about Rodrigo for the tty's `ask` command. The OpenRouter
 // key stays on the server; the browser only ever sees the streamed answer.
@@ -42,23 +43,7 @@ const chunkSchema = z.object({
     .default([]),
 });
 
-const hits = new Map<string, number[]>();
-
-/** Sliding-window limits per client address, kept in this process's memory. */
-function allow(client: string, now = Date.now()): boolean {
-  const recent = (hits.get(client) ?? []).filter(
-    (time) => now - time < 86_400_000,
-  );
-  const lastMinute = recent.filter((time) => now - time < 60_000).length;
-  if (lastMinute >= PER_MINUTE || recent.length >= PER_DAY) {
-    hits.set(client, recent);
-    return false;
-  }
-  recent.push(now);
-  hits.set(client, recent);
-  if (hits.size > 5000) hits.clear();
-  return true;
-}
+const allow = createRateLimiter(PER_MINUTE, PER_DAY);
 
 function systemPrompt(context: string): string {
   const today = new Date().toISOString().slice(0, 10);
@@ -185,11 +170,7 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
   const key = apiKey();
   if (!key) return text("ask is not configured on this server.", 503);
 
-  const client =
-    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    clientAddress ||
-    "unknown";
-  if (!allow(client))
+  if (!allow(clientOf(request, clientAddress)))
     return text("slow down: too many questions. try again in a minute.", 429);
 
   let body: z.infer<typeof bodySchema>;

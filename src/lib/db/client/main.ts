@@ -10,6 +10,8 @@ import {
   FUNCTIONS,
 } from "./database";
 import type { Analysis, TableInfo } from "./database";
+import { isJsonObject, isJsonString } from "../../json";
+import type { JsonValue } from "../../json";
 import { el } from "./dom";
 import { createEditor } from "./editor";
 import { COMMANDS } from "./pipeline";
@@ -75,6 +77,27 @@ function buildSchemaPanel(
     cmdList,
   );
   panel.append(fns, cmds);
+}
+
+interface QueryRequest {
+  question: string;
+  sql?: string;
+  error?: string;
+}
+
+async function requestQuery(body: QueryRequest): Promise<string> {
+  const response = await fetch("/api/db-query", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const reply: JsonValue = await response.json().catch(() => null);
+  if (isJsonObject(reply) && isJsonString(reply.sql)) return reply.sql;
+  throw new Error(
+    isJsonObject(reply) && isJsonString(reply.error)
+      ? reply.error
+      : `Could not write a query (${response.status}).`,
+  );
 }
 
 async function start(): Promise<void> {
@@ -170,6 +193,43 @@ async function start(): Promise<void> {
     view.dispatch(view.state.replaceSelection(name));
     view.focus();
   });
+  const ask = byId("ask");
+  const question = byId("question");
+  if (ask instanceof HTMLFormElement && question instanceof HTMLInputElement) {
+    ask.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const text = question.value.trim();
+      if (text === "") return;
+      void writeQuery(text);
+    });
+  }
+
+  /** Ask the model for a query, check it, and send any error back once. */
+  async function writeQuery(text: string): Promise<void> {
+    const button = ask.querySelector("button");
+    if (button) button.disabled = true;
+    errors.textContent = "";
+    status.textContent = "Writing the query...";
+    try {
+      let sql = await requestQuery({
+        question: text,
+        sql: view.state.doc.toString(),
+      });
+      const first = check(sql).problems[0];
+      if (first) {
+        status.textContent = "Fixing the query...";
+        sql = await requestQuery({ question: text, sql, error: first.message });
+      }
+      setQuery(sql);
+      run();
+    } catch (error) {
+      status.textContent =
+        error instanceof Error ? error.message : "Could not write a query.";
+    } finally {
+      if (button) button.disabled = false;
+    }
+  }
+
   window.addEventListener("hashchange", () => {
     const query = hashQuery();
     if (query !== null && query !== view.state.doc.toString()) {
