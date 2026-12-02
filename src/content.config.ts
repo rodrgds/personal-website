@@ -1,7 +1,6 @@
 import { defineCollection } from "astro:content";
 import { glob } from "astro/loaders";
 import { z } from "astro/zod";
-import { blueskyLoader } from "./loaders/bluesky";
 
 const slidesCollection = defineCollection({
   // Top-level files are decks; each deck's parts live in a same-named folder.
@@ -19,10 +18,4 @@ const slidesCollection = defineCollection({
 
 export const collections = {
   slides: slidesCollection,
-  thoughts: defineCollection({
-    loader: blueskyLoader({
-      repo: "rgo.pt",
-      limit: 100,
-    }),
-  }),
 };

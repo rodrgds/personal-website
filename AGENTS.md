@@ -58,27 +58,13 @@ The production build prerenders CV PDFs and therefore genuinely requires Typst.
 
 ## UI direction and browser QA
 
-The whole site is a terminal (Nov 2026): JetBrains Mono everywhere, Flexoki
-base colours with ANSI-style accents, scanlines from `body::after`, a prompt
-bar header (`rgo.pt:~/page$`) and a status-line footer. Build new surfaces
-from `TermWindow.astro` (a title bar that reads like a command; `mark` sets
-its square's colour) instead of cards. Headings read like Markdown (`#`,
-`##`); the handwritten font is retired and its variables now resolve to
-mono. Keep it useful: real content, real photos, no decoration for its own
-sake. The reading width is `46rem`; header and footer span `--wide-width`.
-
-Say each thing once. A window's or modal's title bar is its command, so the
-body never repeats it as a `$ command` line; totals and sync notes go in a
-status line at the bottom, if anywhere. Choices are terminal buttons (like
-the CV filters), not native `<select>`s. Show only counts that are true: a
-partial feed is not a total.
-
-Orange (`--accent`) is the main colour: links, names, directories and the
-headings' `#`. Colour secondary roles with the `--tc-*` tokens at the top of
-`global.css`: running things and prompts green, dates yellow, tags purple,
-paused yellow. Flexoki blue, cyan and magenta mark categories and window
-squares, never the main text. Page changes use the view transition in `global.css` (old page
-drops out, new one prints top to bottom); the header keeps its own group.
+The site is plain HTML (Dec 2026): the system font, a 42rem column and about
+30 lines of global CSS in `BaseHead.astro` (layout, light and dark through
+`color-scheme`, logo inversion). No client router, no global scripts beyond
+analytics. Write pages as semantic HTML with the browser's defaults; add CSS
+only for layout a page cannot do without (the /db tools are the exception).
+Keep it useful: real content, real photos, no decoration for its own sake.
+Show only counts that are true: a partial feed is not a total.
 
 Start UI work with `dev-browser` and inspect the real rendered surface early.
 Before calling a UI change complete, cover the relevant subset of:
@@ -132,9 +118,8 @@ Directus returns booleans as `0`/`1`: read them with `isTrue()` from
   footer stay text only. Fave covers, posters included, are Directus files
   too, never outside links. Every `img.logo` fits a 1em square.
 - The blog and CV MDX files, `src/assets/cv`, `src/data/about.md` and
-  `uses.mdx` were migrated into Directus (Dec 2026) and deleted. The old
-  terminal UI still in the tree (tty, home windows) is unused by the pages
-  and still reads `src/data/favorites.ts` and `socials.ts`.
+  `uses.mdx` were migrated into Directus (Dec 2026) and deleted, and the
+  old terminal UI, 3D boot scene and home windows were removed.
 - Synced data: `contributions` (GitHub, LeetCode), `watch_history` (every
   WeTrakr play, `is_backfill` for days with more than 24) and `thoughts`
   (Bluesky). There are no stored daily totals: `/activity` queries the
@@ -189,283 +174,32 @@ Directus returns booleans as `0`/`1`: read them with `isTrue()` from
 
 ## CV and content workflow
 
-The collections in `src/content/` were canonical before the move to Directus
-(see above); the rest of this section predates it. The CV timeline, the entry
-pages, the home's now.log and the generated CV files derive from those
-collections, so content changes must be checked across their consumers. `/cv`
-is the project portfolio; the former `/projects` page redirects there.
+CV entries, posts, faves and uses live in Directus (see above). `/cv` is the
+project portfolio; the former `/projects` page redirects there. Each entry
+has its own page, `src/pages/cv/[slug].astro`, and the CV PDFs are compiled
+with Typst from the same data.
 
 - Verify dates, technology claims, links, and project status from the actual
   source repo, its history, and its docs; do not infer them from memory or a
   repository name.
-- Reuse real logos and a small set of representative screenshots from the
-  source repo when available. Store CV media under `src/assets/cv/<slug>/` and
-  use the existing `CVImage`, `CVImageGallery`, and entry visual components.
-- Match the established project-entry structure. Do not publish a repository
-  link for a private project.
-- `/cv` is one view: `CVProcessTable.astro`, an `htop`-style process list
-  with lifetime bars on one year axis (R running, S paused). Type filters
-  live in the hash (`/cv#projects`). Hovering a row peeks its cover image.
-- Every entry has its own prerendered page, `src/pages/cv/[slug].astro`
-  (`/cv/<entry id>`, so ids must be unique across the CV collections), laid
-  out as a man page: `OPENPOST(1)` header and footer lines, NAME, SYNOPSIS
-  (the facts as `--flags`, optional ones in brackets), HIGHLIGHTS, the MDX as
-  DESCRIPTION (its `##` headings become sections), KEYWORDS and SEE ALSO as
-  `name(section)` references with peeks. Sections: projects 1, work 8,
-  awards 6, study and courses 7. A sticky `less` prompt counts lines and
-  takes `q` (back to /cv), `n` (older) and `p` (newer); `n` right after `g`
-  stays the vim layer's.
-- Rows and lists show compact names: `short` (role, institution, title or
-  name) and `orgShort` (company or issuer) in frontmatter, and a one-line
-  `tagline` for projects. Full names stay on entry pages and in peeks. Add
-  them whenever a name would crowd a row.
-- A peek's cover is the first image the entry's MDX renders
-  (`src/cv/covers.ts`); a project's `cover` field overrides it.
-- After CV/content edits, check `/cv`, the affected entry pages, the home's
-  now.log and affected PDF endpoints. The timeline must not overflow the
-  document on phones; rows stack name over bar.
-- Preserve old shared URLs: `?view=icons` and `?view=list` show the timeline,
-  old list hashes (`#project-openpost`) redirect to the entry page, and old
-  section hashes (`#projects`) filter the timeline.
+- Do not publish a repository link for a private project.
+- After CV edits, check `/cv`, the affected entry pages and the PDFs.
 
-## Home page and the terminal layer
+## Personal data
 
-`/` is `src/components/features/home/TerminalHome.astro`: a short boot (once
-per session: systemd-style life log, live uptime, an ASCII portrait drawn from
-`src/assets/home/portrait.webp`, a typed login), then windows for whoami (with
-the interests and their modals), `life.exe`, now.log, writing, thoughts,
-whereami, uses, favorites and activity. Data comes from `getHomeData()` in
-`src/lib/home/data.ts`, so it stays in sync with `/cv`, `/uses` and `/faves`.
-The home is also the now page: `/now` redirects to `/#now`.
-
-About is the home's "Read more" (`/about` redirects to `/#about`): the
-Directus `pages` row `about`, Rodrigo in his own words, which he rewrites
-himself. Keep its facts true to the collections and do not turn it into a
-list. Its body may hold a `<div>` of `<figure>`s, which the home shows as a
-photo grid, and `<span id="age">`, which counts his age up live (birth date
-in `src/pages/index.astro`).
-
-- The boot plays in a 3D scene (three.js, loaded with a dynamic import only
-  when the boot runs). `src/lib/home/boot-room.ts` builds the scene: the PC is
-  `src/assets/models/pc.glb` ("Personal Computer" by Juan Foo, CC-BY-4.0, see
-  `CREDITS.md`; the attribution lives in the tty's `credits` command, kept out
-  of the page so it does not crowd the UI),
-  meshopt-compressed and placed so its screen lands at `SCREEN_*`. Its own
-  keyboard and glass are hidden; the scene adds a keyboard with moving keys,
-  mouse, a desk lamp and desk props, from primitives and canvas textures (the
-  lint bans `THREE.Shape` by name). There is no room: walls, a window and
-  shelves never looked detailed enough. A real wooden desk (`buildDesk()`,
-  top, apron, four legs) stands on an endless plank floor (`buildFloor()`,
-  at `FLOOR_Y` from `boot-person.ts`, where his shoes and the chair base
-  rest) that runs off into fog of the `VOID` colour, with a dark dome behind
-  it fogged the same way, so nothing ends in a horizon. Inception's laptop
-  level uses the same desk and floor at its own scale. `src/lib/home/boot-stage.ts` runs the
-  camera: walk up, power on, the real boot DOM on the monitor through
-  CSS3DRenderer, keys pressing as the login is typed, then the monitor shows
-  the real page (a same-origin iframe of the current URL at window size) and
-  the camera flies in until it is exactly 1:1 while the room fades; the real
-  page underneath then takes over without a seam. That iframe is why
-  `X-Frame-Options` is `SAMEORIGIN`, not `DENY`. Without WebGL it falls back
-  to the flat boot. Stage styles must be `:global(.boot-stage)` because JS
-  builds it outside the component.
-- The boot scene follows the compact 80s all-in-ones (rounded case, black
-  tube surround, a wedge keyboard sloping up to the back, a one-button mouse)
-  and is shot like a print: grain, a warm vignette and a polaroid border with
-  a caption and an orange film date stamp (`.boot-film`, `.boot-polaroid` in
-  `global.css`). The border opens out during the fly-in so the hand-off stays
-  1:1.
-- The boot and inception share Rodrigo’s seated model in
-  `src/lib/home/boot-person.ts`. Keep body-reference photos private.
-  He is lean and athletic (V-taper, rounded shoulders, slim waist), olive
-  tan, with dark curly hair on top over a short skin fade, in a fitted
-  off-white crew-neck T-shirt. Surfaces come from smooth curves in
-  `person-geometry.ts` (`spline()`; `profile()` takes a subdivision count),
-  never rings joined by straight lines, which showed as creases. The
-  deltoid is the top of each sleeve (a flattened dome), so the torso stays
-  narrower than the shoulder joints. Curls are one instanced mesh with no
-  shadow; keep the figure near its ~60k-triangle hair budget.
-  Each arm is one skinned mesh (`person-arm.ts`: sleeve, upper arm, forearm,
-  twist bone, a palm and three-bone fingers) driven by two-bone IK, with finger IK
-  landing each fingertip on its key. The resting pose and the key-to-finger
-  map read the keyboard's world positions from constants at the top of
-  `boot-person.ts`; update them if the keyboard moves. The nearer hand
-  reaches for the power button and the hands touch-type the login. Motion is
-  time-based (`ease(rate, dt)`), not per-frame, so slow GPUs look the same.
-  His materials are transparent from the start: switching `transparent`
-  mid-flight rebuilds shaders and stalls the fly-in. No camera move onto the
-  keyboard.
-- `life.exe` rotates the curated `LIFE` photos in `data.ts`. Use travel and
-  public events. The Porto drawing belongs in the location peek. Frames change
-  with `pixelSlide()`.
-- Personal photos live in `src/assets/home/` (reel photos in `life/`). Use
-  metadata-free renditions. Keep private gatherings, family photos and body
-  references out of the reel.
-- `src/lib/terminal/` runs on every page from `BaseHead`: vim keys (`j k d u
-  gg G H L`, `g` + `h a c n u f e s`, `f`/`F` link hints), the tty (`:` or `` ` ``,
-  data from the prerendered `/api/tty.json`), and peek cards. Mark anything
-  with its own keyboard handling `data-no-vim`. The tty view and shell
-  (`tty.ts`) load on first open through `tty-lazy.ts` (prefetched on idle), and
-  cuelume loads on the first pointerdown or keydown (`sound.ts`); keep zod and
-  other heavy libraries out of anything these pages import eagerly.
-  `/_image` is `src/pages/_image-cache.ts`, a bounded in-memory cache around
-  Astro's default endpoint (node build only).
-- Peek: `data-peek-image`, `data-peek-scene="porto"` or `data-peek-title` (with
-  `-meta`, `-body`, `-rating`) show a hover window. Use it for screenshots and
-  favourites instead of inline galleries. Abbreviations (`fde`, `eng.`) use
-  `data-peek-tip="what it stands for"` on an `<abbr>`: a one-line tooltip,
-  nothing more. A peek lays its picture out by format (`data-format`, set
-  when it loads): posters show whole (beside the text in a card, or alone in
-  a narrow window), covers square, wider pictures as a strip. On /faves,
-  links without a picture get one for the peek (`preview`, read at build by
-  `loadFavorites({ previews: true })`): a YouTube video's thumbnail (the
-  1280px one when it exists, else the 320px one), else the page's Open
-  Graph image through `src/lib/link-preview.ts`, which the
-  `/api/link-preview` endpoint shares. Pages rendered per request (the home)
-  never ask for previews, so they never wait on other sites. External links
-  in text preview through the same window
-  (`link-peek.ts` fetches `/api/link-preview` and calls `peekAt()`); there is
-  no separate preview card.
-- Hover effects (peeks, link previews, scrambles) subscribe with `onHover()`
-  from `src/lib/terminal/hover.ts`, not `pointerover`: it also reads the
-  element under a still pointer as the page scrolls, which browsers do not
-  report (or report late).
-- Interface sounds go through `src/lib/sound.ts` (cuelume, `mech` theme,
-  volume 0.6, on by default, the footer toggle mutes). A sound answers
-  something the visitor did and names its kind: `select` for a choice in a
-  group (mark the button `data-cuelume-select`), `toggle` for a state,
-  `open`/`close` for dialogs, the tty, hints and disclosures, `navigate` for
-  page changes and stepping (with `direction`), `type` for keys, `success`
-  for copies, `error` for failures and `ready` for a finished `ask`. Never
-  on hover, scrolling, vim motions, timers or anything that streams.
-- While data loads, keep its window's shape: the activity graph shows a
-  blank year and /activity keeps its last height, both with a progress
-  cursor. Rows that should still preview their external link carry
-  `data-link-peek` (the home's uses tree).
-- Links in text hover like a terminal selection: the link colour becomes the
-  background (`global.css`). No animated underlines or blur fades. Rows,
-  cards and controls opt out with `data-no-link-fx` and style their own.
-- The `new` badge is automatic: `<NewBadge date={...} />` or `isRecent()` from
-  `src/lib/recent.ts`. Never hand-write "new".
-- Project `status: "paused"` keeps a project on the CV but out of "now".
-- `src/data/socials.ts` is the one list of accounts (label, handle,
-  `primary`). Primary accounts show in the header and whoami; the header's
-  `+N` button opens a popover (`#socials-menu`) with every account, and the
-  tty has `socials`.
-- The home's `whereami` window (`src/components/features/now/NowWhere.astro`)
-  is an ASCII globe drawn on a canvas (`src/lib/now/ascii-globe.ts`, ideas
-  after asciicn's ascii-globe, our own code): real land from a 1-degree mask
-  (`src/lib/now/land.ts`, generated by `tools/world-land.py` from Natural
-  Earth), drawn like asciicn's: one ink, the ` .:-=+*#%@` ramp, a faint
-  stippled sea and the graticule as tone, so the characters carry the
-  shading. Pins for Porto and the visitor (one lookup in
-  `src/lib/now/where.ts`) are the only labels; no caption under it. Drag to
-  turn. It only animates while on screen,
-  holds still under reduced motion and stops on unmount; keep any canvas or
-  WebGL loop that way.
-- WebGL teardown (boot, inception): dispose geometries, materials, textures
-  (`disposeScene()` in `boot-room.ts`) and render targets, call
-  `renderer.dispose()` then `forceContextLoss()`, remove every DOM listener
-  that closes over the scene, and detach the canvas. three.js shares some
-  textures across renderers, and their GPU copies keep the old canvas and its
-  DOM alive; a listener left in that DOM kept a whole scene per `inception`
-  run in memory.
-- Activity metrics are computed from the raw Directus tables (see "Content
-  in Directus"), filled by `bun run personal-data sync --source <name>` on
-  the VPS (systemd timers in
-  `~/.config/home/modules/hosting/sites/personal.nix`; Directus only answers
-  the API from the VPS). `tv` is WeTrakr: every film and episode on the
-  public profile by its latest play date, needing only the app key
-  `WETRAKR_CLIENT_ID` (days with more than 24 plays are backfills, kept but
-  left off the calendar; the total counts every play). `posts` counts
-  Bluesky `thoughts`, synced from the public feed with no key. The movies
-  modal reads
-  recent films and episodes live through the `getWatchHistory` action.
-- now.log lists everything running (current work, study and active projects,
-  newest first) with its type, short name, context and age; projects peek
-  their cover. It is not a list of every project: that is `/cv`. `/edu` is
-  not a CV entry and joins now.log through `EXTRA_NOW` in `data.ts`.
-- The tty's `ask` command posts to `/api/ask`, which answers about Rodrigo from
-  `src/lib/ask/context.ts` (built from the collections) via OpenRouter
-  `openrouter/free`. The key is `OPENROUTER_API_KEY`, read at runtime through
+- Activity data lives in raw Directus tables (see "Content in Directus"),
+  filled by `bun run personal-data sync --source <name>` on the VPS (systemd
+  timers in `~/.config/home/modules/hosting/sites/personal.nix`; Directus
+  only answers the API from the VPS). `tv` is WeTrakr: every film and
+  episode on the public profile by its latest play date, needing only the
+  app key `WETRAKR_CLIENT_ID` (days with more than 24 plays are backfills).
+  `thoughts` are Bluesky posts, synced from the public feed with no key.
+- `/activity` reads them through the `getActivityData` action.
+- `OPENROUTER_API_KEY` (for `/api/db-query`) is read at runtime through
   `astro:env/server` so it is never inlined into a build; production gets it
   from the sops secret `website_openrouter_api_key` in
   `~/.config/home/modules/hosting/sites/personal.nix`. Keep the per-IP limits.
-  Answers stream in as light Markdown (bold, inline code, lists, fenced code)
-  and render through `src/lib/terminal/markdown.ts`, which builds DOM nodes
-  (never HTML strings) and colours code with a small regex highlighter; piped
-  answers stay plain text.
-- The tty is a small bash. `src/lib/terminal/tty.ts` is only the view; the
-  shell lives in `src/lib/terminal/shell/` (lexer with quotes and `|`, `;`,
-  `&&`, `||`; a read-only virtual filesystem built from `/api/tty.json` with
-  `~/writing/*.md`, `~/projects`, `~/socials`, `~/faves` and `/usr/bin`; the
-  interpreter; the programs). Any line whose first word is not a program goes
-  to `ask` as a question (a lone near-miss like `lss` gets "did you mean");
-  `ask` also takes piped input. Register new programs in `shell/registry.ts`.
-- `inception` in the tty (`src/lib/home/inception.ts`) pulls this page back
-  onto the desk's monitor, then zooms out forever with the page staying at
-  the centre. Levels alternate desk and laptop (`inception-laptop.ts`, a
-  16:10 display filling its lid); level 1 is the desk whose monitor shows the
-  page: one snapshot of it (`modern-screenshot`, taken before anything shows,
-  at the screen's pixel density) on a plane the size and place the page has
-  at 1:1, from the first frame to the deepest level. No iframe: a live copy
-  differed from the snapshot (a fresh life.exe, ticking clocks) and showed
-  as a jump at the first seam. Its first frame is the page at 1:1 (at the
-  page's pixel density), so the stage shows at once with no fade: fading the
-  room in over the real page showed two pages, one shrinking. The window is
-  rarely the glass's 4:3, so a copy of the page drawn over everything covers
-  the case at first, and only the edges beyond the glass dissolve as the
-  camera pulls back. The snapshot leaves out `body::after` (the scanlines
-  stay on top of the stage, live). Before that
-  frame every level is drawn once out of sight: three.js builds separate
-  shaders for textures and for the window, and makes render targets, shadow
-  maps and uploads on first use, which stalled the flight at the first
-  laptop. Each frame renders the
-  three levels under the one on screen into textures, deepest first, each
-  from its own shot (desk shots at 16:10, whose centre 4:3 crop is the
-  photo). The pull-back starts from a standstill and ends at the loops'
-  speed; the camera then loops from "picture fills the photo" to the shot,
-  one level out per loop at one zoom speed, never pausing. Never swap what a screen shows while
-  it is visible: that read as the site vanishing. Keep `NoToneMapping` there:
-  three.js tone-maps and fogs differently for the window and for textures,
-  which showed as a darker seam every loop.
-  The photo is held at 4:3 (the glass's shape) with `camera.setViewOffset`
-  inside the polaroid border, which is what makes the loop seamless. Esc or
-  the top-left `kick` button ends it; it refuses under reduced motion.
-- Desk mode (`src/lib/home/desk.ts`): a trackpad pinch out on any page, or
-  `desk` in the tty, leaves the screen. `src/lib/terminal/desk.ts` is the
-  small always-loaded trigger; three.js loads on first use. Chrome and
-  Firefox pinch as ctrl+wheel with small fractional steps (a mouse's
-  ctrl+wheel keeps the browser zoom, and its listener stays passive so
-  scrolling never waits on it); Safari pinches with gesture events. The page
-  stays live on the monitor as a same-origin iframe through CSS3DRenderer,
-  so clicks only land on the glass. Zoom 0 is the page at 1:1 (laid out at
-  the window's size), 1 the monitor face on (where it rests, laid out at the
-  glass's 4:3), 2 over his right shoulder, 3 the room. He mirrors the
-  visitor: keys by `KeyboardEvent.code`, the pointer slides the mouse and
-  his right hand rides it, clicks press its button. Events from the iframe
-  come from its own window, so check them structurally, never with
-  `instanceof`. Pinching back in, `focus` or Esc (unless the page on the
-  screen is using Esc) flies to 1:1 and hands over to the real page at the
-  URL and scroll reached. Copies in a frame never boot or start desk mode.
-- Tty completion lives in `src/lib/terminal/complete.ts`; add argument options
-  there when you add a command.
-- ASCII effects (ideas after asciicn.sumak.dev, our own code) live in
-  `src/lib/terminal/ascii.ts` and are opt-in by attribute through
-  `effects.ts`: `.ascii-spinner` for loading states, `data-scramble` (decode on
-  view) or `data-scramble-hover`, and `img[data-ascii-reveal]` (photo resolves
-  out of glyphs). Use `blockBar()` for progress and shade glyphs (`░▒▓█`) for
-  heatmaps. Every effect must settle instantly under reduced motion.
-- thoughts.log shows the latest five Bluesky posts. Rodrigo writes once and
-  OpenPost crossposts everywhere; Bluesky is just the easiest feed to read,
-  so the window links out to X, LinkedIn and Bluesky instead of shuffling or
-  counting. Pictures show as a tiny thumbnail (and `×N`) and peek on hover
-  with `data-peek-images`.
-- `/edu` is a standalone app (`public/edu/`) restyled with the same mono face
-  and CRT palette; keep its variables in step with `global.css`.
-- Structured links (rows, cards) carry `data-no-link-fx` so the global link
-  hover and link previews leave them alone.
-- Check the boot, `life.exe`, peeks, `f` hints and the tty in both themes, at
-  390px, with reduced motion and after SPA navigation.
+- `/edu` is a standalone app in `public/edu/`.
 
 ## Slide decks (`/slides`)
 
@@ -569,26 +303,23 @@ verify                # oxlint + format-check + astro check
 
 ```
 src/
-  actions/                  # Service-specific Astro actions and shared cache
-  assets/cv/                # Canonical CV/project screenshots and media
-  assets/home/              # Personal photos for the home (from Immich)
+  actions/                  # getActivityData for /activity
   components/
-    common/                 # Global head, header, footer, and shared primitives
-    features/cv/            # CV timeline, list cards, navigation, and galleries
-    features/favorites/     # Favorites page and interactions
-    features/home/          # Terminal home and its widgets
-    features/now/           # the whereami globe window used on the home
-    tools/csfloat-monitor/  # CSFloat tool (has its own sub-structure)
-    ui/                     # Reusable form and control elements
-  content/                  # Astro content collections
-  cv/                       # Normalization, timeline layout, Typst/PDF generation
-  layouts/                  # Shared document layouts
-  lib/directus.ts           # Directus SDK client
-  lib/home/                 # Home data loader, life.exe, Porto map renderer
-  lib/terminal/             # Vim keys, link hints, tty and peek (every page)
+    common/                 # Head, header, footer, logos, page heading
+    features/activity/      # /activity explorer
+    features/donate/        # /donate wallets
+    features/slides/        # Slide deck components and runtime
+    tools/                  # /20 and /csfloat tools
+    ui/                     # Form controls the tools use
+  content/slides/           # Slide decks (the only content collection)
+  cv/                       # CV data, timeline and Typst/PDF generation
+  layouts/                  # Default (MDX pages) and ToolLayout
+  lib/cms/                  # Directus reads for pages
+  lib/db/                   # Public SQLite export and the /db client
+  lib/personal-data/        # Directus schema and sync jobs
+  logos/                    # The few logos Logo.astro still shows
   pages/                    # Astro pages (.astro, .mdx) + API routes
   config.ts                 # Site-level constants (SITE_TITLE, SITE_DESCRIPTION)
-  env.d.ts                  # TypeScript env declarations
 ```
 
 ## Code Style Guidelines
@@ -642,16 +373,14 @@ When modifying existing components, **follow their existing pattern**. For new c
 
 ### CSS
 
-- Use `<style>` blocks scoped to Svelte components
-- CSS variables for theming: `--link-color`, `--border-color`, `--text-color`, `--heading-color`, `--background-color`, `--gray-color`
-- Dark mode via `@media (prefers-color-scheme: dark)` and `:global(.dark)` class
-- Responsive breakpoints: 600px, 768px, 1024px
+- Global CSS is the short block in `BaseHead.astro`; there is no global
+  stylesheet or theme variables. Use system colours (`CanvasText`,
+  `GrayText`, `LinkText`) and `light-dark()` for anything a page adds.
+- Scope page and component styles (`<style>` in the component).
 
 ### Astro Server Actions
 
 - Define actions in `src/actions/index.ts` using `defineAction` with Zod validation
-- Use in-memory `SimpleCache` with appropriate TTL per data source
-- Access env vars via `import.meta.env.*`
 - Actions are called from Svelte components via `import { actions } from "astro:actions"`
 
 ### MCP Tools (Svelte)
@@ -667,23 +396,10 @@ If those MCP helpers are not exposed in the current session, say so once and
 continue from the repository's established Svelte pattern plus `verify`; do not
 spend the turn repeatedly searching for unavailable helper names.
 
-### View Transitions (SPA Navigation)
-
-The site uses Astro's `<ClientRouter />` for View Transitions (SPA-like navigation). This means:
-
-- **Never capture DOM element references at script load time** — the element may be swapped out during a View Transition, leaving you with a stale reference to a detached node. Always re-query (`document.getElementById`, `querySelector`, etc.) inside the event handler or function that uses it.
-- **`window`/`document` event listeners persist across navigations** — this is fine for listeners, but any closures that captured DOM elements will be broken after a transition swaps content.
-- **`<script>` blocks in Astro components only run once** on initial page load. They do NOT re-execute when navigating via View Transitions.
-- **Svelte components hydrate fresh on each navigation** — client-side Svelte components (`client:load`, `client:visible`, etc.) are re-created when navigating to a page that includes them, so their internal state is fine. The issue is only with `<script>` blocks in `.astro` files that capture DOM references.
-
-**Rule of thumb:** If a `<script>` in an `.astro` component needs to interact with a DOM element, query it inside the function/handler that uses it, not at the top level of the script.
-
 ### Global scripts and production hydration
 
-`src/components/common/BaseHead.astro` owns global theme, sound
-and navigation lifecycle behavior. Keep global DOM transforms narrow: exclude
-structured widgets instead of replacing their contents, and test them after
-both initial load and `astro:after-swap`.
+`src/components/common/BaseHead.astro` holds the global CSS and the
+analytics script; keep page behaviour in the page.
 
 Do not place a `client:*` Astro/Svelte island inside content passed to another
 hydrated island such as an expandable CV card. In production, Astro can emit

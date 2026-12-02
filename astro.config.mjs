@@ -105,16 +105,7 @@ export default defineConfig({
     // late islands. Discovering them mid-session makes Vite re-optimise and can
     // load two copies of Svelte, which breaks runes reactivity in dev.
     optimizeDeps: {
-      include: [
-        "three",
-        "three/examples/jsm/renderers/CSS3DRenderer.js",
-        "three/examples/jsm/geometries/RoundedBoxGeometry.js",
-        "three/examples/jsm/environments/RoomEnvironment.js",
-        "three/examples/jsm/loaders/GLTFLoader.js",
-        "three/examples/jsm/libs/meshopt_decoder.module.js",
-        "svelte/reactivity",
-        "modern-screenshot",
-      ],
+      include: ["svelte/reactivity"],
     },
   },
 });
