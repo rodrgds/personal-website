@@ -86,7 +86,6 @@ async function start(): Promise<void> {
   try {
     db = await openDatabase("/db/rgo.sqlite");
     tables = readSchema(db).tables;
-    byId("generated").textContent = readSchema(db).generatedAt.slice(0, 10);
   } catch (error) {
     status.textContent =
       error instanceof Error ? error.message : "Could not open the database.";
