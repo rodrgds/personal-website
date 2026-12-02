@@ -157,6 +157,7 @@ async function loadRows(): Promise<Record<string, Row[]>> {
       role: text(row.role),
       area: text(row.area),
       org: text(row.org),
+      org_short: text(row.org_short),
       employment_type: text(row.employment_type),
       category: text(row.category),
       status: text(row.status),
@@ -166,6 +167,7 @@ async function loadRows(): Promise<Record<string, Row[]>> {
       grade: text(row.grade),
       url: text(row.url),
       repo: text(row.repo),
+      logo_url: media(row.logo),
       cover_url: media(row.cover),
       featured: bool(row.featured),
       tags: json(row.tags),
@@ -182,10 +184,11 @@ async function loadRows(): Promise<Record<string, Row[]>> {
       rating: num(row.rating),
       url: text(row.url),
       tmdb_id: num(row.tmdb_id),
-      image_url: text(row.image_url) ?? media(row.image),
+      image_url: media(row.image) ?? text(row.image_url),
       icon: text(row.icon),
       comment: text(row.comment),
       categories: json(row.categories),
+      sort: num(row.sort),
     })),
     uses: uses.map((row) => ({
       id: String(row.id),
@@ -195,6 +198,7 @@ async function loadRows(): Promise<Record<string, Row[]>> {
       name: text(row.name),
       url: text(row.url),
       description: text(row.description),
+      logo_url: media(row.logo),
       referral: bool(row.referral),
       sort: num(row.sort),
     })),
@@ -203,6 +207,7 @@ async function loadRows(): Promise<Record<string, Row[]>> {
       label: text(row.label),
       handle: text(row.handle),
       url: text(row.url),
+      logo_url: media(row.logo),
       is_primary: bool(row.primary),
     })),
     scrobbles: scrobbles.map((row) => ({
@@ -299,6 +304,17 @@ export function sql(): ReturnType<typeof initSqlJs> {
   return sqlModule;
 }
 
+/** The two bookkeeping tables describe themselves too. */
+const SELF_DOCS: Array<[string, string | null, string]> = [
+  ["_docs", null, "What every table, view and column means."],
+  ["_docs", "name", "Table or view"],
+  ["_docs", "column_name", "Column; NULL for the table itself"],
+  ["_docs", "description", "What it holds"],
+  ["_meta", null, "Facts about this copy of the database."],
+  ["_meta", "key", "generated_at or source"],
+  ["_meta", "value", "When it was built, and where it comes from"],
+];
+
 /** Build the whole database in memory and return its bytes. */
 export async function buildPublicDatabase(): Promise<Uint8Array> {
   const [SQL, rows] = await Promise.all([sql(), loadRows()]);
@@ -334,10 +350,13 @@ export async function buildPublicDatabase(): Promise<Uint8Array> {
       }
     }
     for (const view of VIEWS) doc.run([view.name, null, view.description]);
+    for (const [name, column, description] of SELF_DOCS)
+      doc.run([name, column, description]);
     doc.free();
     db.run("CREATE TABLE _meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)");
-    db.run("INSERT INTO _meta VALUES ('generated_at', ?)", [
+    db.run("INSERT INTO _meta VALUES ('generated_at', ?), ('source', ?)", [
       new Date().toISOString(),
+      "https://rgo.pt/db",
     ]);
     db.run("COMMIT");
     db.run("VACUUM");
