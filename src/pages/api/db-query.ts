@@ -20,8 +20,8 @@ const MODELS_ENDPOINT = "https://openrouter.ai/api/v1/models";
 const CHAT_ENDPOINT = "https://openrouter.ai/api/v1/chat/completions";
 const CATALOG_TTL_MS = 30 * 60_000;
 const COOLDOWN_MS = 5 * 60_000;
-const ATTEMPT_TIMEOUT_MS = 12_000;
-const TOTAL_TIMEOUT_MS = 35_000;
+const ATTEMPT_TIMEOUT_MS = 15_000;
+const TOTAL_TIMEOUT_MS = 40_000;
 const MAX_CANDIDATES = 4;
 
 const allow = createRateLimiter(8, 60);
@@ -151,6 +151,7 @@ function systemPrompt(schema: string): string {
 Rules:
 - Reply with the query only: no prose, no Markdown fences.
 - Write one read-only statement (SELECT or WITH) in SQLite 3.54 syntax, using only the tables, columns and functions below. Only qualify a column with a table name that is actually in FROM or JOIN.
+- Honor every constraint in the question: use CTEs and window functions (including julianday() with RANGE BETWEEN for rolling date spans or streaks) instead of dropping time windows or filters.
 - Dates are ISO text ('YYYY-MM-DD' or 'YYYY-MM-DDTHH:MM:SS'). year() and month() return TEXT ('2026', '2026-12'), so always compare them to quoted strings, never unquoted integers. Today is ${today}.
 - Name result columns plainly with AS. Order rows sensibly. Use LIMIT 15 on BAR charts; tables scroll infinitely so only limit them when the question asks for a top N.
 - When a chart answers the question better (counts over time, rankings, a calendar of days, workout muscles, posters), end with one chart command on its own line after the query, using result column names, with no semicolon before |>.
@@ -234,8 +235,8 @@ async function callModel(
       body: JSON.stringify({
         model,
         temperature: 0.1,
-        max_tokens: 1000,
-        reasoning: { effort: "none", exclude: true },
+        max_tokens: 2500,
+        reasoning: { effort: "low", exclude: true },
         provider: { sort: "latency", allow_fallbacks: true },
         messages,
       }),

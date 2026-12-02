@@ -85,8 +85,6 @@ async function start(): Promise<void> {
   let activeRailTab: RailTab = "examples";
   let mobileExamplesOpen = false;
   let mobileSyntaxOpen = false;
-  let lastSource: "preset" | "ask" | "manual" =
-    hashQuery() !== null ? "manual" : "preset";
   let fitSchema: () => void = () => {};
 
   function applyRailTab(): void {
@@ -339,7 +337,6 @@ async function start(): Promise<void> {
         preset.label,
       );
       button.addEventListener("click", () => {
-        lastSource = "preset";
         setQuery(preset.sql);
         mobileExamplesOpen = false;
         syncPanels();
@@ -391,25 +388,21 @@ async function start(): Promise<void> {
     const button = ask.querySelector("button");
     if (button) button.disabled = true;
     errors.textContent = "";
-    viewTitle.textContent = text;
     status.textContent = "Thinking...";
-    const payload: QueryRequest = { question: text };
-    if (sqlOpen || lastSource === "ask") {
-      payload.sql = view.state.doc.toString();
-    }
     try {
-      let sql = await requestQuery(payload);
+      let sql = await requestQuery({ question: text });
       const first = check(sql).problems[0];
       if (first) {
         status.textContent = "Refining query...";
         sql = await requestQuery({ question: text, sql, error: first.message });
       }
-      lastSource = "ask";
       setQuery(sql);
       run({ label: text });
     } catch (error) {
-      status.textContent =
+      const message =
         error instanceof Error ? error.message : "Could not answer that.";
+      errors.append(el("p", {}, message));
+      status.textContent = "Failed.";
     } finally {
       if (button) button.disabled = false;
     }
