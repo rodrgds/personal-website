@@ -167,13 +167,18 @@ Directus returns booleans as `0`/`1`: read them with `isTrue()` from
   correlation, a chart no empty or zero rows).
 - /db tables: columns with a few repeated values (`kind`, `status`, found by
   `enumColumns()` in `hints.ts`) and JSON lists show as chips coloured by a
-  hash of the word; charts colour their own categories with evenly spread
-  hues instead. `REFERENCES` columns, and JSON lists named in `LIST_LINKS`
+  hash of the word; charts colour their own categories in palette order.
+  The palette is `COLOURS` in `hints.ts` (blue, orange, green, red, dark
+  yellow, teal, slate, olive); keep pinks and purples out of it. `REFERENCES` columns, and JSON lists named in `LIST_LINKS`
   (`cv.related`), link to `#q=SELECT * FROM <table> WHERE id = ...`, and a
-  one-row, wide result shows as a list of fields. Tables without a
-  top-level SQL `LIMIT` show 30 rows a page. Cells show dates as
+  one-row, wide result shows as a list of fields. Tables scroll in their
+  own box and load 50 rows at a time as it scrolls (`PAGINATE(n)` changes
+  the batch). Cells show dates as
   "30 Nov 2026, 21:35" (raw value in the title); SQL and charts use the raw
-  text. Schema and syntax open from buttons beside Run. Tab accepts a
+  text. `WIDTH(full|text)` sets how wide a result is: tables,
+  calendars and timelines are full by default, other charts text width.
+  Chart hovers show at once (`.db-tip`, from each mark's `data-tip`).
+  Schema and syntax open from buttons beside Run. Tab accepts a
   selected completion.
 - `health_days.sleep_minutes` is built from `sleep_sessions` in the export:
   two sleep apps log the same nights, so duplicates are dropped and
