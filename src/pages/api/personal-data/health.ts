@@ -63,6 +63,7 @@ const HEALTH_METRIC_KEYS = [
   "weight",
   "body_fat",
   "vo2_max",
+  "vo2max",
 ] as const;
 
 type HealthMetricKey = (typeof HEALTH_METRIC_KEYS)[number];
@@ -126,6 +127,7 @@ function parseHealthConnectWebhook(
     weight: [],
     body_fat: [],
     vo2_max: [],
+    vo2max: [],
   };
 
   let totalRecords = 0;
@@ -556,6 +558,7 @@ function normalizeHealthConnectWebhook(
       fallbackTime,
       pickNumber(
         record,
+        "avg",
         "avg_bpm",
         "beats_per_minute_avg",
         "bpm",
@@ -563,8 +566,8 @@ function normalizeHealthConnectWebhook(
         "average",
         "value",
       ),
-      pickNumber(record, "min_bpm", "beats_per_minute_min", "min"),
-      pickNumber(record, "max_bpm", "beats_per_minute_max", "max"),
+      pickNumber(record, "min", "min_bpm", "beats_per_minute_min"),
+      pickNumber(record, "max", "max_bpm", "beats_per_minute_max"),
     );
   }
 
@@ -573,6 +576,7 @@ function normalizeHealthConnectWebhook(
     const bpm = pickNumber(
       record,
       "bpm",
+      "avg",
       "beats_per_minute",
       "avg_bpm",
       "resting_hr",
@@ -594,7 +598,9 @@ function normalizeHealthConnectWebhook(
     const time = pickTime(record);
     const ms = pickNumber(
       record,
+      "avg",
       "rmssd_ms",
+      "rmssd",
       "heart_rate_variability_millis",
       "hrv_ms",
       "ms",
@@ -613,6 +619,7 @@ function normalizeHealthConnectWebhook(
     const time = pickTime(record);
     const raw = pickNumber(
       record,
+      "avg",
       "percentage",
       "avg_percentage",
       "spo2",
@@ -632,6 +639,7 @@ function normalizeHealthConnectWebhook(
     const time = pickTime(record);
     const rate = pickNumber(
       record,
+      "avg",
       "rate",
       "breaths_per_minute",
       "respiratory_rate",
@@ -649,6 +657,7 @@ function normalizeHealthConnectWebhook(
     const time = pickTime(record);
     const kg = pickNumber(
       record,
+      "avg",
       "weight_kg",
       "in_kilograms",
       "kg",
@@ -664,7 +673,13 @@ function normalizeHealthConnectWebhook(
 
   for (const record of metrics.body_fat) {
     const time = pickTime(record);
-    const raw = pickNumber(record, "percentage", "body_fat_pct", "value");
+    const raw = pickNumber(
+      record,
+      "avg",
+      "percentage",
+      "body_fat_pct",
+      "value",
+    );
     if (!time || raw === null) continue;
     const pct = normalizePercent(raw);
     if (pct < 2 || pct > 80) continue;
@@ -674,10 +689,11 @@ function normalizeHealthConnectWebhook(
     acc.bodyFatCount += 1;
   }
 
-  for (const record of metrics.vo2_max) {
+  for (const record of [...metrics.vo2_max, ...metrics.vo2max]) {
     const time = pickTime(record);
     const vo2 = pickNumber(
       record,
+      "avg",
       "vo2_max",
       "vo2_milliliters_per_minute_kilogram",
       "value",

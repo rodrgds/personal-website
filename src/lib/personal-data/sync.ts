@@ -394,6 +394,43 @@ async function importGithub(
     [...commitRows.values()],
     true,
   );
+
+  // Remove any previously synced repo (and its commits) that is no longer
+  // public or owned (e.g. made private or deleted on GitHub).
+  if (repoRows.length > 0) {
+    const publicNames = new Set(repoRows.map((row) => row.id));
+    const storedRepos = await directus.readAll<JsonObject>("github_repos", {
+      fields: ["id"],
+    });
+    const staleRepos = storedRepos
+      .map((row) => asString(row.id))
+      .filter((id) => id !== "" && !publicNames.has(id));
+    if (staleRepos.length > 0) {
+      const staleCommits = await directus.readAll<JsonObject>(
+        "github_commits",
+        {
+          fields: ["id"],
+          filter: { repo: { _in: staleRepos } },
+        },
+      );
+      const staleCommitIds = staleCommits
+        .map((row) => asString(row.id))
+        .filter(Boolean);
+      for (let i = 0; i < staleCommitIds.length; i += 100) {
+        await directus.request("/items/github_commits", {
+          method: "DELETE",
+          body: JSON.stringify(staleCommitIds.slice(i, i + 100)),
+        });
+      }
+      for (let i = 0; i < staleRepos.length; i += 100) {
+        await directus.request("/items/github_repos", {
+          method: "DELETE",
+          body: JSON.stringify(staleRepos.slice(i, i + 100)),
+        });
+      }
+    }
+  }
+
   const written =
     contribWritten +
     repoResult.created +
