@@ -73,15 +73,7 @@ for (const row of await queryPublicDatabase(SQL)) {
   <body>
     <Header />
     <main>
-      <h1>Uses</h1>
-      <p>
-        <small
-          >Links marked <sup>ref</sup> are referral links. I may earn a
-          commission if you sign up through them, at no extra cost to
-          you.</small
-        >
-      </p>
-      <QueryBlock sql={SQL} />
+      <QueryBlock title="Uses" sql={SQL} />
       {sections.map(({ section, groups }) => <section>
         <h2>{section}</h2>
         {groups.map((group) => (

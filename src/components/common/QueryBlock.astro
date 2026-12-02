@@ -1,19 +1,25 @@
 ---
-// The page is built from one query over the public database; this links to
-// it in the /db editor instead of printing it.
+// A page's heading, with a link on the right that opens the query the page
+// is built from in the /db editor.
 export interface Props {
+  title: string;
   sql: string;
 }
 
-const { sql } = Astro.props;
+const { title, sql } = Astro.props;
 ---
 
-<p class="query">
+<div class="page-head">
+  <h1>{title}</h1>
   <small><a href={`/db#q=${encodeURIComponent(sql)}`}>Run it in /db</a></small>
-</p>
+</div>
 
 <style>
-  .query {
-    margin: 0.5rem 0 1.5rem;
+  .page-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0 1rem;
   }
 </style>

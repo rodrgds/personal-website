@@ -81,7 +81,7 @@ const profileDownloads = Object.entries(cvProfiles).map(([slug, profile]) => ({
   <body>
     <Header />
     <main>
-      <h1>CV</h1>
+      <QueryBlock title="CV" sql={SQL} />
       <p>
         PDF:
         {profileDownloads.map((profile, index) => (
@@ -92,7 +92,6 @@ const profileDownloads = Object.entries(cvProfiles).map(([slug, profile]) => ({
           </>
         ))}
       </p>
-      <QueryBlock sql={SQL} />
       {sections.map(({ section, rows }) => <section
         id={section.toLowerCase().replace(/\W+/g, "-")}
       >
