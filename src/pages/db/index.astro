@@ -1,0 +1,168 @@
+---
+import BaseHead from "../../components/common/BaseHead.astro";
+import Header from "../../components/common/Header.astro";
+import Footer from "../../components/common/Footer.astro";
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <BaseHead
+      title="Data"
+      description="My data as one SQLite file. Query it in the browser or download it."
+    />
+  </head>
+  <body>
+    <Header />
+    <main>
+      <h1>Data</h1>
+      <p>My data as one SQLite file. Query it here or download it.</p>
+      <p>
+        <a href="/db/rgo.sqlite" download>rgo.sqlite</a>, generated
+        <span id="generated">...</span>.
+      </p>
+
+      <p id="presets"></p>
+      <div id="editor" class="editor"><p>Loading the database...</p></div>
+      <p>
+        <button id="run" type="button">Run</button>
+        <small>Ctrl or Cmd + Enter</small>
+      </p>
+      <div id="errors" role="alert"></div>
+      <p id="status"><small>Loading the database...</small></p>
+      <div id="output" class="out"></div>
+
+      <details>
+        <summary>Schema</summary>
+        <div id="schema-list"></div>
+      </details>
+    </main>
+    <Footer />
+
+    <script>
+      import "../../lib/db/client/main";
+    </script>
+
+    <style is:global>
+      #db-none {
+        display: none;
+      }
+      .editor {
+        border: 1px solid GrayText;
+        min-height: 6rem;
+      }
+      .editor > p {
+        margin: 0.5rem;
+      }
+      #errors {
+        color: light-dark(#b00020, #ff8a80);
+      }
+      #errors ul {
+        margin: 0;
+        padding-left: 1.2rem;
+      }
+      .out {
+        --accent: light-dark(#b45309, #f59e0b);
+      }
+      .out .db-table {
+        overflow-x: auto;
+      }
+      .out table {
+        border-collapse: collapse;
+        font-size: 0.9rem;
+      }
+      .out th,
+      .out td {
+        text-align: left;
+        padding: 0.15rem 0.6rem 0.15rem 0;
+        vertical-align: top;
+        border-bottom: 1px solid
+          color-mix(in srgb, currentColor 15%, transparent);
+      }
+      .out td.num {
+        text-align: right;
+      }
+      .out td.null {
+        opacity: 0.4;
+      }
+      .db-bars {
+        display: grid;
+        grid-template-columns: minmax(6rem, 12rem) 1fr auto;
+        gap: 0.2rem 0.6rem;
+        align-items: center;
+        font-size: 0.9rem;
+      }
+      .db-bars .label {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .db-bars .track {
+        display: block;
+      }
+      .db-bars .bar {
+        display: block;
+        height: 0.9rem;
+        background: var(--accent);
+      }
+      .db-chart svg,
+      .db-muscles svg {
+        width: 100%;
+        height: auto;
+        display: block;
+      }
+      .db-line {
+        border-left: 1px solid GrayText;
+        border-bottom: 1px solid GrayText;
+      }
+      .axis {
+        margin: 0.2rem 0;
+        font-size: 0.8rem;
+        opacity: 0.7;
+      }
+      .db-gallery {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr));
+        gap: 0.8rem;
+      }
+      .db-gallery figure,
+      .db-muscles figure {
+        margin: 0;
+      }
+      .db-gallery img {
+        display: block;
+        width: 100%;
+        aspect-ratio: 2 / 3;
+        object-fit: cover;
+      }
+      .db-gallery figcaption,
+      .db-muscles figcaption {
+        font-size: 0.8rem;
+      }
+      .db-muscles {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 14rem));
+        gap: 1rem;
+        justify-content: center;
+      }
+      #schema-list .name {
+        font: inherit;
+        font-family: ui-monospace, monospace;
+        border: 0;
+        background: none;
+        padding: 0;
+        color: LinkText;
+        cursor: pointer;
+        text-decoration: underline;
+      }
+      #schema-list dl {
+        margin: 0 0 0.5rem 1rem;
+        font-size: 0.9rem;
+      }
+      #schema-list dd {
+        margin: 0 0 0.2rem 1rem;
+        opacity: 0.8;
+      }
+    </style>
+  </body>
+</html>

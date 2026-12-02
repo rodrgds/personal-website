@@ -1,0 +1,231 @@
+import { didYouMean } from "./suggest";
+
+export interface Problem {
+  from: number;
+  to: number;
+  message: string;
+}
+
+export interface Stage {
+  name: string;
+  args: string[];
+  from: number;
+  to: number;
+}
+
+export interface Pipeline {
+  sql: string;
+  stages: Stage[];
+  problems: Problem[];
+}
+
+interface CommandSpec {
+  columns: number;
+  numbers: number;
+  optionalNumbers: number;
+  renders: boolean;
+}
+
+interface CommandInfo extends CommandSpec {
+  usage: string;
+  info: string;
+}
+
+const COMMAND_TABLE = {
+  TABLE: {
+    columns: 0,
+    numbers: 0,
+    optionalNumbers: 0,
+    renders: true,
+    usage: "TABLE()",
+    info: "Plain table (the default).",
+  },
+  BAR: {
+    columns: 2,
+    numbers: 0,
+    optionalNumbers: 0,
+    renders: true,
+    usage: "BAR(label, value)",
+    info: "Horizontal bars.",
+  },
+  LINE: {
+    columns: 2,
+    numbers: 0,
+    optionalNumbers: 0,
+    renders: true,
+    usage: "LINE(x, y)",
+    info: "Line chart with min and max labels.",
+  },
+  CALENDAR: {
+    columns: 2,
+    numbers: 0,
+    optionalNumbers: 1,
+    renders: true,
+    usage: "CALENDAR(date, value[, days])",
+    info: "Year grid, one cell per day. Default 365 days.",
+  },
+  GALLERY: {
+    columns: 2,
+    numbers: 0,
+    optionalNumbers: 0,
+    renders: true,
+    usage: "GALLERY(image, title)",
+    info: "Images with captions.",
+  },
+  MUSCLES: {
+    columns: 2,
+    numbers: 0,
+    optionalNumbers: 0,
+    renders: true,
+    usage: "MUSCLES(muscle, value)",
+    info: "Front and back body heatmap.",
+  },
+  LIMIT: {
+    columns: 0,
+    numbers: 1,
+    optionalNumbers: 0,
+    renders: false,
+    usage: "LIMIT(n)",
+    info: "Show only the first n rows.",
+  },
+  PAGINATE: {
+    columns: 0,
+    numbers: 1,
+    optionalNumbers: 0,
+    renders: false,
+    usage: "PAGINATE(n)",
+    info: "Show n rows at a time, with a show more button.",
+  },
+} satisfies Record<string, CommandInfo>;
+
+export const COMMANDS: ReadonlyMap<string, CommandInfo> = new Map(
+  Object.entries(COMMAND_TABLE),
+);
+
+/** Offsets of every top-level `|>`, skipping strings and comments. */
+function pipeOffsets(text: string): number[] {
+  const found: number[] = [];
+  let i = 0;
+  while (i < text.length) {
+    const c = text[i];
+    const next = text[i + 1];
+    if (c === "'" || c === '"' || c === "`") {
+      i++;
+      while (i < text.length && text[i] !== c) i++;
+      i++;
+    } else if (c === "-" && next === "-") {
+      while (i < text.length && text[i] !== "\n") i++;
+    } else if (c === "/" && next === "*") {
+      const end = text.indexOf("*/", i + 2);
+      i = end < 0 ? text.length : end + 2;
+    } else if (c === "|" && next === ">") {
+      found.push(i);
+      i += 2;
+    } else {
+      i++;
+    }
+  }
+  return found;
+}
+
+const ARG = /^(?:[A-Za-z_][A-Za-z0-9_]*|"[^"]+"|\d+)$/;
+
+export function parsePipeline(text: string): Pipeline {
+  const offsets = pipeOffsets(text);
+  const problems: Problem[] = [];
+  const stages: Stage[] = [];
+  const sql = (offsets.length > 0 ? text.slice(0, offsets[0]) : text)
+    .trim()
+    .replace(/;\s*$/, "");
+
+  offsets.forEach((start, index) => {
+    const end = offsets[index + 1] ?? text.length;
+    const raw = text.slice(start + 2, end);
+    const body = raw.trim();
+    const from = start;
+    const to = Math.max(start + 2, start + 2 + raw.trimEnd().length);
+    const match = /^([A-Za-z_]+)\s*(?:\(([^)]*)\))?$/.exec(body);
+    if (!match) {
+      problems.push({
+        from,
+        to,
+        message: "Expected a command like BAR(label, value).",
+      });
+      return;
+    }
+    const name = (match[1] ?? "").toUpperCase();
+    const spec = COMMANDS.get(name);
+    if (!spec) {
+      const guess = didYouMean(name, [...COMMANDS.keys()]);
+      problems.push({
+        from,
+        to,
+        message: `Unknown command ${name}.${guess ? ` Did you mean ${guess}?` : ""} Commands: ${[...COMMANDS.keys()].join(", ")}.`,
+      });
+      return;
+    }
+    const args = (match[2] ?? "")
+      .split(",")
+      .map((arg) => arg.trim())
+      .filter((arg) => arg !== "");
+    const stage = { name, args, from, to };
+    const min = spec.columns + spec.numbers;
+    const max = min + spec.optionalNumbers;
+    if (args.length < min || args.length > max) {
+      problems.push({ from, to, message: `Usage: ${spec.usage}.` });
+    } else {
+      args.forEach((arg, position) => {
+        if (!ARG.test(arg)) {
+          problems.push({
+            from,
+            to,
+            message: `Bad argument ${arg}. Usage: ${spec.usage}.`,
+          });
+        } else if (position >= spec.columns && !/^\d+$/.test(arg)) {
+          problems.push({
+            from,
+            to,
+            message: `${arg} must be a number. Usage: ${spec.usage}.`,
+          });
+        } else if (position < spec.columns && /^\d+$/.test(arg)) {
+          problems.push({
+            from,
+            to,
+            message: `${arg} must be a column name. Usage: ${spec.usage}.`,
+          });
+        }
+      });
+    }
+    stages.push(stage);
+  });
+
+  const renders = stages.filter((stage) => COMMANDS.get(stage.name)?.renders);
+  const extra = renders[1];
+  if (extra) {
+    problems.push({
+      from: extra.from,
+      to: extra.to,
+      message: "Only one display command (TABLE, BAR, LINE, ...) is allowed.",
+    });
+  }
+  return { sql, stages, problems };
+}
+
+/** Column arguments of a stage, with their offsets unknown: stage-level problems. */
+export function checkStageColumns(stage: Stage, columns: string[]): Problem[] {
+  const spec = COMMANDS.get(stage.name);
+  if (!spec) return [];
+  const lower = columns.map((column) => column.toLowerCase());
+  const problems: Problem[] = [];
+  for (const arg of stage.args.slice(0, spec.columns)) {
+    const name = arg.replace(/^"|"$/g, "");
+    if (/^\d+$/.test(name) || lower.includes(name.toLowerCase())) continue;
+    const guess = didYouMean(name, columns);
+    problems.push({
+      from: stage.from,
+      to: stage.to,
+      message: `${stage.name}: the query has no column ${name}.${guess ? ` Did you mean ${guess}?` : ` Columns: ${columns.join(", ")}.`}`,
+    });
+  }
+  return problems;
+}
