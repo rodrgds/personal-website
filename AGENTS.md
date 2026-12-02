@@ -157,6 +157,15 @@ Directus returns booleans as `0`/`1`: read them with `isTrue()` from
   back for a fix before running it.
 - /db result cells show pictures for `/media/<id>` and image links, round
   fractions (the title keeps the full value) and keep the header in view.
+  Only the results table, the calendar and the schema reach past the text
+  column. Charts label themselves: an optional last word picks the labels
+  (`LINE(x, y, years)`, `CALENDAR(date, n, months)`, `none` hides them);
+  `SCATTER(x, y[, label])` adds a trend line. The calendar covers the whole
+  range and opens scrolled to today. Add a preset in `presets.ts` for each
+  new chart.
+- `health_days.sleep_minutes` is built from `sleep_sessions` in the export:
+  two sleep apps log the same nights, so duplicates are dropped and
+  overlapping sessions count once.
 - The footer shows `socials` marked `primary` (YouTube, LinkedIn, X,
   GitHub); the rest sit under "more" and in /db's `socials` table.
 
