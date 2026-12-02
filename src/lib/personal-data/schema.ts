@@ -6,6 +6,8 @@ import { SOURCE_LABELS, SYNC_SOURCES } from "./model";
 // response keeps free-form JSON under `meta`/`schema`.
 type DirectusFieldOptions = {
   interface?: string;
+  /** How lists and tables show the value, e.g. "image". */
+  display?: string;
   required?: boolean;
   hidden?: boolean;
   readonly?: boolean;
@@ -124,7 +126,7 @@ function file(name: string): FieldDefinition {
   return {
     field: name,
     type: "uuid",
-    meta: { interface: "file-image", special: ["file"] },
+    meta: { interface: "file-image", display: "image", special: ["file"] },
     schema: { is_nullable: true },
   };
 }
@@ -428,7 +430,7 @@ export const PERSONAL_DATA_SCHEMA: CollectionDefinition[] = [
     collection: "cv_entries",
     icon: "work_history",
     note: "Every CV entry. /cv, /cv/<id> and the PDF read from here.",
-    displayTemplate: "{{name}} ({{kind}})",
+    displayTemplate: "{{logo.$thumbnail}} {{name}} ({{kind}})",
     fields: [
       primarySlug("id"),
       field("kind", "string", {
@@ -480,7 +482,7 @@ export const PERSONAL_DATA_SCHEMA: CollectionDefinition[] = [
     collection: "faves",
     icon: "favorite",
     note: "Favourite films, shows, podcasts, books, blogs, articles, videos.",
-    displayTemplate: "{{title}}",
+    displayTemplate: "{{image.$thumbnail}} {{title}}",
     sortField: "sort",
     fields: [
       primarySlug("id"),
@@ -520,7 +522,7 @@ export const PERSONAL_DATA_SCHEMA: CollectionDefinition[] = [
     collection: "uses",
     icon: "construction",
     note: "The /uses tree. parent nests a row under another.",
-    displayTemplate: "{{name}}",
+    displayTemplate: "{{logo.$thumbnail}} {{name}}",
     sortField: "sort",
     fields: [
       primarySlug("id"),
@@ -540,7 +542,7 @@ export const PERSONAL_DATA_SCHEMA: CollectionDefinition[] = [
     collection: "socials",
     icon: "share",
     note: "Accounts. Primary ones show on the home page.",
-    displayTemplate: "{{label}}",
+    displayTemplate: "{{logo.$thumbnail}} {{label}}",
     sortField: "sort",
     fields: [
       primarySlug("id", 32),
