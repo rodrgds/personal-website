@@ -770,6 +770,18 @@ import Header from "../../components/common/Header.astro";
         color: inherit;
         cursor: pointer;
       }
+      .preset-btn {
+        display: flex;
+        align-items: center;
+        gap: 0.55rem;
+      }
+      .preset-icon {
+        flex-shrink: 0;
+        width: 1rem;
+        height: 1rem;
+        color: var(--accent);
+        opacity: 0.85;
+      }
       .preset-btn:hover {
         background: color-mix(in srgb, currentColor 7%, transparent);
       }

@@ -8,6 +8,8 @@ import { isJsonObject, isJsonString } from "../../json";
 import type { JsonValue } from "../../json";
 import { el } from "./dom";
 import { createEditor } from "./editor";
+import { chartIcon } from "./icons";
+import { COMMANDS, parsePipeline } from "./pipeline";
 import { columnHints, enumColumns } from "./hints";
 import { PRESET_GROUPS, PRESETS } from "./presets";
 import { render } from "./render";
@@ -345,6 +347,10 @@ async function start(): Promise<void> {
   for (const group of PRESET_GROUPS) {
     const list = el("ul", { class: "preset-list" });
     for (const preset of group.presets) {
+      const chart =
+        parsePipeline(preset.sql).stages.find(
+          (stage) => COMMANDS.get(stage.name)?.renders,
+        )?.name ?? "TABLE";
       const button = el(
         "button",
         {
@@ -352,7 +358,8 @@ async function start(): Promise<void> {
           class: "preset-btn",
           title: preset.description,
         },
-        preset.label,
+        chartIcon(chart),
+        el("span", {}, preset.label),
       );
       button.addEventListener("click", () => {
         setQuery(preset.sql);
