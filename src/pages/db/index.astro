@@ -30,28 +30,46 @@ import Footer from "../../components/common/Footer.astro";
         <button type="submit">Write query</button>
       </form>
 
-      <p id="presets"></p>
+      <div id="presets" class="presets"></div>
       <div id="editor" class="editor"><p>Loading the database...</p></div>
-      <p>
+      <p class="run-row">
         <button id="run" type="button">Run</button>
         <small>Ctrl or Cmd + Enter</small>
+        <span class="refs">
+          <button
+            type="button"
+            data-panel="schema-panel"
+            aria-expanded="false"
+            aria-controls="schema-panel"
+          >
+            Schema
+          </button>
+          <button
+            type="button"
+            data-panel="syntax-panel"
+            aria-expanded="false"
+            aria-controls="syntax-panel"
+          >
+            Syntax
+          </button>
+        </span>
       </p>
+      <section id="schema-panel" class="panel" hidden>
+        <p>
+          <small
+            >Click a table to see its rows, a column to see its values, and a PK
+            or FK to follow its line.</small
+          >
+        </p>
+        <div id="schema" class="erd"></div>
+      </section>
+      <section id="syntax-panel" class="panel" hidden>
+        <p><small>Click anything to type it into the editor.</small></p>
+        <div id="syntax" class="syntax"></div>
+      </section>
       <div id="errors" role="alert"></div>
       <p id="status"><small>Loading the database...</small></p>
       <div id="output" class="out"></div>
-
-      <h2>Schema</h2>
-      <p>
-        <small
-          >Click a table to see its rows, a column to see its values, and a PK
-          or FK to follow its line.</small
-        >
-      </p>
-      <div id="schema" class="erd"></div>
-
-      <h2>Syntax</h2>
-      <p><small>Click anything to type it into the editor.</small></p>
-      <div id="syntax" class="syntax"></div>
     </main>
     <Footer />
 
@@ -132,8 +150,8 @@ import Footer from "../../components/common/Footer.astro";
         text-align: left;
         padding: 0.35rem 0.75rem;
         vertical-align: middle;
-        border-bottom: 1px solid
-          color-mix(in srgb, currentColor 10%, transparent);
+        /* CanvasText, not currentColor: faint NULL text would fade it. */
+        border-bottom: 1px solid color-mix(in srgb, CanvasText 10%, transparent);
         white-space: nowrap;
       }
       .out th {
@@ -345,6 +363,198 @@ import Footer from "../../components/common/Footer.astro";
         grid-template-columns: repeat(2, minmax(0, 14rem));
         gap: 1rem;
         justify-content: center;
+      }
+      .presets p {
+        margin: 0.3rem 0;
+      }
+      .presets b {
+        display: inline-block;
+        min-width: 5.5rem;
+        font-size: 0.85rem;
+      }
+      .run-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem;
+      }
+      .refs {
+        margin-left: auto;
+        display: flex;
+        gap: 0.4rem;
+      }
+      .refs [aria-expanded="true"] {
+        outline: 2px solid LinkText;
+      }
+      .panel {
+        margin-bottom: 1.5rem;
+        padding-bottom: 1rem;
+        border-bottom: 1px solid GrayText;
+      }
+      /* Chips: --h is a hue from the value, so a word keeps its colour. */
+      .chip {
+        display: inline-block;
+        padding: 0 0.5em;
+        border-radius: 999px;
+        font-size: 0.78rem;
+        line-height: 1.6;
+        white-space: nowrap;
+        text-decoration: none;
+        background: light-dark(hsl(var(--h) 80% 91%), hsl(var(--h) 35% 24%));
+        color: light-dark(hsl(var(--h) 65% 26%), hsl(var(--h) 85% 84%));
+      }
+      a.chip:hover {
+        text-decoration: underline;
+      }
+      .out td.list {
+        white-space: normal;
+        min-width: 10rem;
+        max-width: 26rem;
+      }
+      .out td.list .chip {
+        margin: 1px 0;
+      }
+      .out td.list.img img {
+        display: inline-block;
+        width: 2.6rem;
+        height: 2.6rem;
+        margin-right: 0.3rem;
+        object-fit: cover;
+        padding: 0;
+      }
+      .out td.key a {
+        font-family: ui-monospace, monospace;
+        font-size: 0.8rem;
+      }
+      .out .db-record {
+        width: auto;
+        min-width: 0;
+      }
+      .out .db-record th {
+        position: static;
+        text-align: right;
+        vertical-align: top;
+      }
+      .out .db-record td {
+        white-space: normal;
+      }
+      .db-pager {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.4rem;
+        font-size: 0.85rem;
+        font-variant-numeric: tabular-nums;
+      }
+      /* Pie: a donut with its legend beside it. */
+      .db-pie-wrap {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 1rem 2rem;
+      }
+      .db-pie {
+        width: 12rem;
+        height: 12rem;
+      }
+      .db-slice {
+        stroke: hsl(var(--h) 65% 55%);
+      }
+      .db-slice:hover {
+        stroke-width: 8.5;
+      }
+      .db-pie-total {
+        font-size: 5px;
+        font-weight: 600;
+        fill: currentColor;
+      }
+      .db-legend-list {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        font-size: 0.88rem;
+      }
+      .db-legend-list li {
+        display: grid;
+        grid-template-columns: 0.8rem 1fr auto;
+        gap: 0.5rem;
+        align-items: center;
+      }
+      .db-legend-list i {
+        width: 0.8rem;
+        height: 0.8rem;
+        border-radius: 2px;
+        background: hsl(var(--h) 65% 55%);
+      }
+      .db-hist rect {
+        fill: var(--accent);
+        opacity: 0.85;
+      }
+      .db-hist rect:hover {
+        opacity: 1;
+      }
+      /* Heatmap: labels down the left and along the top. */
+      .db-heat {
+        display: grid;
+        gap: 2px;
+        font-size: 0.72rem;
+        align-items: center;
+      }
+      .db-heat-x {
+        text-align: center;
+        opacity: 0.7;
+      }
+      .db-heat-y {
+        padding-right: 0.4rem;
+        text-align: right;
+        opacity: 0.7;
+        white-space: nowrap;
+      }
+      .db-heat-cell {
+        aspect-ratio: 1;
+        min-height: 0.9rem;
+        border-radius: 2px;
+        background: color-mix(
+          in srgb,
+          var(--accent) calc(var(--v) * 100%),
+          color-mix(in srgb, currentColor 7%, transparent)
+        );
+      }
+      /* Timeline: name | track, one row per span, years under it. */
+      .db-timeline {
+        display: grid;
+        grid-template-columns: minmax(6rem, 11rem) 1fr;
+        gap: 0.2rem 0.6rem;
+        align-items: center;
+        font-size: 0.85rem;
+      }
+      .db-timeline .label {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .db-timeline .track {
+        position: relative;
+        height: 0.9rem;
+        background: color-mix(in srgb, currentColor 5%, transparent);
+      }
+      .db-span {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        border-radius: 3px;
+        background: hsl(var(--h) 65% 55%);
+      }
+      .db-span.ongoing {
+        border-radius: 3px 0 0 3px;
+        background: linear-gradient(
+          to right,
+          hsl(var(--h) 65% 55%) 80%,
+          hsl(var(--h) 65% 55% / 0.15)
+        );
+      }
+      .db-groups {
+        margin: 0 0 0.5rem;
       }
       /* Schema diagram: cards in a grid, lines drawn over them. */
       .erd {

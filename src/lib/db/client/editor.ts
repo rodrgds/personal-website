@@ -1,4 +1,8 @@
-import { autocompletion, completionKeymap } from "@codemirror/autocomplete";
+import {
+  acceptCompletion,
+  autocompletion,
+  completionKeymap,
+} from "@codemirror/autocomplete";
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
 import { SQLite, sql } from "@codemirror/lang-sql";
 import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
@@ -79,6 +83,9 @@ export function createEditor(options: EditorOptions): EditorView {
               return true;
             },
           },
+          // Tab takes the selected completion; with none open it leaves
+          // the editor as usual.
+          { key: "Tab", run: acceptCompletion },
           ...completionKeymap,
           ...historyKeymap,
           ...defaultKeymap,

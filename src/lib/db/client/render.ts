@@ -5,8 +5,13 @@ import { renderMuscles } from "./muscles";
 import { COMMANDS } from "./pipeline";
 import type { Stage } from "./pipeline";
 import type { QueryResult } from "./database";
+import { hueOf, linkQuery } from "./hints";
+import type { ColumnHint, Link } from "./hints";
+import { isJsonNumber, isJsonObject, isJsonString } from "../../json";
+import type { JsonValue } from "../../json";
 
-const DEFAULT_PAGE = 200;
+/** Rows per page when the query sets no LIMIT of its own. */
+const DEFAULT_PAGE = 30;
 
 function levelOf(value: number, quartiles: number[]): number {
   if (value <= 0) return 0;
@@ -43,7 +48,124 @@ function thumbnail(src: string, width: number): string {
   return MEDIA.test(src) && !src.includes("?") ? `${src}?width=${width}` : src;
 }
 
-function cell(value: SqlValue | undefined): HTMLTableCellElement {
+/** A word in a coloured pill; the same word always gets the same colour. */
+function chip(text: string, href?: string): HTMLElement {
+  const node = href
+    ? el("a", { class: "chip", href, title: `Show ${text}` }, text)
+    : el("span", { class: "chip" }, text);
+  node.style.setProperty("--h", String(hueOf(text)));
+  return node;
+}
+
+/** The items of a JSON list cell, or null when the text is not one. */
+function listItems(text: string): JsonValue[] | null {
+  if (!/^\[[\s\S]*\]$/.test(text)) return null;
+  try {
+    const parsed: JsonValue = JSON.parse(text);
+    return Array.isArray(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function linkHref(link: Link, value: string): string {
+  return `#q=${encodeURIComponent(linkQuery(link, value))}`;
+}
+
+function listCell(
+  td: HTMLTableCellElement,
+  items: JsonValue[],
+  hint: ColumnHint,
+): void {
+  td.className = "list";
+  if (items.length === 0) {
+    td.classList.add("null");
+    td.textContent = "none";
+    return;
+  }
+  for (const item of items) {
+    if (isJsonString(item) || isJsonNumber(item)) {
+      const text = String(item);
+      td.append(
+        chip(text, hint.link ? linkHref(hint.link, text) : undefined),
+        " ",
+      );
+    } else if (isJsonObject(item)) {
+      // Lists of pictures (Bluesky images) show the pictures.
+      const src = [item.thumb, item.url, item.src].find(isJsonString);
+      if (src && /^https?:\/\//.test(src)) {
+        td.classList.add("img");
+        td.append(
+          el(
+            "a",
+            {
+              href: isJsonString(item.fullsize) ? item.fullsize : src,
+              rel: "noopener",
+            },
+            el("img", {
+              src,
+              alt: isJsonString(item.alt) ? item.alt : "",
+              loading: "lazy",
+            }),
+          ),
+        );
+      } else {
+        td.append(el("code", {}, JSON.stringify(item)), " ");
+      }
+    }
+  }
+}
+
+const pad = (n: number): string => String(n).padStart(2, "0");
+
+/**
+ * Dates as people read them: "30 Nov 2026, 21:35", "30 Nov 2026" or
+ * "Nov 2026". Times with a zone show in the viewer's; times without one
+ * stay as written. Null for anything that is not a date.
+ */
+function readableDate(text: string): string | null {
+  const stamp =
+    /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?$/.exec(
+      text,
+    );
+  if (stamp) {
+    const zoned = stamp[5] !== undefined;
+    const date = new Date(
+      zoned ? text.replace(" ", "T") : `${stamp[1]}T${stamp[2]}Z`,
+    );
+    if (Number.isNaN(date.getTime())) return null;
+    // Zoned times in the viewer's time; the rest exactly as written.
+    const [day, month, year, hour, minute] = zoned
+      ? [
+          date.getDate(),
+          date.getMonth(),
+          date.getFullYear(),
+          date.getHours(),
+          date.getMinutes(),
+        ]
+      : [
+          date.getUTCDate(),
+          date.getUTCMonth(),
+          date.getUTCFullYear(),
+          date.getUTCHours(),
+          date.getUTCMinutes(),
+        ];
+    return `${day} ${MONTHS[month] ?? ""} ${year}, ${pad(hour)}:${pad(minute)}`;
+  }
+  const plain = /^(\d{4})-(0[1-9]|1[0-2])(?:-(\d{2}))?$/.exec(text);
+  if (!plain) return null;
+  const month = MONTHS[Number(plain[2]) - 1] ?? "";
+  return plain[3]
+    ? `${Number(plain[3])} ${month} ${plain[1]}`
+    : `${month} ${plain[1]}`;
+}
+
+const NO_HINT: ColumnHint = { chip: false, link: null };
+
+function cell(
+  value: SqlValue | undefined,
+  hint: ColumnHint = NO_HINT,
+): HTMLTableCellElement {
   const td = document.createElement("td");
   if (value === null || value === undefined) {
     td.className = "null";
@@ -60,6 +182,39 @@ function cell(value: SqlValue | undefined): HTMLTableCellElement {
       ? full
       : n.toLocaleString("en", { maximumFractionDigits: 2 });
     if (td.textContent !== full) td.title = full;
+    if (!hint.link) return td;
+  }
+  const items = listItems(full);
+  if (items) {
+    listCell(td, items, hint);
+    return td;
+  }
+  if (hint.link) {
+    td.className = "key";
+    td.textContent = "";
+    // Long ids (UUIDs) are cut short; the title keeps all.
+    td.append(
+      el(
+        "a",
+        {
+          href: linkHref(hint.link, full),
+          title: `Show ${hint.link.table} ${full}`,
+        },
+        full.length > 12 ? `${full.slice(0, 8)}...` : full,
+        " \u2192",
+      ),
+    );
+    return td;
+  }
+  if (hint.chip) {
+    td.append(chip(full));
+    return td;
+  }
+  const date = readableDate(full);
+  if (date) {
+    td.className = "date";
+    td.textContent = date;
+    td.title = full;
     return td;
   }
   if (isImage(full)) {
@@ -90,11 +245,33 @@ function cell(value: SqlValue | undefined): HTMLTableCellElement {
   return td;
 }
 
+/** One row with many columns reads better as a list of fields. */
+function renderRecord(result: QueryResult, hints: ColumnHint[]): HTMLElement {
+  const row = result.rows[0] ?? [];
+  const body = el("tbody");
+  result.columns.forEach((column, index) => {
+    body.append(
+      el(
+        "tr",
+        {},
+        el("th", { scope: "row" }, column),
+        cell(row[index], hints[index]),
+      ),
+    );
+  });
+  return el("div", { class: "db-table db-record" }, el("table", {}, body));
+}
+
+/**
+ * The results table, a page at a time. `pageSize` 0 shows every row.
+ */
 function renderTable(
   result: QueryResult,
+  hints: ColumnHint[],
   pageSize: number,
-  paged: boolean,
 ): HTMLElement {
+  if (result.rows.length === 1 && result.columns.length >= 5)
+    return renderRecord(result, hints);
   const wrap = el("div", { class: "db-table" });
   const table = el("table");
   const head = el("tr");
@@ -107,24 +284,43 @@ function renderTable(
   const body = el("tbody");
   table.append(body);
   wrap.append(table);
-  let shown = 0;
-  const more = el("button", { type: "button" });
-  const showMore = (): void => {
-    const end = Math.min(result.rows.length, shown + pageSize);
-    for (const row of result.rows.slice(shown, end)) {
-      const tr = el("tr");
-      result.columns.forEach((_, index) => tr.append(cell(row[index])));
-      body.append(tr);
-    }
-    shown = end;
-    const left = result.rows.length - shown;
-    more.hidden = !paged || left <= 0;
-    more.textContent = `Show more (${left} left)`;
+  const total = result.rows.length;
+  const size = pageSize > 0 ? pageSize : total;
+  const pages = Math.max(1, Math.ceil(total / size));
+  const pager = el("p", { class: "db-pager" });
+  const first = el("button", { type: "button", title: "First page" }, "\u00ab");
+  const prev = el("button", { type: "button" }, "\u2039 Prev");
+  const next = el("button", { type: "button" }, "Next \u203a");
+  const last = el("button", { type: "button", title: "Last page" }, "\u00bb");
+  const where = el("span");
+  pager.append(first, " ", prev, " ", where, " ", next, " ", last);
+  let page = 0;
+  const show = (to: number): void => {
+    page = Math.min(pages - 1, Math.max(0, to));
+    const from = page * size;
+    const end = Math.min(total, from + size);
+    body.replaceChildren(
+      ...result.rows.slice(from, end).map((row) => {
+        const tr = el("tr");
+        result.columns.forEach((_, index) =>
+          tr.append(cell(row[index], hints[index])),
+        );
+        return tr;
+      }),
+    );
+    where.textContent = `${(from + 1).toLocaleString("en")}\u2013${end.toLocaleString("en")} of ${total.toLocaleString("en")}`;
+    first.disabled = prev.disabled = page === 0;
+    next.disabled = last.disabled = page === pages - 1;
+    wrap.scrollTop = 0;
   };
-  more.addEventListener("click", showMore);
-  showMore();
+  first.addEventListener("click", () => show(0));
+  prev.addEventListener("click", () => show(page - 1));
+  next.addEventListener("click", () => show(page + 1));
+  last.addEventListener("click", () => show(pages - 1));
+  show(0);
   const container = el("div");
-  container.append(wrap, more);
+  container.append(wrap);
+  if (pages > 1) container.append(pager);
   return container;
 }
 
@@ -579,7 +775,324 @@ function renderMusclesStage(result: QueryResult, stage: Stage): HTMLElement {
   return renderMuscles(values);
 }
 
-export function render(result: QueryResult, stages: Stage[]): HTMLElement {
+/**
+ * Distinct colours for the categories of one chart: hues spread evenly,
+ * so neighbours never look alike the way hashed hues sometimes do.
+ */
+function palette(labels: string[]): Map<string, number> {
+  const unique = [...new Set(labels)];
+  return new Map(
+    unique.map((label, i) => [
+      label,
+      Math.round((210 + (i * 360) / unique.length) % 360),
+    ]),
+  );
+}
+
+/** Up to `most` slices; the rest are added up as "other". */
+function slices(
+  result: QueryResult,
+  stage: Stage,
+  most: number,
+): { label: string; value: number }[] {
+  const li = columnIndex(result, stage.args[0] ?? "");
+  const vi = columnIndex(result, stage.args[1] ?? "");
+  const all = result.rows
+    .map((row) => ({ label: cellText(row[li]), value: num(row[vi]) }))
+    .filter((slice) => slice.value > 0)
+    .sort((a, b) => b.value - a.value);
+  if (all.length <= most) return all;
+  const rest = all.slice(most - 1).reduce((sum, slice) => sum + slice.value, 0);
+  return [...all.slice(0, most - 1), { label: "other", value: rest }];
+}
+
+function renderPie(result: QueryResult, stage: Stage): HTMLElement {
+  const parts = slices(result, stage, 10);
+  const total = parts.reduce((sum, part) => sum + part.value, 0);
+  const radius = 15.915; // A circumference of 100, so lengths are percents.
+  const ring = svg("svg", {
+    viewBox: "0 0 42 42",
+    class: "db-pie",
+    role: "img",
+  });
+  const legend = el("ul", { class: "db-legend-list" });
+  let offset = 25; // Start at the top.
+  const hues = palette(parts.map((part) => part.label));
+  for (const part of parts) {
+    const share = total > 0 ? (part.value / total) * 100 : 0;
+    const hue = String(hues.get(part.label) ?? 0);
+    const arc = svg("circle", {
+      cx: 21,
+      cy: 21,
+      r: radius,
+      fill: "none",
+      "stroke-width": 7,
+      "stroke-dasharray": `${share} ${100 - share}`,
+      "stroke-dashoffset": offset,
+      class: "db-slice",
+    });
+    arc.style.setProperty("--h", hue);
+    arc.append(
+      svg("title", {}, `${part.label}: ${part.value} (${share.toFixed(1)}%)`),
+    );
+    ring.append(arc);
+    offset -= share;
+    const swatch = el("i");
+    swatch.style.setProperty("--h", hue);
+    legend.append(
+      el(
+        "li",
+        {},
+        swatch,
+        el("span", {}, part.label),
+        el(
+          "span",
+          { class: "num" },
+          `${part.value.toLocaleString("en")} \u00b7 ${share.toFixed(0)}%`,
+        ),
+      ),
+    );
+  }
+  ring.append(
+    svg(
+      "text",
+      { x: 21, y: 22.5, "text-anchor": "middle", class: "db-pie-total" },
+      shortNumber(total),
+    ),
+  );
+  return el(
+    "div",
+    { class: "db-chart" },
+    el("div", { class: "db-pie-wrap" }, ring, legend),
+    el(
+      "p",
+      { class: "axis" },
+      `${stage.args[1]} by ${stage.args[0]}, ${total.toLocaleString("en")} in all.`,
+    ),
+  );
+}
+
+function renderHistogram(result: QueryResult, stage: Stage): HTMLElement {
+  const vi = columnIndex(result, stage.args[0] ?? "");
+  const values = result.rows
+    .map((row) => row[vi])
+    .filter((value) => value !== null && Number.isFinite(Number(value)))
+    .map(Number);
+  const bins = Math.min(100, Math.max(1, Number(stage.args[1] ?? 10)));
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const width = (max - min) / bins || 1;
+  const counts = Array<number>(bins).fill(0);
+  for (const value of values) {
+    const bin = Math.min(bins - 1, Math.floor((value - min) / width));
+    counts[bin] = (counts[bin] ?? 0) + 1;
+  }
+  const top = Math.max(1, ...counts);
+  const plot = svg("svg", {
+    viewBox: "0 0 100 100",
+    preserveAspectRatio: "none",
+    class: "db-hist",
+    role: "img",
+  });
+  counts.forEach((count, i) => {
+    const height = (count / top) * 96;
+    const from = min + i * width;
+    const bar = svg("rect", {
+      x: (i * 100) / bins + 0.4,
+      y: 100 - height,
+      width: 100 / bins - 0.8,
+      height,
+    });
+    bar.append(
+      svg(
+        "title",
+        {},
+        `${shortNumber(from)} to ${shortNumber(from + width)}: ${count} rows`,
+      ),
+    );
+    plot.append(bar);
+  });
+  const ticks = evenly(bins + 1, 6).map((i) => ({
+    at: (i * 100) / bins,
+    text: shortNumber(min + i * width),
+  }));
+  const mean = values.reduce((a, b) => a + b, 0) / (values.length || 1);
+  const sorted = [...values].sort((a, b) => a - b);
+  const median = sorted[Math.floor(sorted.length / 2)] ?? 0;
+  return chartFrame(
+    plot,
+    { min: 0, max: top },
+    ticks,
+    `Rows (up) by ${stage.args[0]} (across), ${values.length} values in ${bins} bins. Median ${shortNumber(median)}, mean ${shortNumber(mean)}.`,
+  );
+}
+
+const WEEK_ORDER = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+const MONTH_ORDER = MONTHS.map((month) => month.toLowerCase());
+
+/** Categories in their natural order: weekdays, months, numbers, or a-z. */
+function ordered(values: string[]): string[] {
+  const unique = [...new Set(values)];
+  const rank = (list: string[]) => (value: string) =>
+    list.indexOf(value.slice(0, 3).toLowerCase());
+  for (const list of [WEEK_ORDER, MONTH_ORDER]) {
+    if (unique.every((value) => rank(list)(value) >= 0))
+      return unique.sort((a, b) => rank(list)(a) - rank(list)(b));
+  }
+  if (unique.every((value) => value !== "" && Number.isFinite(Number(value))))
+    return unique.sort((a, b) => Number(a) - Number(b));
+  return unique.sort((a, b) => a.localeCompare(b));
+}
+
+function renderHeatmap(result: QueryResult, stage: Stage): HTMLElement {
+  const xi = columnIndex(result, stage.args[0] ?? "");
+  const yi = columnIndex(result, stage.args[1] ?? "");
+  const vi = columnIndex(result, stage.args[2] ?? "");
+  const values = new Map<string, number>();
+  for (const row of result.rows) {
+    const key = `${cellText(row[xi])}\u0000${cellText(row[yi])}`;
+    values.set(key, (values.get(key) ?? 0) + num(row[vi]));
+  }
+  const xs = ordered(result.rows.map((row) => cellText(row[xi])));
+  const ys = ordered(result.rows.map((row) => cellText(row[yi])));
+  const max = Math.max(0, ...values.values());
+  const grid = el("div", { class: "db-heat" });
+  grid.style.gridTemplateColumns = `auto repeat(${xs.length}, minmax(0, 1fr))`;
+  grid.append(el("span"));
+  const every = Math.ceil(xs.length / 12);
+  xs.forEach((x, i) =>
+    grid.append(el("span", { class: "db-heat-x" }, i % every === 0 ? x : "")),
+  );
+  for (const y of ys) {
+    grid.append(el("span", { class: "db-heat-y" }, y));
+    for (const x of xs) {
+      const value = values.get(`${x}\u0000${y}`) ?? 0;
+      const box = el("span", {
+        class: "db-heat-cell",
+        title: `${y}, ${x}: ${value.toLocaleString("en")}`,
+      });
+      box.style.setProperty("--v", max > 0 ? (value / max).toFixed(3) : "0");
+      grid.append(box);
+    }
+  }
+  return el(
+    "div",
+    { class: "db-chart" },
+    grid,
+    el(
+      "p",
+      { class: "axis" },
+      `${stage.args[2]} by ${stage.args[0]} (across) and ${stage.args[1]} (down), up to ${max.toLocaleString("en")}.`,
+    ),
+  );
+}
+
+/** Milliseconds for 'YYYY', 'YYYY-MM' or a full date; NaN otherwise. */
+function timeOf(value: SqlValue | undefined): number {
+  const match = /^(\d{4})(?:-(\d{2}))?(?:-(\d{2}))?/.exec(cellText(value));
+  if (!match) return Number.NaN;
+  return Date.UTC(
+    Number(match[1]),
+    Number(match[2] ?? 1) - 1,
+    Number(match[3] ?? 1),
+  );
+}
+
+function renderTimeline(result: QueryResult, stage: Stage): HTMLElement {
+  const li = columnIndex(result, stage.args[0] ?? "");
+  const si = columnIndex(result, stage.args[1] ?? "");
+  const ei = columnIndex(result, stage.args[2] ?? "");
+  const ci = stage.args[3] ? columnIndex(result, stage.args[3]) : li;
+  const now = Date.now();
+  const spans = result.rows
+    .map((row) => {
+      const start = timeOf(row[si]);
+      const ongoing = row[ei] === null || row[ei] === undefined;
+      // A month-only end means the end of that month.
+      const endText = cellText(row[ei]);
+      let end = ongoing ? now : timeOf(row[ei]);
+      if (/^\d{4}-\d{2}$/.test(endText))
+        end = Date.UTC(
+          Number(endText.slice(0, 4)),
+          Number(endText.slice(5, 7)),
+          1,
+        );
+      return {
+        label: cellText(row[li]),
+        group: cellText(row[ci]),
+        start,
+        end: Math.max(start, end),
+        ongoing,
+        from: cellText(row[si]),
+        to: ongoing ? "now" : endText,
+      };
+    })
+    .filter((span) => Number.isFinite(span.start) && Number.isFinite(span.end));
+  const min = Math.min(...spans.map((span) => span.start));
+  const max = Math.max(...spans.map((span) => span.end));
+  const range = max - min || 1;
+  const at = (time: number): number => ((time - min) / range) * 100;
+  const list = el("div", { class: "db-timeline" });
+  const axis = el("div", { class: "db-x" });
+  const firstYear = new Date(min).getUTCFullYear() + 1;
+  const lastYear = new Date(max).getUTCFullYear();
+  const step = Math.ceil((lastYear - firstYear + 1) / 10) || 1;
+  for (let year = firstYear; year <= lastYear; year += step) {
+    const label = el("span", {}, String(year));
+    label.style.left = `${at(Date.UTC(year, 0, 1))}%`;
+    axis.append(label);
+  }
+  const hues = palette(spans.map((span) => span.group));
+  for (const span of spans) {
+    const bar = el("span", {
+      class: span.ongoing ? "db-span ongoing" : "db-span",
+      title: `${span.label}: ${span.from} to ${span.to}`,
+    });
+    bar.style.left = `${at(span.start)}%`;
+    bar.style.width = `max(4px, ${at(span.end) - at(span.start)}%)`;
+    bar.style.setProperty("--h", String(hues.get(span.group) ?? 0));
+    list.append(
+      el("span", { class: "label", title: span.label }, span.label),
+      el("span", { class: "track" }, bar),
+    );
+  }
+  list.append(el("span"), axis);
+  const running = spans.filter((span) => span.ongoing).length;
+  const groups = stage.args[3]
+    ? el(
+        "p",
+        { class: "db-groups" },
+        ...[...hues].flatMap(([group, hue]) => {
+          const key = chip(group);
+          key.style.setProperty("--h", String(hue));
+          return [key, " "];
+        }),
+      )
+    : "";
+  return el(
+    "div",
+    { class: "db-chart" },
+    groups,
+    list,
+    el(
+      "p",
+      { class: "axis" },
+      `${spans.length} rows, each from its ${stage.args[1]} to its ${stage.args[2]}. ${running} still going: their bars fade out at today.`,
+    ),
+  );
+}
+
+export interface RenderOptions {
+  hints: ColumnHint[];
+  /** The query sets its own row count, so show every row. */
+  limited: boolean;
+}
+
+export function render(
+  result: QueryResult,
+  stages: Stage[],
+  options: RenderOptions,
+): HTMLElement {
   const out = el("div");
   const display = stages.find((stage) => COMMANDS.get(stage.name)?.renders);
   const limit = stages.find((stage) => stage.name === "LIMIT");
@@ -587,7 +1100,11 @@ export function render(result: QueryResult, stages: Stage[]): HTMLElement {
   const capped = limit
     ? { ...result, rows: result.rows.slice(0, Number(limit.args[0])) }
     : result;
-  const size = paginate ? Number(paginate.args[0]) : DEFAULT_PAGE;
+  const size = paginate
+    ? Math.max(1, Number(paginate.args[0]))
+    : limit || options.limited
+      ? 0
+      : DEFAULT_PAGE;
   const name = display?.name ?? "TABLE";
   if (result.rows.length === 0) {
     out.append(el("p", {}, "No rows."));
@@ -601,6 +1118,13 @@ export function render(result: QueryResult, stages: Stage[]): HTMLElement {
     out.append(renderGallery(capped, display));
   else if (name === "MUSCLES" && display)
     out.append(renderMusclesStage(capped, display));
-  else out.append(renderTable(capped, Math.max(1, size), !limit));
+  else if (name === "PIE" && display) out.append(renderPie(capped, display));
+  else if (name === "HISTOGRAM" && display)
+    out.append(renderHistogram(capped, display));
+  else if (name === "HEATMAP" && display)
+    out.append(renderHeatmap(capped, display));
+  else if (name === "TIMELINE" && display)
+    out.append(renderTimeline(capped, display));
+  else out.append(renderTable(capped, options.hints, size));
   return out;
 }

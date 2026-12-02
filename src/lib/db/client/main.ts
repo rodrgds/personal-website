@@ -8,7 +8,8 @@ import { isJsonObject, isJsonString } from "../../json";
 import type { JsonValue } from "../../json";
 import { el } from "./dom";
 import { createEditor } from "./editor";
-import { PRESETS } from "./presets";
+import { columnHints, enumColumns, hasLimit } from "./hints";
+import { PRESET_GROUPS, PRESETS } from "./presets";
 import { render } from "./render";
 import { buildSchemaDiagram } from "./schema-view";
 import { buildSyntax } from "./syntax-view";
@@ -65,6 +66,7 @@ async function start(): Promise<void> {
     return;
   }
   status.textContent = "Ready.";
+  const enums = enumColumns(db, tables);
 
   let last: Analysis | null = null;
   const check = (text: string): Analysis => {
@@ -119,7 +121,13 @@ async function start(): Promise<void> {
     }
     try {
       const result = runQuery(db, analysis.pipeline.sql);
-      output.append(render(result, analysis.pipeline.stages));
+      const sql = analysis.pipeline.sql;
+      output.append(
+        render(result, analysis.pipeline.stages, {
+          hints: columnHints(result, sql, tables, enums),
+          limited: hasLimit(sql),
+        }),
+      );
       status.textContent = `${result.rows.length} rows, ${result.ms.toFixed(0)} ms`;
     } catch (error) {
       errors.append(
@@ -131,13 +139,31 @@ async function start(): Promise<void> {
 
   byId("run").addEventListener("click", run);
   const presets = byId("presets");
-  for (const preset of PRESETS) {
-    const button = el("button", { type: "button" }, preset.label);
-    button.addEventListener("click", () => {
-      setQuery(preset.sql);
-      run();
+  for (const group of PRESET_GROUPS) {
+    const row = el("p", {}, el("b", {}, group.title), " ");
+    for (const preset of group.presets) {
+      const button = el("button", { type: "button" }, preset.label);
+      button.addEventListener("click", () => {
+        setQuery(preset.sql);
+        run();
+      });
+      row.append(button, " ");
+    }
+    presets.append(row);
+  }
+  // Schema and syntax are long: each opens on its button, one at a time.
+  const toggles = [
+    ...document.querySelectorAll<HTMLButtonElement>("[data-panel]"),
+  ];
+  for (const toggle of toggles) {
+    toggle.addEventListener("click", () => {
+      for (const other of toggles) {
+        const open =
+          other === toggle && other.getAttribute("aria-expanded") !== "true";
+        other.setAttribute("aria-expanded", String(open));
+        byId(other.dataset.panel ?? "").hidden = !open;
+      }
     });
-    presets.append(button, " ");
   }
   buildSchemaDiagram(byId("schema"), db, tables, (sql) => {
     setQuery(sql);

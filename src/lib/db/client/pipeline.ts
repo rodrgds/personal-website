@@ -79,6 +79,39 @@ const COMMAND_TABLE = {
     usage: "CALENDAR(date, value[, both|months|years|none])",
     info: "One cell per day over the whole range, scrolled to today. The last word picks the labels: months above and years below (the default), one of them, or none.",
   },
+  HISTOGRAM: {
+    columns: 1,
+    numbers: 0,
+    optionalNumbers: 1,
+    renders: true,
+    usage: "HISTOGRAM(value[, bins])",
+    info: "How the values spread: rows counted into bins (10 by default).",
+  },
+  PIE: {
+    columns: 2,
+    numbers: 0,
+    optionalNumbers: 0,
+    renders: true,
+    usage: "PIE(label, value)",
+    info: "Donut chart of each label's share of the total.",
+  },
+  HEATMAP: {
+    columns: 3,
+    numbers: 0,
+    optionalNumbers: 0,
+    renders: true,
+    usage: "HEATMAP(x, y, value)",
+    info: "Grid with x across and y down, darker for bigger values. Weekdays and months keep their order.",
+  },
+  TIMELINE: {
+    columns: 3,
+    numbers: 0,
+    optionalNumbers: 0,
+    optionalColumns: 1,
+    renders: true,
+    usage: "TIMELINE(label, start, end[, colour])",
+    info: "One bar per row from start to end on one time axis. A NULL end means still going. Bars share a colour when the colour column matches.",
+  },
   GALLERY: {
     columns: 2,
     numbers: 0,
@@ -109,7 +142,7 @@ const COMMAND_TABLE = {
     optionalNumbers: 0,
     renders: false,
     usage: "PAGINATE(n)",
-    info: "Show n rows at a time, with a show more button.",
+    info: "Show n rows a page. Tables without a LIMIT show 30 a page.",
   },
 } satisfies Record<string, CommandInfo>;
 
