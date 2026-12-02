@@ -131,6 +131,14 @@ request and cached until its source changes, so the runtime needs Typst too.
   (served at `/db/rgo.sqlite`, rebuilt at most every ten minutes). Only the
   tables and columns in `src/lib/db/schema.ts` are public; add new public
   data there, never by exposing Directus' own database.
+- `/cv`, `/uses` and `/faves` are each one query over `rgo.sqlite`, shown
+  above the result (`QueryBlock.astro`, with a "Run it in /db" link), so the
+  page and /db never disagree. Change what a page shows by changing its SQL;
+  add any column it needs to `src/lib/db/schema.ts` first. Entry pages
+  (`/cv/<id>`) still read Directus.
+- /db draws the schema from `rgo.sqlite` itself: `REFERENCES` in
+  `schema.ts` become the diagram's lines, and `_docs` (which also describes
+  itself and `_meta`) gives the notes.
 - The /db question box posts to `/api/db-query`, which asks OpenRouter
   `openrouter/free` (the `ask` key and limits) for SQL using the schema in
   `src/lib/db/prompt.ts`; the browser checks the query and sends one error
@@ -187,11 +195,10 @@ whereami, uses, favorites and activity. Data comes from `getHomeData()` in
 `src/lib/home/data.ts`, so it stays in sync with `/cv`, `/uses` and `/faves`.
 The home is also the now page: `/now` redirects to `/#now`.
 
-`/about` (`src/pages/about.astro`, prerendered) is Rodrigo in his own words,
-laid out like a post: a heading, one photo and plain prose from
-`src/data/about.md`, which he rewrites himself. Keep its facts true to the
-collections and do not turn it into a list. Prose does not belong in a home
-window: a long one stretched the grid and read as a wall of text.
+About is the home's "Read more" (`/about` redirects to `/#about`): the
+Directus `pages` row `about`, Rodrigo in his own words, which he rewrites
+himself. Keep its facts true to the collections and do not turn it into a
+list.
 
 - The boot plays in a 3D scene (three.js, loaded with a dynamic import only
   when the boot runs). `src/lib/home/boot-room.ts` builds the scene: the PC is
