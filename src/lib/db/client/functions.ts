@@ -1,5 +1,47 @@
-// SQL helpers the /db page adds to SQLite (registered in database.ts).
-// No browser APIs here: the server reads this list for /api/db-query.
+// SQL helpers the /db page adds to SQLite (registered on both server and client).
+// No browser APIs here: the server reads this list and validates /api/db-query.
+
+import type { Database, SqlValue } from "sql.js";
+
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+function parseDate(value: SqlValue): Date | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(value));
+  if (!match) return null;
+  return new Date(
+    Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])),
+  );
+}
+
+function isoWeek(date: Date): string {
+  const day = (date.getUTCDay() + 6) % 7;
+  const thursday = new Date(date.getTime() + (3 - day) * 86400000);
+  const yearStart = Date.UTC(thursday.getUTCFullYear(), 0, 1);
+  const week = Math.floor((thursday.getTime() - yearStart) / 604800000) + 1;
+  return `${thursday.getUTCFullYear()}-W${String(week).padStart(2, "0")}`;
+}
+
+export function registerFunctions(db: Database): void {
+  db.create_function("month", (d: SqlValue) =>
+    /^\d{4}-\d{2}/.test(String(d)) ? String(d).slice(0, 7) : null,
+  );
+  db.create_function("year", (d: SqlValue) =>
+    /^\d{4}/.test(String(d)) ? String(d).slice(0, 4) : null,
+  );
+  db.create_function("week", (d: SqlValue) => {
+    const date = parseDate(d);
+    return date ? isoWeek(date) : null;
+  });
+  db.create_function("weekday", (d: SqlValue) => {
+    const date = parseDate(d);
+    return date ? (WEEKDAYS[date.getUTCDay()] ?? null) : null;
+  });
+  db.create_function("days_ago", (n: SqlValue) => {
+    const days = Number(n);
+    if (!Number.isFinite(days)) return null;
+    return new Date(Date.now() - days * 86400000).toISOString().slice(0, 10);
+  });
+}
 
 export const FUNCTIONS = [
   {

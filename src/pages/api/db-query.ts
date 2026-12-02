@@ -1,15 +1,18 @@
 import type { APIRoute } from "astro";
 import { z } from "astro/zod";
 import { OPENROUTER_API_KEY } from "astro:env/server";
+import type { Database } from "sql.js";
 
+import { checkStageColumns, parsePipeline } from "../../lib/db/client/pipeline";
 import { describePublicDatabase } from "../../lib/db/prompt";
+import { getPublicDatabase } from "../../lib/db/server";
 import { clientOf, createRateLimiter } from "../../lib/rate-limit";
 
 // Writes a /db query from a question in plain words using OpenRouter's free
-// models. It filters the live :free catalog for fast, capable text models,
-// cools down models that rate-limit or fail, and falls back to openrouter/free.
-// It only returns SQL: the browser checks it against the database and sends
-// back any error once to fix.
+// models. Filters the live :free catalog for fast, capable text models, cools
+// down failing/rate-limited ones, validates every reply against the real
+// SQLite database on the server, and auto-repairs syntax/column mistakes
+// inside the same request before returning.
 export const prerender = false;
 
 const FALLBACK_MODEL = "openrouter/free";
@@ -19,7 +22,7 @@ const CATALOG_TTL_MS = 30 * 60_000;
 const COOLDOWN_MS = 5 * 60_000;
 const ATTEMPT_TIMEOUT_MS = 12_000;
 const TOTAL_TIMEOUT_MS = 35_000;
-const MAX_ATTEMPTS = 4;
+const MAX_CANDIDATES = 4;
 
 const allow = createRateLimiter(8, 60);
 
@@ -60,6 +63,10 @@ const catalogSchema = z.object({
 });
 
 type CatalogModel = z.infer<typeof catalogSchema>["data"][number];
+interface ChatMessage {
+  role: "system" | "user" | "assistant";
+  content: string;
+}
 
 let catalogCache: { at: number; models: string[] } | undefined;
 const cooldownUntil = new Map<string, number>();
@@ -96,8 +103,9 @@ function rankFreeModels(entries: CatalogModel[]): string[] {
       /nemotron-3\.5|ernie-5|gemma-4|qwen|deepseek|llama-3|mistral/i.test(
         model.id,
       )
-    )
+    ) {
       score += 2;
+    }
     if (/lightning|turbo|fast|mini/i.test(model.id)) score += 1;
     // Giant models tend to be slower for simple SQL generation.
     if (/(?:^|[-/])[3-9]\d{2}b(?:[-/:]|$)/i.test(model.id)) score -= 4;
@@ -142,8 +150,8 @@ function systemPrompt(schema: string): string {
 
 Rules:
 - Reply with the query only: no prose, no Markdown fences.
-- Write one read-only statement (SELECT or WITH) in SQLite 3.54 syntax, using only the tables, columns and functions below.
-- Dates are ISO text ('YYYY-MM-DD' or 'YYYY-MM-DDTHH:MM:SS'), so compare them as text and use date(), strftime() or the extra functions. Today is ${today}.
+- Write one read-only statement (SELECT or WITH) in SQLite 3.54 syntax, using only the tables, columns and functions below. Only qualify a column with a table name that is actually in FROM or JOIN.
+- Dates are ISO text ('YYYY-MM-DD' or 'YYYY-MM-DDTHH:MM:SS'). year() and month() return TEXT ('2026', '2026-12'), so always compare them to quoted strings, never unquoted integers. Today is ${today}.
 - Name result columns plainly with AS. Order rows sensibly. Use LIMIT 15 on BAR charts; tables scroll infinitely so only limit them when the question asks for a top N.
 - When a chart answers the question better (counts over time, rankings, a calendar of days, workout muscles, posters), end with one chart command on its own line after the query, using result column names, with no semicolon before |>.
 - If the database cannot answer the question, reply with one SQL comment line starting with "-- " that says why.
@@ -167,6 +175,84 @@ function cleanQuery(reply: string): string {
     .trim()
     .replace(/;\s*(\|>)/g, "\n$1")
     .trim();
+}
+
+interface ValidationResult {
+  error: string | null;
+  empty: boolean;
+}
+
+/** Validate generated SQL + chart stages against the real read-only SQLite DB. */
+function validateQuery(db: Database, text: string): ValidationResult {
+  const pipeline = parsePipeline(text);
+  if (pipeline.sql === "") {
+    return text.startsWith("--")
+      ? { error: null, empty: false }
+      : { error: "The reply was not a SQL query.", empty: false };
+  }
+  const firstProblem = pipeline.problems[0];
+  if (firstProblem) return { error: firstProblem.message, empty: false };
+  try {
+    const statement = db.prepare(pipeline.sql);
+    let columns: string[];
+    let hasRow = false;
+    try {
+      columns = statement.getColumnNames();
+      hasRow = statement.step();
+    } finally {
+      statement.free();
+    }
+    for (const stage of pipeline.stages) {
+      const stageProblem = checkStageColumns(stage, columns)[0];
+      if (stageProblem) return { error: stageProblem.message, empty: false };
+    }
+    return { error: null, empty: !hasRow };
+  } catch (error) {
+    return {
+      error: error instanceof Error ? error.message : String(error),
+      empty: false,
+    };
+  }
+}
+
+async function callModel(
+  key: string,
+  model: string,
+  messages: ChatMessage[],
+  timeoutMs: number,
+): Promise<{ ok: true; sql: string } | { ok: false; timedOut: boolean }> {
+  try {
+    const response = await fetch(CHAT_ENDPOINT, {
+      method: "POST",
+      signal: AbortSignal.timeout(timeoutMs),
+      headers: {
+        Authorization: `Bearer ${key}`,
+        "Content-Type": "application/json",
+        "HTTP-Referer": "https://rgo.pt",
+        "X-Title": "rgo.pt",
+      },
+      body: JSON.stringify({
+        model,
+        temperature: 0.1,
+        max_tokens: 1000,
+        reasoning: { effort: "none", exclude: true },
+        provider: { sort: "latency", allow_fallbacks: true },
+        messages,
+      }),
+    });
+    if (!response.ok) return { ok: false, timedOut: false };
+    const parsed = replySchema.safeParse(await response.json());
+    const reply = parsed.success
+      ? parsed.data.choices[0]?.message?.content
+      : null;
+    const sql = reply ? cleanQuery(reply) : "";
+    return sql ? { ok: true, sql } : { ok: false, timedOut: false };
+  } catch (error) {
+    const timedOut =
+      error instanceof Error &&
+      (error.name === "TimeoutError" || error.name === "AbortError");
+    return { ok: false, timedOut };
+  }
 }
 
 function json(body: { sql: string } | { error: string }, status = 200) {
@@ -195,18 +281,21 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
     return json({ error: "Send a JSON body." }, 400);
   }
 
-  const [schema, candidates] = await Promise.all([
+  const [{ db }, schema, candidates] = await Promise.all([
+    getPublicDatabase(),
     describePublicDatabase(),
     freeModelCandidates(),
   ]);
-  const messages = [
+  const baseMessages: ChatMessage[] = [
     { role: "system", content: systemPrompt(schema) },
     { role: "user", content: userMessage(body) },
   ];
 
   const deadline = Date.now() + TOTAL_TIMEOUT_MS;
-  const attempts = candidates.slice(0, MAX_ATTEMPTS);
+  const attempts = candidates.slice(0, MAX_CANDIDATES);
   let timedOut = false;
+  let lastFailedSql: string | null = null;
+  let lastError: string | null = null;
 
   for (const model of attempts) {
     const remaining = deadline - Date.now();
@@ -214,38 +303,87 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
       timedOut = true;
       break;
     }
-    try {
-      const response = await fetch(CHAT_ENDPOINT, {
-        method: "POST",
-        signal: AbortSignal.timeout(Math.min(ATTEMPT_TIMEOUT_MS, remaining)),
-        headers: {
-          Authorization: `Bearer ${key}`,
-          "Content-Type": "application/json",
-          "HTTP-Referer": "https://rgo.pt",
-          "X-Title": "rgo.pt",
-        },
-        body: JSON.stringify({
+
+    const messages: ChatMessage[] =
+      lastFailedSql && lastError
+        ? [
+            ...baseMessages,
+            { role: "assistant", content: lastFailedSql },
+            {
+              role: "user",
+              content: `That query failed SQLite validation with: ${lastError}\nReply with ONLY the corrected query.`,
+            },
+          ]
+        : baseMessages;
+
+    const first = await callModel(
+      key,
+      model,
+      messages,
+      Math.min(ATTEMPT_TIMEOUT_MS, remaining),
+    );
+    if (!first.ok) {
+      coolDown(model);
+      if (first.timedOut) timedOut = true;
+      continue;
+    }
+
+    const check = validateQuery(db, first.sql);
+    if (!check.error && !check.empty) return json({ sql: first.sql });
+
+    // If valid SQL returned 0 rows, give the model one quick nudge to double-check
+    // text enum values and quoted date strings; if still 0 rows, accept it.
+    if (!check.error && check.empty) {
+      const nudgeLeft = deadline - Date.now();
+      if (nudgeLeft > 2_000) {
+        const nudged = await callModel(
+          key,
           model,
-          temperature: 0.1,
-          max_tokens: 1000,
-          reasoning: { effort: "none", exclude: true },
-          provider: { sort: "latency", allow_fallbacks: true },
-          messages,
-        }),
-      });
-      if (!response.ok) {
-        coolDown(model);
-        continue;
+          [
+            ...baseMessages,
+            { role: "assistant", content: first.sql },
+            {
+              role: "user",
+              content:
+                "That query ran cleanly but returned 0 rows. Check exact text values (e.g. kind = 'movies' not 'movie') and quoted date strings (year(d) = '2026', not 2026). Reply with ONLY the SQL query (or the same query if 0 rows is truly expected).",
+            },
+          ],
+          Math.min(ATTEMPT_TIMEOUT_MS, nudgeLeft),
+        );
+        if (nudged.ok) {
+          const nudgedCheck = validateQuery(db, nudged.sql);
+          if (!nudgedCheck.error) return json({ sql: nudged.sql });
+        }
       }
-      const parsed = replySchema.safeParse(await response.json());
-      const reply = parsed.success
-        ? parsed.data.choices[0]?.message?.content
-        : null;
-      const sql = reply ? cleanQuery(reply) : "";
-      if (sql) return json({ sql });
-      coolDown(model);
-    } catch {
-      coolDown(model);
+      return json({ sql: first.sql });
+    }
+
+    // Same model gets one immediate repair turn with the exact SQLite error
+    // before falling through to the next candidate.
+    lastFailedSql = first.sql;
+    lastError = check.error;
+    const repairLeft = deadline - Date.now();
+    if (repairLeft <= 1_500) break;
+
+    const repaired = await callModel(
+      key,
+      model,
+      [
+        ...baseMessages,
+        { role: "assistant", content: first.sql },
+        {
+          role: "user",
+          content: `That query failed SQLite validation with: ${check.error}\nReply with ONLY the corrected query.`,
+        },
+      ],
+      Math.min(ATTEMPT_TIMEOUT_MS, repairLeft),
+    );
+    if (repaired.ok) {
+      const repairCheck = validateQuery(db, repaired.sql);
+      if (!repairCheck.error) return json({ sql: repaired.sql });
+      lastFailedSql = repaired.sql;
+      lastError = repairCheck.error;
+    } else if (repaired.timedOut) {
       timedOut = true;
     }
   }
@@ -254,7 +392,7 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
     {
       error: timedOut
         ? "The model took too long. Try again."
-        : "The model did not answer. Try again.",
+        : "Could not write a valid query for that. Try rephrasing.",
     },
     timedOut ? 504 : 502,
   );

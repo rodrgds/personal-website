@@ -4,6 +4,7 @@
 import { gzipSync } from "node:zlib";
 import type { Database, SqlValue } from "sql.js";
 
+import { registerFunctions } from "./client/functions";
 import { buildPublicDatabase, sql } from "./export";
 
 const FRESH_MS = 10 * 60 * 1000;
@@ -23,13 +24,16 @@ async function rebuild(): Promise<PublicDatabase> {
   const bytes = new Uint8Array(await buildPublicDatabase());
   const digest = await crypto.subtle.digest("SHA-256", bytes);
   const SQL = await sql();
+  const db = new SQL.Database(bytes);
+  registerFunctions(db);
+  db.run("PRAGMA query_only = ON");
   const next: PublicDatabase = {
     bytes,
     // About a fifth of the size; most of it is text.
     gzip: new Uint8Array(gzipSync(bytes, { level: 9 })),
     etag: `"${Buffer.from(digest).toString("hex").slice(0, 32)}"`,
     at: Date.now(),
-    db: new SQL.Database(bytes),
+    db,
   };
   current?.db.close();
   current = next;
