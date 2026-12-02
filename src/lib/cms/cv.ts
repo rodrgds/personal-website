@@ -12,7 +12,7 @@ import type {
 } from "../../cv/types";
 import { isJsonString, type JsonObject } from "../json";
 import { getPersonalDataDirectus } from "../personal-data/directus";
-import { cachedLoader } from "./content";
+import { cachedLoader, isTrue, type DirectusBoolean } from "./content";
 
 export const CV_KINDS = [
   "experience",
@@ -50,7 +50,7 @@ export interface CVEntryRow extends JsonObject {
   logo_size: number | null;
   image: string | null;
   cover: string | null;
-  featured: boolean | null;
+  featured: DirectusBoolean;
   tags: string[] | null;
   bullets: string[] | null;
   activities: string[] | null;
@@ -130,7 +130,7 @@ export function groupCVRows(rows: CVEntryRow[]): CVEntriesByKind {
             startDate: row.start_date,
             endDate: opt(row.end_date),
             url: opt(row.url),
-            featured: row.featured === true,
+            featured: isTrue(row.featured),
           },
         });
         break;
@@ -150,7 +150,7 @@ export function groupCVRows(rows: CVEntryRow[]): CVEntriesByKind {
             demoVideo: opt(row.demo_video),
             logoSize: row.logo_size ?? undefined,
             category: row.category === "university" ? "university" : "personal",
-            featured: row.featured === true,
+            featured: isTrue(row.featured),
             status: oneOf(STATUS, row.status, "active"),
             cvRole: opt(row.role),
           },

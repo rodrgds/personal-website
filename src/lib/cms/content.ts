@@ -7,6 +7,13 @@ import { getPersonalDataDirectus } from "../personal-data/directus";
 
 const TTL_MS = 60_000;
 
+/** Directus returns booleans from this database as 0 and 1. */
+export type DirectusBoolean = boolean | number | null;
+
+export function isTrue(value: DirectusBoolean): boolean {
+  return value === true || value === 1;
+}
+
 /**
  * A cached loader: one read a minute at most, and the last good copy when a
  * refresh fails.
@@ -79,7 +86,7 @@ interface PostRow extends JsonObject {
   updated_at: string | null;
   tags: string[] | null;
   cover_image: string | null;
-  katex: boolean | null;
+  katex: DirectusBoolean;
   body: string;
 }
 
@@ -96,7 +103,7 @@ function toPost(row: PostRow): Post {
     updatedAt: row.updated_at ? String(row.updated_at).slice(0, 10) : null,
     tags: strings(row.tags),
     coverImage: row.cover_image,
-    katex: row.katex === true,
+    katex: isTrue(row.katex),
     body: row.body ?? "",
   };
 }
@@ -283,7 +290,7 @@ interface SocialRow extends JsonObject {
   handle: string;
   url: string;
   logo: string | null;
-  primary: boolean | null;
+  primary: DirectusBoolean;
 }
 
 export const getSocials = cachedLoader("socials", async () =>
@@ -294,7 +301,7 @@ export const getSocials = cachedLoader("socials", async () =>
       handle: row.handle,
       url: row.url,
       logo: row.logo,
-      primary: row.primary === true,
+      primary: isTrue(row.primary),
     }),
   ),
 );
