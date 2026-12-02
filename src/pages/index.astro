@@ -3,11 +3,18 @@ import BaseHead from "../components/common/BaseHead.astro";
 import Header from "../components/common/Header.astro";
 import Footer from "../components/common/Footer.astro";
 import { SITE_TITLE, SITE_DESCRIPTION } from "../config";
-import { getPosts } from "../lib/cms/content";
+import { getPage, getPosts } from "../lib/cms/content";
 import { getHomepageContent } from "../lib/cms/homepage";
+import { renderMarkdown } from "../lib/cms/markdown";
+import { mediaUrl } from "../lib/cms/media";
 
-// Everything here is edited in Directus: the `homepage` singleton and `posts`.
-const [homepage, posts] = await Promise.all([getHomepageContent(), getPosts()]);
+// Everything here is edited in Directus: the `homepage` singleton, the
+// `about` page (behind "Read more") and `posts`.
+const [homepage, about, posts] = await Promise.all([
+  getHomepageContent(),
+  getPage("about"),
+  getPosts(),
+]);
 ---
 
 <!doctype html>
@@ -24,6 +31,20 @@ const [homepage, posts] = await Promise.all([getHomepageContent(), getPosts()]);
       )}
       <Fragment set:html={homepage.bioHtml} />
 
+      {about && <details id="about" class="about">
+        <summary>Read more</summary>
+        {about.image && <figure>
+          <img
+            src={mediaUrl(about.image, { width: 736 })}
+            alt={about.imageAlt}
+            width="736"
+            loading="lazy"
+          />
+          {about.imageCaption && <figcaption>{about.imageCaption}</figcaption>}
+        </figure>}
+        <Fragment set:html={renderMarkdown(about.body)} />
+      </details>}
+
       <h2>{homepage.writingsHeading}</h2>
       <ul>
         {posts.map((post) => <li>
@@ -33,5 +54,18 @@ const [homepage, posts] = await Promise.all([getHomepageContent(), getPosts()]);
       </ul>
     </main>
     <Footer />
+    <script is:inline>
+      // /about now lives here; its old links land on #about.
+      if (location.hash === "#about") {
+        var about = document.getElementById("about");
+        if (about) about.open = true;
+      }
+    </script>
+    <style>
+      .about > summary {
+        cursor: pointer;
+        margin: 0.5rem 0;
+      }
+    </style>
   </body>
 </html>

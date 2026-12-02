@@ -11,7 +11,7 @@ export const prerender = true;
 
 const PAGES: TtyData["pages"] = [
   { label: "home", href: "/", note: "who i am, what i'm doing" },
-  { label: "about", href: "/about", note: "me, in my own words" },
+  { label: "about", href: "/#about", note: "me, in my own words" },
   { label: "cv", href: "/cv", note: "timeline and every project" },
   { label: "now", href: "/#now", note: "what i'm up to right now" },
   { label: "uses", href: "/uses", note: "apps, services and gear" },

@@ -33,6 +33,8 @@ export default defineConfig({
     "/now": "/#now",
     // There is one CV now; the compact PDF's links get the full one.
     "/cv/compact.pdf": "/cv/default.pdf",
+    // About is the home's "Read more" now.
+    "/about": "/#about",
   },
   compressHTML: false,
   // The node build serves images through a cached wrapper of Astro's default
