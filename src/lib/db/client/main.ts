@@ -2,21 +2,16 @@ import type { Database } from "sql.js";
 import type { EditorView } from "@codemirror/view";
 import { forceLinting } from "@codemirror/lint";
 
-import {
-  analyze,
-  openDatabase,
-  readSchema,
-  runQuery,
-  FUNCTIONS,
-} from "./database";
+import { analyze, openDatabase, readSchema, runQuery } from "./database";
 import type { Analysis, TableInfo } from "./database";
 import { isJsonObject, isJsonString } from "../../json";
 import type { JsonValue } from "../../json";
 import { el } from "./dom";
 import { createEditor } from "./editor";
-import { COMMANDS } from "./pipeline";
 import { PRESETS } from "./presets";
 import { render } from "./render";
+import { buildSchemaDiagram } from "./schema-view";
+import { buildSyntax } from "./syntax-view";
 
 function byId(id: string): HTMLElement {
   const node = document.getElementById(id);
@@ -32,51 +27,6 @@ function hashQuery(): string | null {
   } catch {
     return null;
   }
-}
-
-function buildSchemaPanel(
-  tables: TableInfo[],
-  insert: (name: string) => void,
-): void {
-  const panel = byId("schema-list");
-  const word = (name: string, label = name): HTMLButtonElement => {
-    const button = el("button", { type: "button", class: "name" }, label);
-    button.addEventListener("click", () => insert(name));
-    return button;
-  };
-  for (const table of tables) {
-    const details = el("details");
-    const summary = el(
-      "summary",
-      {},
-      word(table.name),
-      ` (${table.type}) `,
-      table.description,
-    );
-    const list = el("dl");
-    for (const column of table.columns) {
-      list.append(
-        el("dt", {}, word(column.name), ` ${column.type.toLowerCase()}`),
-        el("dd", {}, column.description),
-      );
-    }
-    details.append(summary, list);
-    panel.append(details);
-  }
-  const fns = el("details");
-  const fnList = el("dl");
-  for (const fn of FUNCTIONS)
-    fnList.append(el("dt", {}, word(fn.name, fn.usage)), el("dd", {}, fn.info));
-  fns.append(el("summary", {}, "Helper functions"), fnList);
-  const cmds = el("details");
-  const cmdList = el("dl");
-  for (const spec of COMMANDS.values())
-    cmdList.append(el("dt", {}, spec.usage), el("dd", {}, spec.info));
-  cmds.append(
-    el("summary", {}, "Pipeline commands (end a query with |> COMMAND(args))"),
-    cmdList,
-  );
-  panel.append(fns, cmds);
 }
 
 interface QueryRequest {
@@ -189,9 +139,22 @@ async function start(): Promise<void> {
     });
     presets.append(button, " ");
   }
-  buildSchemaPanel(tables, (name) => {
-    view.dispatch(view.state.replaceSelection(name));
+  buildSchemaDiagram(byId("schema"), db, tables, (sql) => {
+    setQuery(sql);
+    run();
+    byId("editor").scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+  // Syntax entries go on a new line at the end, where the next clause or
+  // chart goes, with the cursor after them.
+  buildSyntax(byId("syntax"), (text) => {
+    const end = view.state.doc.length;
+    const insert = end === 0 ? text : `\n${text}`;
+    view.dispatch({
+      changes: { from: end, insert },
+      selection: { anchor: end + insert.length },
+    });
     view.focus();
+    byId("editor").scrollIntoView({ behavior: "smooth", block: "start" });
   });
   const ask = byId("ask");
   const question = byId("question");

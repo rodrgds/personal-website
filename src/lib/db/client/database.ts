@@ -10,6 +10,9 @@ export interface ColumnInfo {
   name: string;
   type: string;
   description: string;
+  primaryKey: boolean;
+  /** The column this one points at, from REFERENCES. */
+  references: { table: string; column: string } | null;
 }
 
 export interface TableInfo {
@@ -106,16 +109,29 @@ export function readSchema(db: Database): SchemaInfo {
   const tables = objects.map(([nameValue, typeValue]): TableInfo => {
     const name = text(nameValue);
     const info =
-      db.exec("SELECT name, type FROM pragma_table_info(?)", [name])[0]
+      db.exec("SELECT name, type, pk FROM pragma_table_info(?)", [name])[0]
         ?.values ?? [];
+    const keys = new Map(
+      (
+        db.exec(
+          'SELECT "from", "table", "to" FROM pragma_foreign_key_list(?)',
+          [name],
+        )[0]?.values ?? []
+      ).map(([from, table, to]) => [
+        text(from),
+        { table: text(table), column: text(to) || "id" },
+      ]),
+    );
     return {
       name,
       type: typeValue === "view" ? "view" : "table",
       description: docs.get(`${name}.`) ?? "",
-      columns: info.map(([column, type]) => ({
+      columns: info.map(([column, type, pk]) => ({
         name: text(column),
         type: text(type),
         description: docs.get(`${name}.${text(column)}`) ?? "",
+        primaryKey: Number(pk) > 0,
+        references: keys.get(text(column)) ?? null,
       })),
     };
   });

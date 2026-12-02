@@ -4,14 +4,6 @@ export interface Preset {
 }
 
 export const PRESETS: Preset[] = [
-  {
-    label: "Tables",
-    sql: `SELECT s.name, s.type, d.description
-FROM sqlite_schema s
-LEFT JOIN _docs d ON d.name = s.name AND coalesce(d.column_name, '') = ''
-WHERE s.type IN ('table', 'view')
-ORDER BY s.type, s.name`,
-  },
   { label: "Doing now", sql: "SELECT * FROM now" },
   {
     label: "Projects",
