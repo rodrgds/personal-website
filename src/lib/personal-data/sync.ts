@@ -9,14 +9,14 @@ import {
 import { getPersonalDataDirectus, type PersonalDataDirectus } from "./directus";
 import type { DataSourceRow, SyncMode, SyncResult, SyncSource } from "./model";
 import { SOURCE_LABELS, SYNC_SOURCES } from "./model";
-import { refreshActivityProjection } from "./projections";
 
 const GITHUB_GRAPHQL_ENDPOINT = "https://api.github.com/graphql";
 const LEETCODE_GRAPHQL_ENDPOINT = "https://leetcode.com/graphql";
 const HEVY_API_ENDPOINT = "https://api.hevyapp.com/v1";
 const LASTFM_API_ENDPOINT = "https://ws.audioscrobbler.com/2.0/";
 const WETRAKR_API_ENDPOINT = "https://api.wetrakr.com";
-const OPENPOST_DEFAULT_URL = "https://app.openpo.st";
+const BLUESKY_API_ENDPOINT = "https://public.api.bsky.app";
+const BLUESKY_ACTOR = "rgo.pt";
 const USERNAME = "rodrgds";
 
 interface ImportResult extends SyncResult {
@@ -100,6 +100,24 @@ function requireEnv(name: string): string {
   return value;
 }
 
+/** Daily counts for the `contributions` table (GitHub, LeetCode). */
+async function writeContributions(
+  directus: PersonalDataDirectus,
+  source: "github" | "leetcode",
+  daily: Map<string, number>,
+): Promise<number> {
+  const result = await directus.upsertMany(
+    "contributions",
+    [...daily].map(([date, count]) => ({
+      id: `${source}:${date}`,
+      source,
+      date,
+      count,
+    })),
+  );
+  return result.created + result.updated;
+}
+
 async function githubGraphql(
   token: string,
   query: string,
@@ -136,7 +154,6 @@ async function importGithub(
   const startYear = new Date(createdAt).getUTCFullYear();
   const currentYear = new Date().getUTCFullYear();
   const daily = new Map<string, number>();
-  let total = 0;
 
   for (let year = startYear; year <= currentYear; year++) {
     const data = await githubGraphql(
@@ -163,7 +180,6 @@ async function importGithub(
           .contributionCalendar,
       ),
     );
-    total += asNumber(calendar.totalContributions);
     for (const week of asRecords(calendar.weeks)) {
       for (const day of asRecords(week.contributionDays)) {
         const date = asString(day.date);
@@ -173,13 +189,7 @@ async function importGithub(
     }
   }
 
-  const written = await refreshActivityProjection(
-    directus,
-    "github",
-    daily,
-    total,
-    createdAt.slice(0, 10),
-  );
+  const written = await writeContributions(directus, "github", daily);
   return {
     source: "github",
     mode,
@@ -204,7 +214,6 @@ async function importLeetcode(
       query: `query getUserProfile($username: String!) {
           matchedUser(username: $username) {
             submissionCalendar
-            submitStatsGlobal { acSubmissionNum { difficulty count } }
           }
         }`,
       variables: { username: USERNAME },
@@ -228,18 +237,7 @@ async function importLeetcode(
     const count = asNumber(rawCount);
     if (count > 0) daily.set(date, count);
   }
-  const stats = asRecords(asRecord(user.submitStatsGlobal).acSubmissionNum);
-  const total = asNumber(
-    stats.find((entry) => entry.difficulty === "All")?.count,
-  );
-  const startDate = [...daily.keys()].sort()[0];
-  const written = await refreshActivityProjection(
-    directus,
-    "leetcode",
-    daily,
-    total,
-    startDate,
-  );
+  const written = await writeContributions(directus, "leetcode", daily);
   return {
     source: "leetcode",
     mode,
@@ -416,28 +414,6 @@ async function importHevy(
   const workoutResult = await directus.upsertMany("workouts", workoutRows);
   const deletedResult = await directus.upsertMany("workouts", deletedRows);
 
-  const storedWorkouts = await directus.readAll<{
-    start_time: string | null;
-    duration_minutes: number | null;
-    deleted_at: string | null;
-  }>("workouts", {
-    fields: ["start_time", "duration_minutes", "deleted_at"],
-    filter: { deleted_at: { _null: true } },
-  });
-  const daily = new Map<string, number>();
-  let totalMinutes = 0;
-  for (const workout of storedWorkouts) {
-    if (!workout.start_time || !workout.duration_minutes) continue;
-    const date = workout.start_time.slice(0, 10);
-    totalMinutes += workout.duration_minutes;
-    daily.set(date, (daily.get(date) ?? 0) + workout.duration_minutes);
-  }
-  const writtenProjection = await refreshActivityProjection(
-    directus,
-    "hevy",
-    daily,
-    totalMinutes,
-  );
   const written =
     routineResult.created +
     routineResult.updated +
@@ -448,8 +424,7 @@ async function importHevy(
     workoutResult.created +
     workoutResult.updated +
     deletedResult.created +
-    deletedResult.updated +
-    writtenProjection;
+    deletedResult.updated;
   return {
     source: "hevy",
     mode,
@@ -566,37 +541,17 @@ async function importLastfm(
 
   const uniqueRows = [...new Map(rows.map((row) => [row.id, row])).values()];
   const upsert = await directus.upsertMany("music_scrobbles", uniqueRows, true);
-  const stored = await directus.readAll<{ uts: number }>("music_scrobbles", {
-    fields: ["uts"],
-  });
-  const daily = new Map<string, number>();
-  for (const scrobble of stored) {
-    const date = new Date(scrobble.uts * 1_000).toISOString().slice(0, 10);
-    daily.set(date, (daily.get(date) ?? 0) + 1);
-  }
-
   const userResponse = await lastfmRequest({
     method: "user.getInfo",
     user: username,
   });
   const user = asRecord(userResponse.user);
   const registeredUts = asNumber(asRecord(user.registered).unixtime);
-  const startDate = registeredUts
-    ? new Date(registeredUts * 1_000).toISOString().slice(0, 10)
-    : [...daily.keys()].sort()[0];
-  const total = Math.max(asNumber(user.playcount), stored.length);
-  const projectionWrites = await refreshActivityProjection(
-    directus,
-    "music",
-    daily,
-    total,
-    startDate,
-  );
   return {
     source: "lastfm",
     mode,
     seen: uniqueRows.length,
-    written: upsert.created + projectionWrites,
+    written: upsert.created,
     cursor: newestUts ? String(newestUts) : source.cursor,
     state: {
       nowPlaying,
@@ -656,6 +611,50 @@ async function readWetrakrWatched(
   return items;
 }
 
+const TMDB_POSTER = "https://image.tmdb.org/t/p/w342";
+
+function yearOf(value: string): number | null {
+  const year = Number(value.slice(0, 4));
+  return Number.isInteger(year) && year > 1800 ? year : null;
+}
+
+/** One film or episode play as a `watch_history` row, plus its Porto day. */
+function watchHistoryRow(
+  item: JsonObject,
+): (JsonObject & { id: string; day: string }) | null {
+  const kind = asString(item.type);
+  const id = asNumber(item.id);
+  if ((kind !== "movie" && kind !== "episode") || !id) return null;
+  const tracking = asRecord(item.user_tracking);
+  const unknown = tracking.watched_at_unknown === true;
+  const watchedAt = unknown ? "" : asString(item.watched_at);
+  const show = asRecord(item.show);
+  const season = asNumber(item.season_number) || null;
+  const episode = asNumber(item.number) || null;
+  const poster =
+    asString(item.poster_path) || asString(item.season_poster_path);
+  const code =
+    season && episode
+      ? `S${String(season).padStart(2, "0")}E${String(episode).padStart(2, "0")}`
+      : "";
+  return {
+    id: `${kind}:${id}`,
+    day: watchedAt ? lisbonDay(watchedAt) : "",
+    kind,
+    title: asString(item.title) || code || asString(show.title),
+    show_title: asString(show.title) || null,
+    season,
+    episode,
+    year: yearOf(asString(item.release_date) || asString(item.air_date)),
+    watched_at: watchedAt || null,
+    watched_at_unknown: unknown,
+    plays: asNumber(item.watched_count) || 1,
+    tmdb_id: asNumber(asRecord(item.ids).tmdb) || null,
+    poster_url: poster ? `${TMDB_POSTER}${poster}` : null,
+    rating: null,
+  };
+}
+
 async function importWetrakr(
   directus: PersonalDataDirectus,
   mode: SyncMode,
@@ -667,29 +666,32 @@ async function importWetrakr(
   );
   const userId = asNumber(profile.id);
   if (!userId) throw new Error("Configured WeTrakr user was not found");
-  const allTime = asRecord(asRecord(asRecord(profile.activity).watch_time).all);
 
   const daily = new Map<string, number>();
-  let seen = 0;
+  const history: Array<JsonObject & { id: string; day: string }> = [];
   for (const target of ["movies", "episodes"] as const) {
     for (const item of await readWetrakrWatched(apiKey, userId, target)) {
-      seen += 1;
-      const tracking = asRecord(item.user_tracking);
-      if (tracking.watched_at_unknown === true) continue;
-      const day = lisbonDay(asString(item.watched_at));
-      if (day) daily.set(day, (daily.get(day) ?? 0) + 1);
+      const row = watchHistoryRow(item);
+      if (!row) continue;
+      history.push(row);
+      if (row.watched_at_unknown || !row.day) continue;
+      daily.set(row.day, (daily.get(row.day) ?? 0) + 1);
     }
   }
-  for (const [day, plays] of daily) {
-    if (plays > WETRAKR_BACKFILL_DAY) daily.delete(day);
-  }
-  // Every play, rewatches included, as the profile counts them. The days
-  // only know each title's latest play.
-  const total =
-    asNumber(allTime.movies_watched) + asNumber(allTime.episodes_watched) ||
-    [...daily.values()].reduce((sum, value) => sum + value, 0);
-
-  const written = await refreshActivityProjection(directus, "tv", daily, total);
+  const seen = history.length;
+  const backfillDays = new Set(
+    [...daily]
+      .filter(([, plays]) => plays > WETRAKR_BACKFILL_DAY)
+      .map(([day]) => day),
+  );
+  const historyWrites = await directus.upsertMany(
+    "watch_history",
+    history.map(({ day, ...row }) => ({
+      ...row,
+      is_backfill: backfillDays.has(day),
+    })),
+  );
+  const written = historyWrites.created + historyWrites.updated;
   return {
     source: "wetrakr",
     mode,
@@ -700,61 +702,78 @@ async function importWetrakr(
 }
 
 // ---------------------------------------------------------------------------
-// OpenPost: one post a day per publication, whatever it went out to.
+// Bluesky: the short posts. OpenPost crossposts each one everywhere, and
+// Bluesky's public feed needs no key.
 
-async function importOpenpost(
+function blueskyPostUrl(uri: string): string {
+  const [, , did, , rkey] = uri.split("/");
+  return did && rkey ? `https://bsky.app/profile/${did}/post/${rkey}` : "";
+}
+
+async function importBluesky(
   directus: PersonalDataDirectus,
   mode: SyncMode,
 ): Promise<ImportResult> {
-  const token = requireEnv("OPENPOST_API_TOKEN");
-  const base = readEnv("OPENPOST_URL") || OPENPOST_DEFAULT_URL;
-  const headers: HeadersInit = {
-    Accept: "application/json",
-    Authorization: `Bearer ${token}`,
-    "User-Agent": "rgo.pt personal data importer",
-  };
-  const workspaces = asRecords(
-    await requestJson<JsonValue>(new URL("/api/v1/workspaces", base), {
-      headers,
-    }),
-  );
-  const daily = new Map<string, number>();
-  let total = 0;
-  for (const workspace of workspaces) {
-    const workspaceId = asString(workspace.id);
-    if (!workspaceId) continue;
-    for (let offset = 0; offset < 100_000; offset += 100) {
-      const url = new URL("/api/v1/publications", base);
-      url.searchParams.set("workspace_id", workspaceId);
-      url.searchParams.set("status", "published");
-      url.searchParams.set("limit", "100");
-      url.searchParams.set("offset", String(offset));
-      const page = asRecords(await requestJson<JsonValue>(url, { headers }));
-      for (const publication of page) {
-        const at =
-          asString(publication.actual_run_at) ||
-          asString(publication.scheduled_at) ||
-          asString(publication.created_at);
-        const day = lisbonDay(at);
-        if (!day) continue;
-        total += 1;
-        daily.set(day, (daily.get(day) ?? 0) + 1);
-      }
-      if (page.length < 100) break;
+  const rows: Array<JsonObject & { id: string }> = [];
+  let cursor = "";
+  // Incremental runs read the newest page; a full run walks the whole feed.
+  const pages = mode === "full" ? 200 : 1;
+  for (let page = 0; page < pages; page++) {
+    const url = new URL(
+      "/xrpc/app.bsky.feed.getAuthorFeed",
+      BLUESKY_API_ENDPOINT,
+    );
+    url.searchParams.set("actor", BLUESKY_ACTOR);
+    url.searchParams.set("limit", "100");
+    url.searchParams.set("filter", "posts_and_author_threads");
+    if (cursor) url.searchParams.set("cursor", cursor);
+    const response = asRecord(
+      await requestJson<JsonValue>(url, {
+        headers: { Accept: "application/json" },
+      }),
+    );
+    for (const entry of asRecords(response.feed)) {
+      // Reposts of other people's posts are not his words.
+      if (isJsonObject(entry.reason ?? null)) continue;
+      const post = asRecord(entry.post);
+      const author = asRecord(post.author);
+      if (asString(author.handle) !== BLUESKY_ACTOR) continue;
+      const record = asRecord(post.record);
+      const uri = asString(post.uri);
+      const text = asString(record.text);
+      if (!uri) continue;
+      const embed = asRecord(post.embed);
+      const media = asRecord(embed.media);
+      const images = [
+        ...asRecords(embed.images),
+        ...asRecords(media.images),
+      ].map((image) => ({
+        thumb: asString(image.thumb),
+        fullsize: asString(image.fullsize),
+        alt: asString(image.alt),
+      }));
+      rows.push({
+        id: uri,
+        platform: "bluesky",
+        text: text || "(no text)",
+        published_at: asString(record.createdAt) || asString(post.indexedAt),
+        url: blueskyPostUrl(uri),
+        reply_to: asString(asRecord(asRecord(record.reply).parent).uri) || null,
+        images: images.length > 0 ? images : null,
+        likes: asNumber(post.likeCount),
+        reposts: asNumber(post.repostCount),
+        replies: asNumber(post.replyCount),
+      });
     }
+    cursor = asString(response.cursor);
+    if (!cursor) break;
   }
-
-  const written = await refreshActivityProjection(
-    directus,
-    "posts",
-    daily,
-    total,
-  );
+  const result = await directus.upsertMany("thoughts", rows);
   return {
-    source: "openpost",
+    source: "bluesky",
     mode,
-    seen: total,
-    written,
+    seen: rows.length,
+    written: result.created + result.updated,
     cursor: new Date().toISOString(),
   };
 }
@@ -776,8 +795,8 @@ async function importSource(
       return importLastfm(directus, mode, source);
     case "wetrakr":
       return importWetrakr(directus, mode);
-    case "openpost":
-      return importOpenpost(directus, mode);
+    case "bluesky":
+      return importBluesky(directus, mode);
   }
 }
 

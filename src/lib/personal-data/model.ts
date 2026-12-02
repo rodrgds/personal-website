@@ -17,7 +17,7 @@ export const SYNC_SOURCES = [
   "leetcode",
   "lastfm",
   "wetrakr",
-  "openpost",
+  "bluesky",
 ] as const;
 
 export type ActivitySource = (typeof ACTIVITY_SOURCES)[number];
@@ -34,25 +34,6 @@ export interface DataSourceRow extends JsonObject {
   last_success_at: string | null;
   last_error: string | null;
   records_synced: number;
-}
-
-export interface ActivityDayRow extends JsonObject {
-  id: string;
-  metric: ActivitySource;
-  date: string;
-  value: number;
-  source: string;
-}
-
-export interface MetricSummaryRow extends JsonObject {
-  id: ActivitySource;
-  label: string;
-  unit: string;
-  total_unit: string;
-  total_value: number;
-  start_date: string;
-  updated_at: string;
-  public: boolean;
 }
 
 export interface SyncResult {
@@ -80,5 +61,5 @@ export const SOURCE_LABELS = {
   leetcode: "LeetCode",
   lastfm: "Last.fm",
   wetrakr: "WeTrakr",
-  openpost: "OpenPost",
+  bluesky: "Bluesky",
 } as const satisfies Record<SyncSource, string>;

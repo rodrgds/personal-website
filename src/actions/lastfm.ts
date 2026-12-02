@@ -4,10 +4,7 @@ import { z } from "astro/zod";
 import { SimpleCache } from "../lib/cache";
 import type { JsonObject } from "../lib/json";
 import { getPersonalDataDirectus } from "../lib/personal-data/directus";
-import type {
-  DataSourceRow,
-  MetricSummaryRow,
-} from "../lib/personal-data/model";
+import type { DataSourceRow } from "../lib/personal-data/model";
 
 interface StoredScrobble extends JsonObject {
   id: string;
@@ -76,7 +73,10 @@ async function readLastfmData(limit: number): Promise<LastfmResult> {
         limit,
       },
     }),
-    directus.readOne<MetricSummaryRow>("metric_summaries", "music"),
+    directus.request<Array<{ count: number | string }>>(
+      "/items/music_scrobbles",
+      { query: { "aggregate[count]": "*" } },
+    ),
     directus.readOne<DataSourceRow>("data_sources", "lastfm"),
   ]);
 
@@ -104,7 +104,7 @@ async function readLastfmData(limit: number): Promise<LastfmResult> {
   const registeredUts =
     lastfmStateSchema.safeParse(source?.state ?? {}).data?.registeredUts ?? 0;
   const stats: LastfmResult["stats"] = {
-    totalScrobbles: summary?.total_value ?? 0,
+    totalScrobbles: Number(summary[0]?.count ?? 0),
   };
   if (registeredUts) stats.registeredDate = String(registeredUts);
   return {

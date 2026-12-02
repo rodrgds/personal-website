@@ -166,6 +166,17 @@ export class PersonalDataDirectus {
     throw lastError ?? new Error("Directus request failed");
   }
 
+  /** An unparsed response, for files (`/assets/<id>`). */
+  async fetchRaw(path: string, init: RequestInit = {}): Promise<Response> {
+    const headers = new Headers(init.headers);
+    headers.set("Authorization", `Bearer ${this.token}`);
+    return fetch(`${this.baseUrl}${path}`, {
+      ...init,
+      headers,
+      signal: AbortSignal.timeout(DEFAULT_TIMEOUT_MS),
+    });
+  }
+
   async readAll<T extends JsonObject>(
     collection: string,
     options: {

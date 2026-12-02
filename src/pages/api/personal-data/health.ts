@@ -4,7 +4,6 @@ import type { APIRoute } from "astro";
 import { z } from "astro/zod";
 
 import { getPersonalDataDirectus } from "../../../lib/personal-data/directus";
-import { refreshHealthProjections } from "../../../lib/personal-data/projections";
 import { getSleepSessionStartTime } from "../../../lib/personal-data/sleep";
 import type { JsonObject } from "../../../lib/json";
 
@@ -322,10 +321,6 @@ async function handleRequest(
     sleepSessions.length > 0
       ? await directus.upsertMany("sleep_sessions", sleepSessions)
       : { created: 0, updated: 0, skipped: 0 };
-  if (rows.length > 0 || sleepSessions.length > 0) {
-    await refreshHealthProjections(directus);
-  }
-
   if (!isMacroDroid) {
     return json(
       {

@@ -2,13 +2,11 @@ import { ActionError, defineAction } from "astro:actions";
 import { z } from "astro/zod";
 
 import { SimpleCache } from "../lib/cache";
-import { getPersonalDataDirectus } from "../lib/personal-data/directus";
+import { queryPublicDatabase } from "../lib/db/server";
 import {
   ACTIVITY_SOURCES,
   ACTIVITY_THRESHOLDS,
-  type ActivityDayRow,
   type ActivitySource,
-  type MetricSummaryRow,
 } from "../lib/personal-data/model";
 import { buildActivityCalendar } from "./activity";
 
@@ -20,20 +18,40 @@ interface ActivityResult {
 
 const activityCache = new SimpleCache<ActivityResult>(5 * 60 * 1000, 12);
 
+/** Each metric's column in the public database's `daily_activity` view. */
+const COLUMNS = {
+  github: "github",
+  hevy: "gym_minutes",
+  leetcode: "leetcode",
+  steps: "steps",
+  sleep: "sleep_minutes",
+  music: "songs",
+  tv: "plays",
+  posts: "posts",
+} as const satisfies Record<ActivitySource, string>;
+
+/**
+ * Totals that count more than the calendar shows: TV counts every play,
+ * rewatches and backfilled history included.
+ */
+const TOTALS = new Map<ActivitySource, string>([
+  ["tv", "SELECT coalesce(sum(plays), 0) AS total FROM watch_history"],
+]);
+
 async function readActivity(source: ActivitySource): Promise<ActivityResult> {
-  const directus = getPersonalDataDirectus();
-  const summary = await directus.readOne<MetricSummaryRow>(
-    "metric_summaries",
-    source,
+  const column = COLUMNS[source];
+  const rows = await queryPublicDatabase(
+    `SELECT date, ${column} AS value FROM daily_activity WHERE ${column} > 0 ORDER BY date`,
   );
-  const rows = await directus.readAll<ActivityDayRow>("activity_days", {
-    fields: ["date", "value"],
-    filter: { metric: { _eq: source } },
-    sort: ["date"],
-  });
-  const daily = new Map(rows.map((row) => [row.date, row.value]));
-  const startYear = summary?.start_date
-    ? new Date(`${summary.start_date}T00:00:00Z`).getUTCFullYear()
+  const daily = new Map<string, number>();
+  for (const row of rows) daily.set(String(row.date), Number(row.value));
+  const totalQuery = TOTALS.get(source);
+  const total = totalQuery
+    ? Number((await queryPublicDatabase(totalQuery))[0]?.total ?? 0)
+    : [...daily.values()].reduce((sum, value) => sum + value, 0);
+  const first = rows[0]?.date;
+  const startYear = first
+    ? Number(String(first).slice(0, 4))
     : new Date().getUTCFullYear();
 
   return {
@@ -42,7 +60,7 @@ async function readActivity(source: ActivitySource): Promise<ActivityResult> {
       startYear,
       ACTIVITY_THRESHOLDS[source],
     ),
-    total: summary?.total_value ?? 0,
+    total,
     startYear,
   };
 }

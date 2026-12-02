@@ -1,18 +1,21 @@
 # Personal data store
 
 The site keeps durable copies of activity data in Directus. Visitor requests read
-Directus only. Scheduled jobs call GitHub, Hevy, LeetCode, and Last.fm outside the
-request path.
+Directus only. Scheduled jobs call GitHub, Hevy, LeetCode, Last.fm, WeTrakr and
+Bluesky outside the request path. Site content (posts, CV, faves, uses) lives in
+Directus too; see "Content in Directus" in `AGENTS.md`.
 
 ## Data model
 
 - `data_sources` stores import cursors, health, and non-secret provider state.
 - `sync_runs` records each import attempt and its outcome.
-- `activity_days` stores sparse daily values for the homepage calendar.
-- `metric_summaries` stores public totals and start dates.
+- `contributions` stores daily GitHub contributions and LeetCode submissions.
+- `watch_history` stores every WeTrakr film and episode, flagging backfills.
+- `thoughts` stores Bluesky posts.
 - `music_scrobbles` stores normalized Last.fm history.
 - `workouts` stores Hevy workouts and deletion tombstones.
 - `routines` stores Hevy routines and folder membership.
+- `exercise_templates` maps Hevy exercises to muscle groups.
 - `health_days` stores daily phone aggregates.
 - `sleep_sessions` stores Health Connect sleep sessions with stable IDs.
 
@@ -40,8 +43,11 @@ bun run personal-data sync --source all --full
 ```
 
 Raw rows use deterministic IDs. An interrupted job can rerun without creating
-duplicates. A source cursor advances only after raw rows and public projections
-have been written.
+duplicates. A source cursor advances only after its rows have been written.
+
+There are no stored daily totals. `/activity` and `/db` read the public
+database built from these tables (`src/lib/db/`), whose `daily_activity` view
+sums each day.
 
 Production schedules Last.fm every 15 minutes, Hevy every four hours, and GitHub
 and LeetCode every six hours. A weekly full reconciliation refreshes complete

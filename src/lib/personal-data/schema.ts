@@ -10,10 +10,12 @@ type DirectusFieldOptions = {
   hidden?: boolean;
   readonly?: boolean;
   special?: string[];
+  options?: { choices: { text: string; value: string }[] };
 };
 
 type DirectusFieldSchema = {
   is_primary_key?: boolean;
+  has_auto_increment?: boolean;
   is_nullable?: boolean;
   is_indexed?: boolean;
   default_value?: JsonValue | null;
@@ -32,6 +34,12 @@ interface CollectionDefinition {
   icon: string;
   note: string;
   fields: FieldDefinition[];
+  /** One record, edited as a form (the homepage). */
+  singleton?: boolean;
+  /** How a row reads in Directus lists and relations. */
+  displayTemplate?: string;
+  /** Field Directus uses for drag-and-drop ordering. */
+  sortField?: string;
 }
 
 function primaryString(field = "id", maxLength = 128): FieldDefinition {
@@ -59,6 +67,7 @@ function field(
     defaultValue?: JsonValue;
     maxLength?: number;
     special?: string[];
+    choices?: string[];
   } = {},
 ): FieldDefinition {
   return {
@@ -80,6 +89,11 @@ function field(
       hidden: options.hidden ?? false,
       readonly: options.readonly ?? false,
       special: options.special ?? (type === "json" ? ["cast-json"] : []),
+      ...(options.choices && {
+        options: {
+          choices: options.choices.map((value) => ({ text: value, value })),
+        },
+      }),
     },
     schema: {
       is_nullable: !(options.required ?? false),
@@ -90,6 +104,39 @@ function field(
     },
   };
 }
+
+/** A primary key the editor types: the slug in the page's URL. */
+function primarySlug(field = "id", maxLength = 128): FieldDefinition {
+  return {
+    field,
+    type: "string",
+    meta: { interface: "input", required: true },
+    schema: {
+      is_primary_key: true,
+      is_nullable: false,
+      max_length: maxLength,
+    },
+  };
+}
+
+/** An image or file uploaded to Directus, served through /media/<id>. */
+function file(name: string): FieldDefinition {
+  return {
+    field: name,
+    type: "uuid",
+    meta: { interface: "file-image", special: ["file"] },
+    schema: { is_nullable: true },
+  };
+}
+
+const markdown = (name: string, required = false): FieldDefinition =>
+  field(name, "text", { interface: "input-rich-text-md", required });
+
+const tags = (name: string): FieldDefinition =>
+  field(name, "json", { interface: "tags" });
+
+/** A JSON array of strings or objects, edited as code. */
+const list = (name: string): FieldDefinition => field(name, "json");
 
 const dateCreated = field("date_created", "timestamp", {
   hidden: true,
@@ -144,34 +191,6 @@ export const PERSONAL_DATA_SCHEMA: CollectionDefinition[] = [
       field("cursor_before", "string", { maxLength: 255 }),
       field("cursor_after", "string", { maxLength: 255 }),
       field("error", "text"),
-    ],
-  },
-  {
-    collection: "activity_days",
-    icon: "calendar_month",
-    note: "Sparse daily values used by the public activity calendar.",
-    fields: [
-      primaryString("id", 128),
-      field("metric", "string", { required: true, indexed: true }),
-      field("date", "date", { required: true, indexed: true }),
-      field("value", "integer", { required: true }),
-      field("source", "string", { required: true }),
-      dateUpdated,
-    ],
-  },
-  {
-    collection: "metric_summaries",
-    icon: "analytics",
-    note: "Public totals and start dates, separate from raw provider rows.",
-    fields: [
-      primaryString("id", 32),
-      field("label", "string", { required: true }),
-      field("unit", "string", { required: true }),
-      field("total_unit", "string", { required: true }),
-      field("total_value", "integer", { required: true }),
-      field("start_date", "date", { required: true }),
-      field("updated_at", "timestamp", { required: true }),
-      field("public", "boolean", { required: true, defaultValue: true }),
     ],
   },
   {
@@ -285,6 +304,253 @@ export const PERSONAL_DATA_SCHEMA: CollectionDefinition[] = [
       dateUpdated,
     ],
   },
+  {
+    collection: "contributions",
+    icon: "commit",
+    note: "Daily GitHub contributions and LeetCode submissions.",
+    fields: [
+      primaryString("id", 64),
+      field("source", "string", { required: true, indexed: true }),
+      field("date", "date", { required: true, indexed: true }),
+      field("count", "integer", { required: true }),
+      dateUpdated,
+    ],
+  },
+  {
+    collection: "watch_history",
+    icon: "movie",
+    note: "Every film and episode on the WeTrakr profile, backfills included.",
+    displayTemplate: "{{title}}",
+    fields: [
+      primaryString("id", 64),
+      field("kind", "string", { required: true, indexed: true }),
+      field("title", "string", { required: true }),
+      field("show_title", "string", { indexed: true }),
+      field("season", "integer"),
+      field("episode", "integer"),
+      field("year", "integer"),
+      field("watched_at", "timestamp", { indexed: true }),
+      field("watched_at_unknown", "boolean", {
+        required: true,
+        defaultValue: false,
+      }),
+      field("is_backfill", "boolean", { required: true, defaultValue: false }),
+      field("plays", "integer", { required: true, defaultValue: 1 }),
+      field("tmdb_id", "integer"),
+      field("poster_url", "text"),
+      field("rating", "integer"),
+      dateUpdated,
+    ],
+  },
+  {
+    collection: "thoughts",
+    icon: "forum",
+    note: "Short posts, read from Bluesky (OpenPost crossposts them everywhere).",
+    displayTemplate: "{{text}}",
+    fields: [
+      primaryString("id", 160),
+      field("platform", "string", { required: true, indexed: true }),
+      field("text", "text", { required: true }),
+      field("published_at", "timestamp", { required: true, indexed: true }),
+      field("url", "text"),
+      field("reply_to", "text"),
+      field("images", "json"),
+      field("likes", "integer"),
+      field("reposts", "integer"),
+      field("replies", "integer"),
+      dateUpdated,
+    ],
+  },
+  {
+    collection: "homepage",
+    icon: "home",
+    note: "The home page: name, photo and the short list under it.",
+    singleton: true,
+    fields: [
+      {
+        field: "id",
+        type: "integer",
+        meta: { interface: "input", hidden: true, readonly: true },
+        schema: { is_primary_key: true, has_auto_increment: true },
+      },
+      field("title", "string", { required: true }),
+      file("image"),
+      field("image_alt", "string"),
+      markdown("bio_markdown", true),
+      field("writings_heading", "string", { defaultValue: "Writings" }),
+      dateUpdated,
+    ],
+  },
+  {
+    collection: "posts",
+    icon: "article",
+    note: "Writings at /posts/<id>. Only published posts show.",
+    displayTemplate: "{{title}}",
+    fields: [
+      primarySlug("id"),
+      field("status", "string", {
+        required: true,
+        indexed: true,
+        interface: "select-dropdown",
+        choices: ["draft", "published", "unlisted"],
+        defaultValue: "draft",
+        maxLength: 16,
+      }),
+      field("title", "string", { required: true }),
+      field("description", "text", { required: true }),
+      field("published_at", "date", { required: true, indexed: true }),
+      field("updated_at", "date"),
+      tags("tags"),
+      file("cover_image"),
+      field("katex", "boolean", { required: true, defaultValue: false }),
+      markdown("body", true),
+      dateCreated,
+      dateUpdated,
+    ],
+  },
+  {
+    collection: "pages",
+    icon: "description",
+    note: "Prose pages such as /about.",
+    displayTemplate: "{{title}}",
+    fields: [
+      primarySlug("id", 64),
+      field("title", "string", { required: true }),
+      field("description", "text"),
+      file("image"),
+      field("image_alt", "string"),
+      field("image_caption", "string"),
+      markdown("body", true),
+      dateUpdated,
+    ],
+  },
+  {
+    collection: "cv_entries",
+    icon: "work_history",
+    note: "Every CV entry. /cv, /cv/<id> and the PDF read from here.",
+    displayTemplate: "{{name}} ({{kind}})",
+    fields: [
+      primarySlug("id"),
+      field("kind", "string", {
+        required: true,
+        indexed: true,
+        interface: "select-dropdown",
+        choices: [
+          "experience",
+          "project",
+          "education",
+          "certification",
+          "honor",
+        ],
+        maxLength: 16,
+      }),
+      field("name", "string", { required: true }),
+      field("short", "string"),
+      field("tagline", "string"),
+      field("role", "string"),
+      field("area", "string"),
+      field("org", "string"),
+      field("org_short", "string"),
+      field("employment_type", "string", { maxLength: 24 }),
+      field("category", "string", { maxLength: 24 }),
+      field("status", "string", { maxLength: 16 }),
+      field("location", "string"),
+      field("start_date", "string", { required: true, maxLength: 10 }),
+      field("end_date", "string", { maxLength: 10 }),
+      field("grade", "string"),
+      field("grade_note", "string"),
+      field("association", "string"),
+      field("url", "text"),
+      field("repo", "string"),
+      field("demo_video", "text"),
+      field("logo", "string", { maxLength: 64 }),
+      field("logo_size", "float"),
+      file("image"),
+      file("cover"),
+      field("featured", "boolean", { required: true, defaultValue: false }),
+      tags("tags"),
+      list("bullets"),
+      tags("activities"),
+      tags("related"),
+      markdown("body"),
+      dateUpdated,
+    ],
+  },
+  {
+    collection: "faves",
+    icon: "favorite",
+    note: "Favourite films, shows, podcasts, books, blogs, articles, videos.",
+    displayTemplate: "{{title}}",
+    sortField: "sort",
+    fields: [
+      primarySlug("id"),
+      field("kind", "string", {
+        required: true,
+        indexed: true,
+        interface: "select-dropdown",
+        choices: [
+          "movies",
+          "shows",
+          "podcasts",
+          "books",
+          "blogs",
+          "articles",
+          "videos",
+          "cool",
+        ],
+        maxLength: 16,
+      }),
+      field("title", "string", { required: true }),
+      field("creator", "string"),
+      field("year", "string", { maxLength: 16 }),
+      field("rating", "integer", { required: true, defaultValue: 5 }),
+      field("url", "text"),
+      field("tmdb_id", "integer"),
+      field("image_url", "text"),
+      file("image"),
+      field("icon", "string", { maxLength: 16 }),
+      field("comment", "text"),
+      tags("categories"),
+      list("favorite_episodes"),
+      field("sort", "integer", { hidden: true }),
+      dateUpdated,
+    ],
+  },
+  {
+    collection: "uses",
+    icon: "construction",
+    note: "The /uses tree. parent nests a row under another.",
+    displayTemplate: "{{name}}",
+    sortField: "sort",
+    fields: [
+      primarySlug("id"),
+      field("section", "string", { required: true, indexed: true }),
+      field("subsection", "string"),
+      field("parent", "string", { indexed: true }),
+      field("name", "string", { required: true }),
+      field("url", "text"),
+      field("description", "string"),
+      field("logo", "string", { maxLength: 64 }),
+      field("referral", "boolean", { required: true, defaultValue: false }),
+      field("sort", "integer", { hidden: true }),
+      dateUpdated,
+    ],
+  },
+  {
+    collection: "socials",
+    icon: "share",
+    note: "Accounts. Primary ones show on the home page.",
+    displayTemplate: "{{label}}",
+    sortField: "sort",
+    fields: [
+      primarySlug("id", 32),
+      field("label", "string", { required: true }),
+      field("handle", "string", { required: true }),
+      field("url", "text", { required: true }),
+      field("primary", "boolean", { required: true, defaultValue: false }),
+      field("sort", "integer", { hidden: true }),
+    ],
+  },
 ];
 
 interface CollectionMetadata {
@@ -296,6 +562,36 @@ interface FieldMetadata {
   field: string;
   type: string;
   meta?: { special?: string[] | null };
+}
+
+interface RelationMetadata {
+  collection: string;
+  field: string;
+}
+
+/** File fields need a relation to directus_files to open the image picker. */
+async function linkFileFields(definition: CollectionDefinition): Promise<void> {
+  const fileFields = definition.fields.filter((entry) =>
+    entry.meta?.special?.includes("file"),
+  );
+  if (fileFields.length === 0) return;
+  const directus = getPersonalDataDirectus();
+  const relations = await directus.request<RelationMetadata[]>(
+    `/relations/${definition.collection}`,
+  );
+  const linked = new Set(relations.map((relation) => relation.field));
+  for (const fileField of fileFields) {
+    if (linked.has(fileField.field)) continue;
+    await directus.request("/relations", {
+      method: "POST",
+      body: JSON.stringify({
+        collection: definition.collection,
+        field: fileField.field,
+        related_collection: "directus_files",
+        schema: { on_delete: "SET NULL" },
+      }),
+    });
+  }
 }
 
 export async function applyPersonalDataSchema(): Promise<void> {
@@ -317,12 +613,16 @@ export async function applyPersonalDataSchema(): Promise<void> {
             accountability: "none",
             icon: definition.icon,
             note: definition.note,
+            singleton: definition.singleton ?? false,
+            display_template: definition.displayTemplate ?? null,
+            sort_field: definition.sortField ?? null,
           },
           schema: {},
           fields: [primaryKey, ...remainingFields],
         }),
       });
       existingCollections.add(definition.collection);
+      await linkFileFields(definition);
       continue;
     }
 
@@ -355,6 +655,10 @@ export async function applyPersonalDataSchema(): Promise<void> {
         );
       }
     }
+  }
+
+  for (const definition of PERSONAL_DATA_SCHEMA) {
+    await linkFileFields(definition);
   }
 
   await directus.upsertMany(
