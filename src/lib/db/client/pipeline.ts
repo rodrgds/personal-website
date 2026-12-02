@@ -112,6 +112,15 @@ const COMMAND_TABLE = {
     usage: "TIMELINE(label, start, end[, colour])",
     info: "One bar per row from start to end on one time axis. A NULL end means still going. Bars share a colour when the colour column matches.",
   },
+  TREE: {
+    columns: 3,
+    numbers: 0,
+    optionalNumbers: 0,
+    optionalColumns: 2,
+    renders: true,
+    usage: "TREE(id, parent, label[, note[, link]])",
+    info: "Rows nested under the row their parent column names, in row order. Rows whose parent is NULL or missing are the roots.",
+  },
   GALLERY: {
     columns: 2,
     numbers: 0,

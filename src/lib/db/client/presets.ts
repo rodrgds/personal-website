@@ -63,9 +63,24 @@ ORDER BY rating DESC, sort
       },
       {
         label: "Uses tree",
-        sql: `SELECT id, name, parent, section, description
-FROM uses
-ORDER BY section, sort`,
+        sql: `-- Sections and Free/Paid/Selfhosted become nodes of their own.
+WITH nodes AS (
+  SELECT section AS id, NULL AS parent, section AS name,
+    NULL AS description, NULL AS url, min(sort) AS sort
+  FROM uses GROUP BY section
+  UNION ALL
+  SELECT section || '/' || subsection, section, subsection,
+    NULL, NULL, min(sort)
+  FROM uses WHERE subsection IS NOT NULL GROUP BY section, subsection
+  UNION ALL
+  SELECT id, coalesce(parent, section || coalesce('/' || subsection, '')),
+    name, description, url, sort
+  FROM uses
+)
+SELECT id, parent, name, description, url
+FROM nodes
+ORDER BY sort
+|> TREE(id, parent, name, description, url)`,
       },
     ],
   },

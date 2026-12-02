@@ -582,6 +582,55 @@ import Footer from "../../components/common/Footer.astro";
           hsl(var(--h) calc(var(--sat, 1) * 65%) 55% / 0.15)
         );
       }
+      /* Tree: nested lists joined by branch lines. */
+      .db-tree,
+      .db-tree ul {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+      }
+      .db-tree {
+        font-size: 0.92rem;
+        line-height: 1.6;
+      }
+      .db-tree > li {
+        margin-top: 0.4rem;
+        font-weight: 600;
+      }
+      .db-tree ul {
+        font-weight: 400;
+      }
+      .db-tree ul li {
+        position: relative;
+        padding-left: 1.3rem;
+      }
+      .db-tree li > ul {
+        margin-left: 0.35rem;
+      }
+      .db-tree ul li::before {
+        content: "";
+        position: absolute;
+        left: 0;
+        top: 0;
+        bottom: 0;
+        border-left: 1px solid color-mix(in srgb, CanvasText 30%, transparent);
+      }
+      .db-tree ul li:last-child::before {
+        bottom: auto;
+        height: 0.8em;
+      }
+      .db-tree ul li::after {
+        content: "";
+        position: absolute;
+        left: 0;
+        top: 0.8em;
+        width: 0.9rem;
+        border-top: 1px solid color-mix(in srgb, CanvasText 30%, transparent);
+      }
+      .db-tree .note {
+        opacity: 0.65;
+        font-size: 0.85em;
+      }
       .db-groups {
         margin: 0 0 0.5rem;
       }

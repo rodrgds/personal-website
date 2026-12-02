@@ -1080,6 +1080,57 @@ function renderTimeline(result: QueryResult, stage: Stage): HTMLElement {
   );
 }
 
+function renderTree(result: QueryResult, stage: Stage): HTMLElement {
+  const [ii, pi, li] = stage.args
+    .slice(0, 3)
+    .map((arg) => columnIndex(result, arg));
+  const ni = stage.args[3] ? columnIndex(result, stage.args[3]) : -1;
+  const ui = stage.args[4] ? columnIndex(result, stage.args[4]) : -1;
+  const nodes = result.rows.map((row) => ({
+    id: cellText(row[ii ?? 0]),
+    parent: cellText(row[pi ?? 0]),
+    label: cellText(row[li ?? 0]),
+    note: ni >= 0 ? cellText(row[ni]) : "",
+    link: ui >= 0 ? cellText(row[ui]) : "",
+  }));
+  const ids = new Set(nodes.map((node) => node.id));
+  const children = new Map<string, typeof nodes>();
+  for (const node of nodes) {
+    const key = node.parent !== "" && ids.has(node.parent) ? node.parent : "";
+    children.set(key, [...(children.get(key) ?? []), node]);
+  }
+  // Each row is drawn once, so a parent loop cannot recurse forever.
+  const drawn = new Set<string>();
+  const branch = (parent: string): HTMLUListElement => {
+    const list = el("ul");
+    for (const node of children.get(parent) ?? []) {
+      if (drawn.has(node.id)) continue;
+      drawn.add(node.id);
+      const label = /^(https?:\/\/|\/)\S+$/.test(node.link)
+        ? el("a", { href: node.link, rel: "noopener" }, node.label)
+        : el("span", {}, node.label);
+      const item = el("li", {}, label);
+      if (node.note)
+        item.append(el("span", { class: "note" }, ` ${node.note}`));
+      if (children.has(node.id)) item.append(branch(node.id));
+      list.append(item);
+    }
+    return list;
+  };
+  const tree = branch("");
+  tree.className = "db-tree";
+  return el(
+    "div",
+    { class: "db-chart" },
+    tree,
+    el(
+      "p",
+      { class: "axis" },
+      `${drawn.size} rows, each under the row its ${stage.args[1]} names.`,
+    ),
+  );
+}
+
 const FULL_BY_DEFAULT = new Set(["TABLE", "CALENDAR", "TIMELINE"]);
 
 export interface RenderOptions {
@@ -1128,6 +1179,7 @@ export function render(
     out.append(renderHeatmap(capped, display));
   else if (name === "TIMELINE" && display)
     out.append(renderTimeline(capped, display));
+  else if (name === "TREE" && display) out.append(renderTree(capped, display));
   else out.append(renderTable(capped, options.hints, batch));
   return out;
 }
