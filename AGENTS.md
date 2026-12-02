@@ -143,9 +143,9 @@ Directus returns booleans as `0`/`1`: read them with `isTrue()` from
   (served at `/db/rgo.sqlite`, rebuilt at most every ten minutes). Only the
   tables and columns in `src/lib/db/schema.ts` are public; add new public
   data there, never by exposing Directus' own database.
-- `/cv`, `/uses` and `/faves` are each one query over `rgo.sqlite`, shown
-  above the result (`QueryBlock.astro`, with a "Run it in /db" link), so the
-  page and /db never disagree. Change what a page shows by changing its SQL;
+- `/cv`, `/uses` and `/faves` are each one query over `rgo.sqlite`, not
+  printed on the page but linked ("Run it in /db", `QueryBlock.astro`), so
+  the page and /db never disagree. Change what a page shows by changing its SQL;
   add any column it needs to `src/lib/db/schema.ts` first. Entry pages
   (`/cv/<id>`) still read Directus.
 - /db draws the schema from `rgo.sqlite` itself: `REFERENCES` in
