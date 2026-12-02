@@ -5,13 +5,13 @@ import { renderMuscles } from "./muscles";
 import { COMMANDS } from "./pipeline";
 import type { Stage } from "./pipeline";
 import type { QueryResult } from "./database";
-import { hueOf, linkQuery } from "./hints";
-import type { ColumnHint, Link } from "./hints";
+import { COLOURS, colourOf, linkQuery, paint } from "./hints";
+import type { Colour, ColumnHint, Link } from "./hints";
 import { isJsonNumber, isJsonObject, isJsonString } from "../../json";
 import type { JsonValue } from "../../json";
 
-/** Rows per page when the query sets no LIMIT of its own. */
-const DEFAULT_PAGE = 30;
+/** Rows the results table adds at a time as it scrolls. */
+const BATCH = 50;
 
 function levelOf(value: number, quartiles: number[]): number {
   if (value <= 0) return 0;
@@ -53,7 +53,7 @@ function chip(text: string, href?: string): HTMLElement {
   const node = href
     ? el("a", { class: "chip", href, title: `Show ${text}` }, text)
     : el("span", { class: "chip" }, text);
-  node.style.setProperty("--h", String(hueOf(text)));
+  paint(node, colourOf(text));
   return node;
 }
 
@@ -263,12 +263,13 @@ function renderRecord(result: QueryResult, hints: ColumnHint[]): HTMLElement {
 }
 
 /**
- * The results table, a page at a time. `pageSize` 0 shows every row.
+ * The results table. It scrolls inside its own box and adds `batch` more
+ * rows whenever the end of what is shown scrolls into view.
  */
 function renderTable(
   result: QueryResult,
   hints: ColumnHint[],
-  pageSize: number,
+  batch: number,
 ): HTMLElement {
   if (result.rows.length === 1 && result.columns.length >= 5)
     return renderRecord(result, hints);
@@ -283,44 +284,41 @@ function renderTable(
   table.append(el("thead", {}, head));
   const body = el("tbody");
   table.append(body);
-  wrap.append(table);
+  // An empty line after the rows: seeing it loads the next batch.
+  const sentinel = el("div", { class: "db-more", "aria-hidden": "true" });
+  wrap.append(table, sentinel);
   const total = result.rows.length;
-  const size = pageSize > 0 ? pageSize : total;
-  const pages = Math.max(1, Math.ceil(total / size));
-  const pager = el("p", { class: "db-pager" });
-  const first = el("button", { type: "button", title: "First page" }, "\u00ab");
-  const prev = el("button", { type: "button" }, "\u2039 Prev");
-  const next = el("button", { type: "button" }, "Next \u203a");
-  const last = el("button", { type: "button", title: "Last page" }, "\u00bb");
-  const where = el("span");
-  pager.append(first, " ", prev, " ", where, " ", next, " ", last);
-  let page = 0;
-  const show = (to: number): void => {
-    page = Math.min(pages - 1, Math.max(0, to));
-    const from = page * size;
-    const end = Math.min(total, from + size);
-    body.replaceChildren(
-      ...result.rows.slice(from, end).map((row) => {
-        const tr = el("tr");
-        result.columns.forEach((_, index) =>
-          tr.append(cell(row[index], hints[index])),
-        );
-        return tr;
-      }),
-    );
-    where.textContent = `${(from + 1).toLocaleString("en")}\u2013${end.toLocaleString("en")} of ${total.toLocaleString("en")}`;
-    first.disabled = prev.disabled = page === 0;
-    next.disabled = last.disabled = page === pages - 1;
-    wrap.scrollTop = 0;
+  const count = el("p", { class: "db-count" });
+  let shown = 0;
+  const more = (): void => {
+    const end = Math.min(total, shown + batch);
+    for (const row of result.rows.slice(shown, end)) {
+      const tr = el("tr");
+      result.columns.forEach((_, index) =>
+        tr.append(cell(row[index], hints[index])),
+      );
+      body.append(tr);
+    }
+    shown = end;
+    count.textContent =
+      shown < total
+        ? `${shown.toLocaleString("en")} of ${total.toLocaleString("en")} rows; scroll the table for more.`
+        : "";
+    if (shown >= total) {
+      observer.disconnect();
+      sentinel.remove();
+    }
   };
-  first.addEventListener("click", () => show(0));
-  prev.addEventListener("click", () => show(page - 1));
-  next.addEventListener("click", () => show(page + 1));
-  last.addEventListener("click", () => show(pages - 1));
-  show(0);
-  const container = el("div");
-  container.append(wrap);
-  if (pages > 1) container.append(pager);
+  const observer = new IntersectionObserver(
+    (entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) more();
+    },
+    { root: wrap, rootMargin: "0px 0px 400px 0px" },
+  );
+  more();
+  if (shown < total) observer.observe(sentinel);
+  const container = el("div", { class: "db-tablebox" });
+  container.append(wrap, count);
   return container;
 }
 
@@ -772,19 +770,19 @@ function renderMusclesStage(result: QueryResult, stage: Stage): HTMLElement {
     const key = cellText(row[mi]);
     values.set(key, (values.get(key) ?? 0) + num(row[vi]));
   }
-  return renderMuscles(values);
+  return renderMuscles(values, stage.args[1] ?? "");
 }
 
 /**
- * Distinct colours for the categories of one chart: hues spread evenly,
- * so neighbours never look alike the way hashed hues sometimes do.
+ * Distinct colours for the categories of one chart, in palette order,
+ * so two categories never share one the way hashed hues can.
  */
-function palette(labels: string[]): Map<string, number> {
+function palette(labels: string[]): Map<string, Colour> {
   const unique = [...new Set(labels)];
   return new Map(
     unique.map((label, i) => [
       label,
-      Math.round((210 + (i * 360) / unique.length) % 360),
+      COLOURS[i % COLOURS.length] ?? { hue: 215, sat: 1 },
     ]),
   );
 }
@@ -817,10 +815,10 @@ function renderPie(result: QueryResult, stage: Stage): HTMLElement {
   });
   const legend = el("ul", { class: "db-legend-list" });
   let offset = 25; // Start at the top.
-  const hues = palette(parts.map((part) => part.label));
+  const colours = palette(parts.map((part) => part.label));
   for (const part of parts) {
     const share = total > 0 ? (part.value / total) * 100 : 0;
-    const hue = String(hues.get(part.label) ?? 0);
+    const colour = colours.get(part.label) ?? { hue: 215, sat: 1 };
     const arc = svg("circle", {
       cx: 21,
       cy: 21,
@@ -831,14 +829,14 @@ function renderPie(result: QueryResult, stage: Stage): HTMLElement {
       "stroke-dashoffset": offset,
       class: "db-slice",
     });
-    arc.style.setProperty("--h", hue);
+    paint(arc, colour);
     arc.append(
       svg("title", {}, `${part.label}: ${part.value} (${share.toFixed(1)}%)`),
     );
     ring.append(arc);
     offset -= share;
     const swatch = el("i");
-    swatch.style.setProperty("--h", hue);
+    paint(swatch, colour);
     legend.append(
       el(
         "li",
@@ -969,7 +967,7 @@ function renderHeatmap(result: QueryResult, stage: Stage): HTMLElement {
       const value = values.get(`${x}\u0000${y}`) ?? 0;
       const box = el("span", {
         class: "db-heat-cell",
-        title: `${y}, ${x}: ${value.toLocaleString("en")}`,
+        "data-tip": `${y}, ${x}: ${value.toLocaleString("en")}`,
       });
       box.style.setProperty("--v", max > 0 ? (value / max).toFixed(3) : "0");
       grid.append(box);
@@ -1023,8 +1021,8 @@ function renderTimeline(result: QueryResult, stage: Stage): HTMLElement {
         start,
         end: Math.max(start, end),
         ongoing,
-        from: cellText(row[si]),
-        to: ongoing ? "now" : endText,
+        from: readableDate(cellText(row[si])) ?? cellText(row[si]),
+        to: ongoing ? "now" : (readableDate(endText) ?? endText),
       };
     })
     .filter((span) => Number.isFinite(span.start) && Number.isFinite(span.end));
@@ -1042,15 +1040,15 @@ function renderTimeline(result: QueryResult, stage: Stage): HTMLElement {
     label.style.left = `${at(Date.UTC(year, 0, 1))}%`;
     axis.append(label);
   }
-  const hues = palette(spans.map((span) => span.group));
+  const colours = palette(spans.map((span) => span.group));
   for (const span of spans) {
     const bar = el("span", {
       class: span.ongoing ? "db-span ongoing" : "db-span",
-      title: `${span.label}: ${span.from} to ${span.to}`,
+      "data-tip": `${span.label}: ${span.from} to ${span.to}`,
     });
     bar.style.left = `${at(span.start)}%`;
     bar.style.width = `max(4px, ${at(span.end) - at(span.start)}%)`;
-    bar.style.setProperty("--h", String(hues.get(span.group) ?? 0));
+    paint(bar, colours.get(span.group) ?? { hue: 215, sat: 1 });
     list.append(
       el("span", { class: "label", title: span.label }, span.label),
       el("span", { class: "track" }, bar),
@@ -1062,9 +1060,9 @@ function renderTimeline(result: QueryResult, stage: Stage): HTMLElement {
     ? el(
         "p",
         { class: "db-groups" },
-        ...[...hues].flatMap(([group, hue]) => {
+        ...[...colours].flatMap(([group, colour]) => {
           const key = chip(group);
-          key.style.setProperty("--h", String(hue));
+          paint(key, colour);
           return [key, " "];
         }),
       )
@@ -1082,10 +1080,10 @@ function renderTimeline(result: QueryResult, stage: Stage): HTMLElement {
   );
 }
 
+const FULL_BY_DEFAULT = new Set(["TABLE", "CALENDAR", "TIMELINE"]);
+
 export interface RenderOptions {
   hints: ColumnHint[];
-  /** The query sets its own row count, so show every row. */
-  limited: boolean;
 }
 
 export function render(
@@ -1100,12 +1098,17 @@ export function render(
   const capped = limit
     ? { ...result, rows: result.rows.slice(0, Number(limit.args[0])) }
     : result;
-  const size = paginate
-    ? Math.max(1, Number(paginate.args[0]))
-    : limit || options.limited
-      ? 0
-      : DEFAULT_PAGE;
+  const batch = paginate ? Math.max(1, Number(paginate.args[0])) : BATCH;
   const name = display?.name ?? "TABLE";
+  // Tables, calendars and timelines reach past the text column unless
+  // WIDTH(text) says otherwise; other charts stay in it unless WIDTH(full).
+  const width = stages.find((stage) => stage.name === "WIDTH");
+  const record =
+    name === "TABLE" && capped.rows.length === 1 && capped.columns.length >= 5;
+  const full = width
+    ? (width.args[0]?.toLowerCase() ?? "full") === "full"
+    : FULL_BY_DEFAULT.has(name) && !record;
+  if (full) out.classList.add("db-full");
   if (result.rows.length === 0) {
     out.append(el("p", {}, "No rows."));
   } else if (name === "BAR" && display) out.append(renderBar(capped, display));
@@ -1125,6 +1128,6 @@ export function render(
     out.append(renderHeatmap(capped, display));
   else if (name === "TIMELINE" && display)
     out.append(renderTimeline(capped, display));
-  else out.append(renderTable(capped, options.hints, size));
+  else out.append(renderTable(capped, options.hints, batch));
   return out;
 }

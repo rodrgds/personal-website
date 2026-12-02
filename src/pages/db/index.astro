@@ -83,13 +83,16 @@ import Footer from "../../components/common/Footer.astro";
       .erd {
         margin-inline: calc(50% - min(48vw, 38rem));
       }
-      /* As wide as its columns need, up to the wide width, centred on the
-         text column. */
-      .out .db-table,
-      .out .db-cal {
+      /* Full width (WIDTH(full), the default for tables, calendars and
+         timelines): reach past the text column, centred on it. Tables are
+         only as wide as their columns need. */
+      .out .db-full > * {
         position: relative;
         left: 50%;
         translate: -50%;
+        width: min(96vw, 76rem);
+      }
+      .out .db-full > .db-tablebox {
         width: max-content;
         min-width: 100%;
         max-width: min(96vw, 76rem);
@@ -400,8 +403,14 @@ import Footer from "../../components/common/Footer.astro";
         line-height: 1.6;
         white-space: nowrap;
         text-decoration: none;
-        background: light-dark(hsl(var(--h) 80% 91%), hsl(var(--h) 35% 24%));
-        color: light-dark(hsl(var(--h) 65% 26%), hsl(var(--h) 85% 84%));
+        background: light-dark(
+          hsl(var(--h) calc(var(--sat, 1) * 80%) 91%),
+          hsl(var(--h) calc(var(--sat, 1) * 35%) 24%)
+        );
+        color: light-dark(
+          hsl(var(--h) calc(var(--sat, 1) * 65%) 26%),
+          hsl(var(--h) calc(var(--sat, 1) * 85%) 84%)
+        );
       }
       a.chip:hover {
         text-decoration: underline;
@@ -438,13 +447,33 @@ import Footer from "../../components/common/Footer.astro";
       .out .db-record td {
         white-space: normal;
       }
-      .db-pager {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        gap: 0.4rem;
-        font-size: 0.85rem;
-        font-variant-numeric: tabular-nums;
+      .db-tip {
+        position: fixed;
+        top: 0;
+        left: 0;
+        z-index: 10;
+        pointer-events: none;
+        padding: 0.2rem 0.5rem;
+        border-radius: 4px;
+        font-size: 0.8rem;
+        white-space: nowrap;
+        background: light-dark(#18181b, #f4f4f5);
+        color: light-dark(#f4f4f5, #18181b);
+      }
+      .db-tip[hidden] {
+        display: none;
+      }
+      .db-more {
+        height: 1px;
+      }
+      .db-count {
+        margin: 0.3rem 0 0;
+        font-size: 0.8rem;
+        opacity: 0.7;
+        text-align: center;
+      }
+      .db-count:empty {
+        display: none;
       }
       /* Pie: a donut with its legend beside it. */
       .db-pie-wrap {
@@ -458,7 +487,7 @@ import Footer from "../../components/common/Footer.astro";
         height: 12rem;
       }
       .db-slice {
-        stroke: hsl(var(--h) 65% 55%);
+        stroke: hsl(var(--h) calc(var(--sat, 1) * 65%) 55%);
       }
       .db-slice:hover {
         stroke-width: 8.5;
@@ -484,7 +513,7 @@ import Footer from "../../components/common/Footer.astro";
         width: 0.8rem;
         height: 0.8rem;
         border-radius: 2px;
-        background: hsl(var(--h) 65% 55%);
+        background: hsl(var(--h) calc(var(--sat, 1) * 65%) 55%);
       }
       .db-hist rect {
         fill: var(--accent);
@@ -543,14 +572,14 @@ import Footer from "../../components/common/Footer.astro";
         top: 0;
         bottom: 0;
         border-radius: 3px;
-        background: hsl(var(--h) 65% 55%);
+        background: hsl(var(--h) calc(var(--sat, 1) * 65%) 55%);
       }
       .db-span.ongoing {
         border-radius: 3px 0 0 3px;
         background: linear-gradient(
           to right,
-          hsl(var(--h) 65% 55%) 80%,
-          hsl(var(--h) 65% 55% / 0.15)
+          hsl(var(--h) calc(var(--sat, 1) * 65%) 55%) 80%,
+          hsl(var(--h) calc(var(--sat, 1) * 65%) 55% / 0.15)
         );
       }
       .db-groups {

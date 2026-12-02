@@ -8,7 +8,7 @@ import { isJsonObject, isJsonString } from "../../json";
 import type { JsonValue } from "../../json";
 import { el } from "./dom";
 import { createEditor } from "./editor";
-import { columnHints, enumColumns, hasLimit } from "./hints";
+import { columnHints, enumColumns } from "./hints";
 import { PRESET_GROUPS, PRESETS } from "./presets";
 import { render } from "./render";
 import { buildSchemaDiagram } from "./schema-view";
@@ -125,9 +125,14 @@ async function start(): Promise<void> {
       output.append(
         render(result, analysis.pipeline.stages, {
           hints: columnHints(result, sql, tables, enums),
-          limited: hasLimit(sql),
         }),
       );
+      for (const title of output.querySelectorAll("svg title")) {
+        const text = title.textContent ?? "";
+        title.parentElement?.setAttribute("data-tip", text);
+        title.parentElement?.setAttribute("aria-label", text);
+        title.remove();
+      }
       status.textContent = `${result.rows.length} rows, ${result.ms.toFixed(0)} ms`;
     } catch (error) {
       errors.append(
@@ -136,6 +141,34 @@ async function start(): Promise<void> {
       status.textContent = "Failed.";
     }
   }
+
+  // Chart hovers: SVG <title> tooltips come late or not at all in some
+  // browsers, so their text moves to data-tip and shows at once.
+  const tip = el("div", { class: "db-tip", role: "tooltip" });
+  tip.hidden = true;
+  document.body.append(tip);
+  output.addEventListener("pointermove", (event) => {
+    const node =
+      event.target instanceof Element
+        ? event.target.closest("[data-tip]")
+        : null;
+    const text = node?.getAttribute("data-tip");
+    if (!text) {
+      tip.hidden = true;
+      return;
+    }
+    tip.textContent = text;
+    tip.hidden = false;
+    const x = Math.min(event.clientX + 14, innerWidth - tip.offsetWidth - 8);
+    const y =
+      event.clientY + 18 + tip.offsetHeight > innerHeight
+        ? event.clientY - tip.offsetHeight - 10
+        : event.clientY + 18;
+    tip.style.translate = `${x}px ${y}px`;
+  });
+  output.addEventListener("pointerleave", () => {
+    tip.hidden = true;
+  });
 
   byId("run").addEventListener("click", run);
   const presets = byId("presets");

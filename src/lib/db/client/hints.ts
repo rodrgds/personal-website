@@ -59,25 +59,6 @@ export function enumColumns(db: Database, tables: TableInfo[]): Set<string> {
   );
 }
 
-/** Text with string literals and bracketed parts (subqueries) removed. */
-function topLevel(sql: string): string {
-  let text = sql
-    .replace(/'(?:[^']|'')*'/g, "''")
-    .replace(/--[^\n]*/g, "")
-    .replace(/\/\*[\s\S]*?\*\//g, "");
-  let previous = "";
-  while (previous !== text) {
-    previous = text;
-    text = text.replace(/\([^()]*\)/g, "()");
-  }
-  return text;
-}
-
-/** Whether the query sets its own row count with a top-level LIMIT. */
-export function hasLimit(sql: string): boolean {
-  return /\blimit\b/i.test(topLevel(sql));
-}
-
 /** Text values: sql.js gives numbers, text, bytes or null. */
 function isText(value: SqlValue): value is string {
   return (
@@ -127,12 +108,39 @@ export function linkQuery(link: Link, value: string): string {
   return `SELECT * FROM ${link.table} WHERE ${link.column} = '${value.replaceAll("'", "''")}'`;
 }
 
-/** A stable hue for a value, so the same word is always the same colour. */
-export function hueOf(text: string): number {
+/** A palette colour: a hue, and how saturated it is (1 full, 0 grey). */
+export interface Colour {
+  hue: number;
+  sat: number;
+}
+
+/**
+ * The colours chips and charts use: blue, orange, green, red, dark yellow,
+ * teal, slate and olive. No pinks or purples.
+ */
+export const COLOURS: Colour[] = [
+  { hue: 215, sat: 1 },
+  { hue: 28, sat: 1 },
+  { hue: 140, sat: 1 },
+  { hue: 0, sat: 1 },
+  { hue: 45, sat: 1 },
+  { hue: 185, sat: 1 },
+  { hue: 215, sat: 0.18 },
+  { hue: 80, sat: 1 },
+];
+
+/** A stable colour for a value, so the same word is always the same colour. */
+export function colourOf(text: string): Colour {
   let hash = 2166136261;
   for (let i = 0; i < text.length; i++) {
     hash ^= text.charCodeAt(i);
     hash = Math.imul(hash, 16777619);
   }
-  return Math.round(((hash >>> 0) * 137.508) % 360);
+  return COLOURS[(hash >>> 0) % COLOURS.length] ?? { hue: 215, sat: 1 };
+}
+
+/** Sets the CSS variables the chip and chart styles colour themselves by. */
+export function paint(node: HTMLElement | SVGElement, colour: Colour): void {
+  node.style.setProperty("--h", String(colour.hue));
+  node.style.setProperty("--sat", String(colour.sat));
 }

@@ -136,13 +136,22 @@ const COMMAND_TABLE = {
     usage: "LIMIT(n)",
     info: "Show only the first n rows.",
   },
+  WIDTH: {
+    columns: 0,
+    numbers: 0,
+    optionalNumbers: 0,
+    options: ["full", "text"],
+    renders: false,
+    usage: "WIDTH(full|text)",
+    info: "full reaches past the text column, text keeps to it. Tables, calendars and timelines are full by default, other charts text.",
+  },
   PAGINATE: {
     columns: 0,
     numbers: 1,
     optionalNumbers: 0,
     renders: false,
     usage: "PAGINATE(n)",
-    info: "Show n rows a page. Tables without a LIMIT show 30 a page.",
+    info: "Load n rows at a time as the table scrolls (50 by default).",
   },
 } satisfies Record<string, CommandInfo>;
 

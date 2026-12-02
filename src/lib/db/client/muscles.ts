@@ -30,7 +30,10 @@ function groupFor(regionId: string): string | null {
   return null;
 }
 
-export function renderMuscles(values: Map<string, number>): HTMLElement {
+export function renderMuscles(
+  values: Map<string, number>,
+  unit: string,
+): HTMLElement {
   const max = Math.max(0, ...values.values());
   const wrap = document.createElement("div");
   wrap.className = "db-muscles";
@@ -60,7 +63,15 @@ export function renderMuscles(values: Map<string, number>): HTMLElement {
         "stroke-opacity": 0.35,
         "stroke-width": 0.15,
       });
-      path.append(svg("title", {}, `${group ?? region.name}: ${value}`));
+      path.append(
+        svg(
+          "title",
+          {},
+          group
+            ? `${group.replaceAll("_", " ")}: ${value.toLocaleString("en")} ${unit}`
+            : `${region.name}: not tracked`,
+        ),
+      );
       root.append(path);
     }
     figure.append(
