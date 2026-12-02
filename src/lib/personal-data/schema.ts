@@ -12,7 +12,13 @@ type DirectusFieldOptions = {
   hidden?: boolean;
   readonly?: boolean;
   special?: string[];
-  options?: { choices: { text: string; value: string }[] };
+  options?: { [key: string]: JsonValue };
+  /** "half" puts two fields side by side in the edit form. */
+  width?: "half" | "full";
+  /** Help shown under the field. */
+  note?: string;
+  /** Rules on the item's other values, e.g. hide a field for some kinds. */
+  conditions?: JsonValue[];
 };
 
 type DirectusFieldSchema = {
@@ -43,6 +49,34 @@ interface CollectionDefinition {
   /** Field Directus uses for drag-and-drop ordering. */
   sortField?: string;
 }
+
+/**
+ * Sidebar folders: what Rodrigo edits, in this order, open; everything the
+ * sync jobs fill goes in a folded "synced" folder.
+ */
+const CONTENT = [
+  "posts",
+  "cv_entries",
+  "uses",
+  "faves",
+  "homepage",
+  "pages",
+  "socials",
+];
+const FOLDERS = [
+  {
+    collection: "content",
+    icon: "edit_note",
+    note: "What the site shows. Edit and add here.",
+    collapse: "open",
+  },
+  {
+    collection: "synced",
+    icon: "sync",
+    note: "Filled by the sync jobs and webhooks. No need to edit.",
+    collapse: "closed",
+  },
+];
 
 function primaryString(field = "id", maxLength = 128): FieldDefinition {
   return {
@@ -112,7 +146,12 @@ function primarySlug(field = "id", maxLength = 128): FieldDefinition {
   return {
     field,
     type: "string",
-    meta: { interface: "input", required: true },
+    meta: {
+      interface: "input",
+      required: true,
+      options: { slug: true },
+      note: "Lowercase words joined by dashes. It is the page's address.",
+    },
     schema: {
       is_primary_key: true,
       is_nullable: false,
@@ -139,6 +178,29 @@ const tags = (name: string): FieldDefinition =>
 
 /** A JSON array of strings or objects, edited as code. */
 const list = (name: string): FieldDefinition => field(name, "json");
+
+/** The same field with extra form settings (width, note, conditions). */
+function form(
+  definition: FieldDefinition,
+  meta: DirectusFieldOptions,
+): FieldDefinition {
+  return { ...definition, meta: { ...definition.meta, ...meta } };
+}
+
+const half = (definition: FieldDefinition, note?: string): FieldDefinition =>
+  form(definition, { width: "half", ...(note && { note }) });
+
+/** Shown only when `kind` is one of these (CV entries, faves). */
+const onlyFor = (...kinds: string[]): DirectusFieldOptions => ({
+  conditions: [
+    {
+      name: `Only for ${kinds.join(", ")}`,
+      rule: { kind: { _nin: kinds } },
+      hidden: true,
+      options: {},
+    },
+  ],
+});
 
 const dateCreated = field("date_created", "timestamp", {
   hidden: true,
@@ -389,23 +451,31 @@ export const PERSONAL_DATA_SCHEMA: CollectionDefinition[] = [
     note: "Writings at /posts/<id>. Only published posts show.",
     displayTemplate: "{{title}}",
     fields: [
-      primarySlug("id"),
-      field("status", "string", {
-        required: true,
-        indexed: true,
-        interface: "select-dropdown",
-        choices: ["draft", "published", "unlisted"],
-        defaultValue: "draft",
-        maxLength: 16,
+      form(field("title", "string", { required: true }), { width: "full" }),
+      half(primarySlug("id"), "The address: /posts/<id>."),
+      half(
+        field("status", "string", {
+          required: true,
+          indexed: true,
+          interface: "select-dropdown",
+          choices: ["draft", "published", "unlisted"],
+          defaultValue: "draft",
+          maxLength: 16,
+        }),
+        "Only published posts are listed; unlisted ones open by link.",
+      ),
+      form(field("description", "text", { required: true }), {
+        note: "One or two sentences for the list, RSS and link previews.",
       }),
-      field("title", "string", { required: true }),
-      field("description", "text", { required: true }),
-      field("published_at", "date", { required: true, indexed: true }),
-      field("updated_at", "date"),
-      tags("tags"),
-      file("cover_image"),
-      field("katex", "boolean", { required: true, defaultValue: false }),
+      half(field("published_at", "date", { required: true, indexed: true })),
+      half(field("updated_at", "date")),
+      half(tags("tags")),
+      half(file("cover_image")),
       markdown("body", true),
+      half(
+        field("katex", "boolean", { required: true, defaultValue: false }),
+        "Turn on for $math$ in the body.",
+      ),
       dateCreated,
       dateUpdated,
     ],
@@ -416,13 +486,13 @@ export const PERSONAL_DATA_SCHEMA: CollectionDefinition[] = [
     note: "Prose pages such as /about.",
     displayTemplate: "{{title}}",
     fields: [
-      primarySlug("id", 64),
-      field("title", "string", { required: true }),
+      half(primarySlug("id", 64)),
+      half(field("title", "string", { required: true })),
       field("description", "text"),
-      file("image"),
-      field("image_alt", "string"),
-      field("image_caption", "string"),
       markdown("body", true),
+      half(file("image"), "Optional picture above the text."),
+      half(field("image_alt", "string")),
+      field("image_caption", "string"),
       dateUpdated,
     ],
   },
@@ -432,48 +502,157 @@ export const PERSONAL_DATA_SCHEMA: CollectionDefinition[] = [
     note: "Every CV entry. /cv, /cv/<id> and the PDF read from here.",
     displayTemplate: "{{logo.$thumbnail}} {{name}} ({{kind}})",
     fields: [
-      primarySlug("id"),
-      field("kind", "string", {
-        required: true,
-        indexed: true,
-        interface: "select-dropdown",
-        choices: [
-          "experience",
-          "project",
-          "education",
-          "certification",
-          "honor",
-        ],
-        maxLength: 16,
+      half(
+        field("kind", "string", {
+          required: true,
+          indexed: true,
+          interface: "select-dropdown",
+          choices: [
+            "experience",
+            "project",
+            "education",
+            "certification",
+            "honor",
+          ],
+          maxLength: 16,
+        }),
+        "Pick this first: the form shows the fields that kind uses.",
+      ),
+      half(primarySlug("id"), "The address: /cv/<id>."),
+      half(
+        field("name", "string", { required: true }),
+        "Company, project, school, certificate or award.",
+      ),
+      half(field("short", "string"), "A shorter name for crowded rows."),
+      form(field("tagline", "string"), {
+        note: "One line on what it is.",
+        ...onlyFor("project"),
       }),
-      field("name", "string", { required: true }),
-      field("short", "string"),
-      field("tagline", "string"),
-      field("role", "string"),
-      field("area", "string"),
-      field("org", "string"),
-      field("org_short", "string"),
-      field("employment_type", "string", { maxLength: 24 }),
-      field("category", "string", { maxLength: 24 }),
-      field("status", "string", { maxLength: 16 }),
-      field("location", "string"),
-      field("start_date", "string", { required: true, maxLength: 10 }),
-      field("end_date", "string", { maxLength: 10 }),
-      field("grade", "string"),
-      field("grade_note", "string"),
-      field("association", "string"),
-      field("url", "text"),
-      field("repo", "string"),
-      field("demo_video", "text"),
-      file("logo"),
-      field("logo_size", "float"),
-      file("image"),
-      file("cover"),
-      field("featured", "boolean", { required: true, defaultValue: false }),
-      tags("tags"),
-      list("bullets"),
-      tags("activities"),
-      tags("related"),
+      form(field("role", "string"), {
+        width: "half",
+        note: "Job title, degree, or your role on the project.",
+        ...onlyFor("experience", "project", "education"),
+      }),
+      form(field("area", "string"), {
+        width: "half",
+        note: "Field of study.",
+        ...onlyFor("education"),
+      }),
+      form(field("org", "string"), {
+        width: "half",
+        note: "Who issued it.",
+        ...onlyFor("certification", "honor"),
+      }),
+      form(field("org_short", "string"), {
+        width: "half",
+        note: "Short company or issuer name.",
+        ...onlyFor("experience", "certification", "honor"),
+      }),
+      form(
+        field("employment_type", "string", {
+          maxLength: 24,
+          interface: "select-dropdown",
+          choices: [
+            "full-time",
+            "part-time",
+            "internship",
+            "freelance",
+            "contract",
+            "volunteer",
+          ],
+        }),
+        { width: "half", ...onlyFor("experience") },
+      ),
+      form(
+        field("category", "string", {
+          maxLength: 24,
+          interface: "select-dropdown",
+          choices: ["personal", "university"],
+        }),
+        { width: "half", ...onlyFor("project") },
+      ),
+      form(
+        field("status", "string", {
+          maxLength: 16,
+          interface: "select-dropdown",
+          choices: ["active", "wip", "paused", "archived"],
+        }),
+        {
+          width: "half",
+          note: 'Paused projects stay on the CV but leave "now".',
+          ...onlyFor("project"),
+        },
+      ),
+      form(field("location", "string"), {
+        width: "half",
+        ...onlyFor("experience", "education"),
+      }),
+      half(
+        field("start_date", "string", { required: true, maxLength: 10 }),
+        "YYYY-MM. The date itself for certificates and awards.",
+      ),
+      form(field("end_date", "string", { maxLength: 10 }), {
+        width: "half",
+        note: "YYYY-MM. Empty while it is still going.",
+        conditions: [
+          {
+            name: "Awards have one date",
+            rule: { kind: { _eq: "honor" } },
+            hidden: true,
+            options: {},
+          },
+        ],
+      }),
+      form(field("grade", "string"), {
+        width: "half",
+        ...onlyFor("education"),
+      }),
+      form(field("grade_note", "string"), {
+        width: "half",
+        ...onlyFor("education"),
+      }),
+      form(field("association", "string"), {
+        width: "half",
+        note: "The school or team it was with.",
+        ...onlyFor("honor"),
+      }),
+      half(field("url", "text"), "Site, credential or news link."),
+      form(field("repo", "string"), {
+        width: "half",
+        note: "Only for public repositories.",
+        ...onlyFor("project"),
+      }),
+      form(field("demo_video", "text"), {
+        width: "half",
+        ...onlyFor("project"),
+      }),
+      half(file("logo"), "From the Logos folder."),
+      form(field("logo_size", "float"), {
+        width: "half",
+        ...onlyFor("project"),
+      }),
+      half(file("image")),
+      form(file("cover"), {
+        width: "half",
+        note: "The peek picture. Defaults to the body's first image.",
+        ...onlyFor("project"),
+      }),
+      form(
+        field("featured", "boolean", { required: true, defaultValue: false }),
+        {
+          width: "half",
+          ...onlyFor("experience", "project"),
+        },
+      ),
+      half(tags("tags")),
+      form(list("bullets"), {
+        interface: "tags",
+        note: "One line each, for the PDF and the list.",
+      }),
+      form(tags("activities"), { ...onlyFor("education") }),
+      form(tags("related"), {
+        note: "Ids of other CV entries to link.",
+      }),
       markdown("body"),
       dateUpdated,
     ],
@@ -485,35 +664,53 @@ export const PERSONAL_DATA_SCHEMA: CollectionDefinition[] = [
     displayTemplate: "{{image.$thumbnail}} {{title}}",
     sortField: "sort",
     fields: [
-      primarySlug("id"),
-      field("kind", "string", {
-        required: true,
-        indexed: true,
-        interface: "select-dropdown",
-        choices: [
-          "movies",
-          "shows",
-          "podcasts",
-          "books",
-          "blogs",
-          "articles",
-          "videos",
-          "cool",
-        ],
-        maxLength: 16,
+      half(
+        field("kind", "string", {
+          required: true,
+          indexed: true,
+          interface: "select-dropdown",
+          choices: [
+            "movies",
+            "shows",
+            "podcasts",
+            "books",
+            "blogs",
+            "articles",
+            "videos",
+            "cool",
+          ],
+          maxLength: 16,
+        }),
+      ),
+      half(primarySlug("id")),
+      half(field("title", "string", { required: true })),
+      half(field("creator", "string"), "Director, author or channel."),
+      half(field("year", "string", { maxLength: 16 })),
+      half(
+        field("rating", "integer", {
+          required: true,
+          defaultValue: 5,
+          interface: "slider",
+        }),
+      ),
+      half(field("url", "text")),
+      half(file("image"), "Poster or cover. Upload it; no outside links."),
+      half(
+        field("icon", "string", { maxLength: 16 }),
+        "An emoji when there is no picture.",
+      ),
+      form(field("tmdb_id", "integer"), {
+        width: "half",
+        ...onlyFor("movies", "shows"),
       }),
-      field("title", "string", { required: true }),
-      field("creator", "string"),
-      field("year", "string", { maxLength: 16 }),
-      field("rating", "integer", { required: true, defaultValue: 5 }),
-      field("url", "text"),
-      field("tmdb_id", "integer"),
-      field("image_url", "text"),
-      file("image"),
-      field("icon", "string", { maxLength: 16 }),
       field("comment", "text"),
-      tags("categories"),
-      list("favorite_episodes"),
+      half(tags("categories")),
+      form(list("favorite_episodes"), { ...onlyFor("shows") }),
+      form(field("image_url", "text"), {
+        width: "half",
+        hidden: true,
+        note: "Old outside link; image replaces it.",
+      }),
       field("sort", "integer", { hidden: true }),
       dateUpdated,
     ],
@@ -525,15 +722,55 @@ export const PERSONAL_DATA_SCHEMA: CollectionDefinition[] = [
     displayTemplate: "{{logo.$thumbnail}} {{name}}",
     sortField: "sort",
     fields: [
-      primarySlug("id"),
-      field("section", "string", { required: true, indexed: true }),
-      field("subsection", "string"),
-      field("parent", "string", { indexed: true }),
-      field("name", "string", { required: true }),
-      field("url", "text"),
-      field("description", "string"),
-      file("logo"),
-      field("referral", "boolean", { required: true, defaultValue: false }),
+      half(field("name", "string", { required: true })),
+      half(primarySlug("id")),
+      half(
+        field("parent", "string", {
+          indexed: true,
+          interface: "select-dropdown-m2o",
+          special: ["m2o"],
+        }),
+        "The item this sits under. Empty for a top-level item.",
+      ),
+      half(file("logo"), "From the Logos folder."),
+      form(field("section", "string", { indexed: true }), {
+        width: "half",
+        note: "Top-level items only, e.g. Apps/Programs.",
+        conditions: [
+          {
+            name: "Children take their parent's section",
+            rule: { parent: { _nnull: true } },
+            hidden: true,
+            options: {},
+          },
+        ],
+      }),
+      form(field("subsection", "string"), {
+        width: "half",
+        conditions: [
+          {
+            name: "Children take their parent's subsection",
+            rule: { parent: { _nnull: true } },
+            hidden: true,
+            options: {},
+          },
+        ],
+      }),
+      half(field("url", "text")),
+      half(field("description", "string")),
+      half(
+        field("referral", "boolean", { required: true, defaultValue: false }),
+      ),
+      {
+        field: "children",
+        type: "alias",
+        meta: {
+          interface: "list-o2m-tree-view",
+          special: ["o2m"],
+          options: { displayTemplate: "{{name}}" },
+          note: "Drag to reorder or nest. Changes save with this item.",
+        },
+      },
       field("sort", "integer", { hidden: true }),
       dateUpdated,
     ],
@@ -545,12 +782,15 @@ export const PERSONAL_DATA_SCHEMA: CollectionDefinition[] = [
     displayTemplate: "{{logo.$thumbnail}} {{label}}",
     sortField: "sort",
     fields: [
-      primarySlug("id", 32),
-      field("label", "string", { required: true }),
-      field("handle", "string", { required: true }),
-      field("url", "text", { required: true }),
-      file("logo"),
-      field("primary", "boolean", { required: true, defaultValue: false }),
+      half(field("label", "string", { required: true })),
+      half(primarySlug("id", 32)),
+      half(field("handle", "string", { required: true })),
+      half(field("url", "text", { required: true })),
+      half(file("logo")),
+      half(
+        field("primary", "boolean", { required: true, defaultValue: false }),
+        'Shown in the footer; the rest go under "more".',
+      ),
       field("sort", "integer", { hidden: true }),
     ],
   },
@@ -597,6 +837,86 @@ async function linkFileFields(definition: CollectionDefinition): Promise<void> {
   }
 }
 
+/** uses.parent picks another uses row; `children` edits them as a tree. */
+async function linkUsesTree(): Promise<void> {
+  const directus = getPersonalDataDirectus();
+  const relations =
+    await directus.request<RelationMetadata[]>("/relations/uses");
+  if (relations.some((relation) => relation.field === "parent")) return;
+  await directus.request("/relations", {
+    method: "POST",
+    body: JSON.stringify({
+      collection: "uses",
+      field: "parent",
+      related_collection: "uses",
+      meta: { one_field: "children", sort_field: "sort" },
+      // Metadata only: no foreign key, the export checks the tree.
+      schema: null,
+    }),
+  });
+}
+
+/**
+ * Folders, order and form layout. Content collections get their field
+ * settings rewritten from this file, so the edit forms follow it.
+ */
+async function applyLayout(): Promise<void> {
+  const directus = getPersonalDataDirectus();
+  const collections =
+    await directus.request<CollectionMetadata[]>("/collections");
+  const existing = new Set(collections.map((entry) => entry.collection));
+  for (const [index, folder] of FOLDERS.entries()) {
+    const meta = {
+      icon: folder.icon,
+      note: folder.note,
+      collapse: folder.collapse,
+      sort: index + 1,
+    };
+    await (existing.has(folder.collection)
+      ? directus.request(`/collections/${folder.collection}`, {
+          method: "PATCH",
+          body: JSON.stringify({ meta }),
+        })
+      : directus.request("/collections", {
+          method: "POST",
+          body: JSON.stringify({
+            collection: folder.collection,
+            meta,
+            schema: null,
+          }),
+        }));
+  }
+  const synced = PERSONAL_DATA_SCHEMA.filter(
+    (definition) => !CONTENT.includes(definition.collection),
+  );
+  for (const definition of PERSONAL_DATA_SCHEMA) {
+    const content = CONTENT.indexOf(definition.collection);
+    await directus.request(`/collections/${definition.collection}`, {
+      method: "PATCH",
+      body: JSON.stringify({
+        meta: {
+          icon: definition.icon,
+          note: definition.note,
+          display_template: definition.displayTemplate ?? null,
+          sort_field: definition.sortField ?? null,
+          group: content >= 0 ? "content" : "synced",
+          sort: content >= 0 ? content + 1 : synced.indexOf(definition) + 1,
+        },
+      }),
+    });
+    if (content < 0) continue;
+    for (const [index, entry] of definition.fields.entries()) {
+      await directus.request(
+        `/fields/${definition.collection}/${entry.field}`,
+        {
+          method: "PATCH",
+          body: JSON.stringify({ meta: { ...entry.meta, sort: index + 1 } }),
+        },
+      );
+    }
+  }
+}
+
 export async function applyPersonalDataSchema(): Promise<void> {
   const directus = getPersonalDataDirectus();
   const collections =
@@ -607,7 +927,13 @@ export async function applyPersonalDataSchema(): Promise<void> {
 
   for (const definition of PERSONAL_DATA_SCHEMA) {
     if (!existingCollections.has(definition.collection)) {
-      const [primaryKey, ...remainingFields] = definition.fields;
+      // The key goes first; forms order the rest by their place in the list.
+      const primaryKey = definition.fields.find(
+        (entry) => entry.schema?.is_primary_key,
+      );
+      const remainingFields = definition.fields.filter(
+        (entry) => entry !== primaryKey,
+      );
       await directus.request("/collections", {
         method: "POST",
         body: JSON.stringify({
@@ -621,7 +947,9 @@ export async function applyPersonalDataSchema(): Promise<void> {
             sort_field: definition.sortField ?? null,
           },
           schema: {},
-          fields: [primaryKey, ...remainingFields],
+          fields: primaryKey
+            ? [primaryKey, ...remainingFields]
+            : remainingFields,
         }),
       });
       existingCollections.add(definition.collection);
@@ -663,6 +991,8 @@ export async function applyPersonalDataSchema(): Promise<void> {
   for (const definition of PERSONAL_DATA_SCHEMA) {
     await linkFileFields(definition);
   }
+  await linkUsesTree();
+  await applyLayout();
 
   await directus.upsertMany(
     "data_sources",
