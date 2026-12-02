@@ -14,6 +14,7 @@ import {
   type JsonValue,
 } from "../json";
 import { getPersonalDataDirectus } from "../personal-data/directus";
+import { isMusic } from "./music";
 import { PUBLIC_TABLES, VIEWS, type PublicTable } from "./schema";
 
 type Row = Record<string, SqlValue>;
@@ -105,7 +106,6 @@ async function loadRows(): Promise<Record<string, Row[]>> {
       "min_hr",
       "max_hr",
       "hrv_ms",
-      "spo2_pct",
       "respiratory_rate",
       "distance_m",
       "active_calories",
@@ -402,14 +402,16 @@ async function loadRows(): Promise<Record<string, Row[]>> {
       logo_url: media(row.logo),
       is_primary: bool(row.primary),
     })),
-    scrobbles: scrobbles.map((row) => ({
-      played_at: text(row.played_at),
-      artist: text(row.artist),
-      track: text(row.track),
-      album: text(row.album),
-      image_url: coverImage(row.image_url),
-      url: text(row.url),
-    })),
+    scrobbles: scrobbles
+      .filter((row) => isMusic(text(row.artist), text(row.track)))
+      .map((row) => ({
+        played_at: text(row.played_at),
+        artist: text(row.artist),
+        track: text(row.track),
+        album: text(row.album),
+        image_url: coverImage(row.image_url),
+        url: text(row.url),
+      })),
     workouts: workouts.map((row) => ({
       id: String(row.id),
       title: text(row.title),
@@ -446,7 +448,6 @@ async function loadRows(): Promise<Record<string, Row[]>> {
         min_hr: num(row.min_hr),
         max_hr: num(row.max_hr),
         hrv_ms: num(row.hrv_ms),
-        spo2_pct: num(row.spo2_pct),
         respiratory_rate: num(row.respiratory_rate),
         distance_m: num(row.distance_m),
         active_calories: num(row.active_calories),

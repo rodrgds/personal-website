@@ -119,7 +119,8 @@ export const PUBLIC_TABLES: PublicTable[] = [
   },
   {
     name: "scrobbles",
-    description: "Every song played, from Last.fm.",
+    description:
+      "Every song played, from Last.fm (videos that are not music left out).",
     columns: [
       ["played_at", "TEXT", "ISO timestamp (UTC)"],
       ["artist", "TEXT"],
@@ -186,8 +187,12 @@ export const PUBLIC_TABLES: PublicTable[] = [
         "INTEGER",
         "Time covered by that day's sleep_sessions (overlaps counted once)",
       ],
-      ["deep_sleep_minutes", "INTEGER", "Deep sleep minutes"],
-      ["rem_sleep_minutes", "INTEGER", "REM sleep minutes"],
+      [
+        "deep_sleep_minutes",
+        "INTEGER",
+        "Deep sleep minutes (empty: the sleep app does not share stages)",
+      ],
+      ["rem_sleep_minutes", "INTEGER", "REM sleep minutes (empty, as above)"],
       ["light_sleep_minutes", "INTEGER", "Light sleep minutes"],
       ["awake_sleep_minutes", "INTEGER", "Awake minutes during sleep"],
       ["resting_hr", "INTEGER", "Resting heart rate (bpm)"],
@@ -195,11 +200,18 @@ export const PUBLIC_TABLES: PublicTable[] = [
       ["min_hr", "INTEGER", "Daily lowest heart rate (bpm)"],
       ["max_hr", "INTEGER", "Daily highest heart rate (bpm)"],
       ["hrv_ms", "REAL", "Heart rate variability RMSSD (ms)"],
-      ["spo2_pct", "REAL", "Blood oxygen saturation (%)"],
       ["respiratory_rate", "REAL", "Breaths per minute"],
-      ["distance_m", "INTEGER", "Distance walked or run (meters)"],
+      [
+        "distance_m",
+        "INTEGER",
+        "Meters covered in walks and runs recorded as workouts on the phone, not all walking: use steps for that",
+      ],
       ["active_calories", "INTEGER", "Active calories burned (kcal)"],
-      ["total_calories", "INTEGER", "Total calories burned (kcal)"],
+      [
+        "total_calories",
+        "INTEGER",
+        "Calories (kcal) as the phone reports them. Many days are below a resting burn, so this misses part of the day; do not read it as the total burned",
+      ],
       ["weight_kg", "REAL", "Body weight (kg)"],
       ["body_fat_pct", "REAL", "Body fat (%)"],
       ["vo2_max", "REAL", "Estimated VO2 max (mL/kg/min)"],
