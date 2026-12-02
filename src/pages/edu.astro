@@ -8,12 +8,12 @@
     />
     <meta
       name="theme-color"
-      content="#f4f0e2"
+      content="#fffcf0"
       media="(prefers-color-scheme: light)"
     />
     <meta
       name="theme-color"
-      content="#0d0c0b"
+      content="#100f0f"
       media="(prefers-color-scheme: dark)"
     />
     <meta
@@ -45,9 +45,9 @@
 
     <main class="app" aria-busy="true">
       <header class="topbar">
-        <a class="brand" href="/edu" aria-label="rgo.pt/edu, home"
-          ><span aria-hidden="true">rgo.pt/edu</span></a
-        >
+        <a class="brand" href="/edu" aria-label="rgo.pt/edu, home">
+          <span aria-hidden="true">rgo.pt/edu</span>
+        </a>
 
         <p class="topbar-context">Higher education and what could come next</p>
 
@@ -82,12 +82,8 @@
               <path
                 d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.66 6.34l1.41-1.41"
               ></path>
-            </svg
-            ><svg
-              class="theme-icon-dark"
-              aria-hidden="true"
-              viewBox="0 0 24 24"
-            >
+            </svg>
+            <svg class="theme-icon-dark" aria-hidden="true" viewBox="0 0 24 24">
               <path
                 d="M20.2 15.2A8.4 8.4 0 0 1 8.8 3.8 8.4 8.4 0 1 0 20.2 15.2Z"
               ></path>
@@ -149,7 +145,7 @@
                 <path d="M5 12h14"></path>
               </svg>
             </button>
-            <output id="zoom-level" aria-label="Current zoom"> 100% </output>
+            <output id="zoom-level" aria-label="Current zoom">100%</output>
             <button
               type="button"
               data-action="zoom-in"
@@ -216,18 +212,19 @@
             </svg>
           </button>
         </header>
-        <label class="reader-search"
-          ><svg aria-hidden="true" viewBox="0 0 24 24">
+        <label class="reader-search">
+          <svg aria-hidden="true" viewBox="0 0 24 24">
             <circle cx="11" cy="11" r="7"></circle>
             <path d="m20 20-4-4"></path>
-          </svg
-          ><span class="sr-only">Search the canvas</span
-          ><input
+          </svg>
+          <span class="sr-only">Search the canvas</span>
+          <input
             id="reader-search"
             type="search"
             placeholder="Search ideas and sources…"
             autocomplete="off"
-        /></label>
+          />
+        </label>
         <p id="reader-count" class="reader-count" aria-live="polite"></p>
         <ol id="reader-list" class="reader-list" tabindex="-1"></ol>
       </div>
@@ -279,7 +276,7 @@
     <div id="live-status" class="sr-only" aria-live="polite"></div>
     <noscript>
       <div class="noscript-message">
-        This map needs JavaScript for panning and zooming. You can still{" "}
+        This map needs JavaScript for panning and zooming. You can still
         <a href="/edu/main.canvas">download the open JSON Canvas source</a>.
       </div>
     </noscript>

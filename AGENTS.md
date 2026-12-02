@@ -199,7 +199,8 @@ with Typst from the same data.
   `astro:env/server` so it is never inlined into a build; production gets it
   from the sops secret `website_openrouter_api_key` in
   `~/.config/home/modules/hosting/sites/personal.nix`. Keep the per-IP limits.
-- `/edu` is a standalone app in `public/edu/`.
+- `/edu` is a standalone app in `public/edu/` with its own look (Bricolage
+  Grotesque, warm paper palette). Leave it out of site-wide restyles.
 
 ## Slide decks (`/slides`)
 
