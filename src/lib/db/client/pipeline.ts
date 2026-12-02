@@ -23,6 +23,10 @@ interface CommandSpec {
   columns: number;
   numbers: number;
   optionalNumbers: number;
+  /** Columns that may follow the required ones. */
+  optionalColumns?: number;
+  /** Words an optional last argument may be, the first being the default. */
+  options?: readonly string[];
   renders: boolean;
 }
 
@@ -53,16 +57,27 @@ const COMMAND_TABLE = {
     numbers: 0,
     optionalNumbers: 0,
     renders: true,
-    usage: "LINE(x, y)",
-    info: "Line chart with min and max labels.",
+    options: ["values", "years", "months", "none"],
+    usage: "LINE(x, y[, values|years|months|none])",
+    info: "Line chart. The last word picks the labels under it: some x values (the default), each year, each month, or none.",
+  },
+  SCATTER: {
+    columns: 2,
+    numbers: 0,
+    optionalNumbers: 0,
+    optionalColumns: 1,
+    renders: true,
+    usage: "SCATTER(x, y[, label])",
+    info: "One dot per row, with a trend line. Hover a dot for its label.",
   },
   CALENDAR: {
     columns: 2,
     numbers: 0,
-    optionalNumbers: 1,
+    optionalNumbers: 0,
+    options: ["both", "months", "years", "none"],
     renders: true,
-    usage: "CALENDAR(date, value[, days])",
-    info: "Year grid, one cell per day. Default 365 days.",
+    usage: "CALENDAR(date, value[, both|months|years|none])",
+    info: "One cell per day over the whole range, scrolled to today. The last word picks the labels: months above and years below (the default), one of them, or none.",
   },
   GALLERY: {
     columns: 2,
@@ -169,8 +184,13 @@ export function parsePipeline(text: string): Pipeline {
       .map((arg) => arg.trim())
       .filter((arg) => arg !== "");
     const stage = { name, args, from, to };
+    const columns = spec.columns + (spec.optionalColumns ?? 0);
     const min = spec.columns + spec.numbers;
-    const max = min + spec.optionalNumbers;
+    const max =
+      min +
+      (spec.optionalColumns ?? 0) +
+      spec.optionalNumbers +
+      (spec.options ? 1 : 0);
     if (args.length < min || args.length > max) {
       problems.push({ from, to, message: `Usage: ${spec.usage}.` });
     } else {
@@ -181,6 +201,22 @@ export function parsePipeline(text: string): Pipeline {
             to,
             message: `Bad argument ${arg}. Usage: ${spec.usage}.`,
           });
+        } else if (position < columns && position >= spec.columns) {
+          if (/^\d+$/.test(arg)) {
+            problems.push({
+              from,
+              to,
+              message: `${arg} must be a column name. Usage: ${spec.usage}.`,
+            });
+          }
+        } else if (position >= min && spec.options && !/^\d+$/.test(arg)) {
+          if (!spec.options.includes(arg.toLowerCase())) {
+            problems.push({
+              from,
+              to,
+              message: `${arg} is not a label choice. Use one of: ${spec.options.join(", ")}.`,
+            });
+          }
         } else if (position >= spec.columns && !/^\d+$/.test(arg)) {
           problems.push({
             from,
@@ -217,7 +253,10 @@ export function checkStageColumns(stage: Stage, columns: string[]): Problem[] {
   if (!spec) return [];
   const lower = columns.map((column) => column.toLowerCase());
   const problems: Problem[] = [];
-  for (const arg of stage.args.slice(0, spec.columns)) {
+  for (const arg of stage.args.slice(
+    0,
+    spec.columns + (spec.optionalColumns ?? 0),
+  )) {
     const name = arg.replace(/^"|"$/g, "");
     if (/^\d+$/.test(name) || lower.includes(name.toLowerCase())) continue;
     const guess = didYouMean(name, columns);

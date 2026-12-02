@@ -133,6 +133,11 @@ function renderBar(result: QueryResult, stage: Stage): HTMLElement {
   const value = columnIndex(result, stage.args[1] ?? "");
   const max = Math.max(0, ...result.rows.map((row) => num(row[value])));
   const list = el("div", { class: "db-bars" });
+  list.append(
+    el("span", { class: "head" }, stage.args[0] ?? ""),
+    el("span"),
+    el("span", { class: "head" }, stage.args[1] ?? ""),
+  );
   for (const row of result.rows) {
     const width = max > 0 ? (num(row[value]) / max) * 100 : 0;
     const bar = el("span", { class: "bar" });
@@ -150,14 +155,108 @@ function renderBar(result: QueryResult, stage: Stage): HTMLElement {
   return list;
 }
 
+const MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
+
+/** The label choice: the stage's last word if it is one, else the default. */
+function labelChoice(stage: Stage): string {
+  const options = COMMANDS.get(stage.name)?.options ?? [];
+  const last = stage.args[stage.args.length - 1]?.toLowerCase() ?? "";
+  return options.includes(last) ? last : (options[0] ?? "none");
+}
+
+function shortNumber(value: number): string {
+  return value.toLocaleString("en", {
+    maximumFractionDigits: Math.abs(value) < 10 ? 1 : 0,
+  });
+}
+
+interface Tick {
+  /** Position across the plot, 0 to 100. */
+  at: number;
+  text: string;
+}
+
+/**
+ * A plot with its labels: y max and min on the left, ticks under it and the
+ * column names in a caption. The plot is an SVG drawn on a 0-100 square.
+ */
+function chartFrame(
+  plot: SVGSVGElement,
+  y: { min: number; max: number } | null,
+  ticks: Tick[],
+  caption: string,
+): HTMLElement {
+  const frame = el("div", { class: "db-plot" });
+  const yAxis = el("div", { class: "db-y" });
+  if (y) {
+    yAxis.append(
+      el("span", {}, shortNumber(y.max)),
+      el("span", {}, shortNumber(y.min)),
+    );
+  }
+  const xAxis = el("div", { class: "db-x" });
+  // Labels closer than 8% would overlap: keep the later ones.
+  const spaced: Tick[] = [];
+  for (const tick of [...ticks].reverse()) {
+    const kept = spaced[spaced.length - 1];
+    if (!kept || kept.at - tick.at >= 8) spaced.push(tick);
+  }
+  for (const tick of spaced.reverse()) {
+    const label = el("span", {}, tick.text);
+    label.style.left = `${tick.at}%`;
+    if (tick.at < 4) label.classList.add("start");
+    if (tick.at > 96) label.classList.add("end");
+    xAxis.append(label);
+  }
+  frame.append(yAxis, el("div", { class: "db-area" }, plot), el("span"), xAxis);
+  return el(
+    "div",
+    { class: "db-chart" },
+    frame,
+    el("p", { class: "axis" }, caption),
+  );
+}
+
+/** A round dot that stays round on a stretched plot. */
+function dot(x: number, y: number, kind: string): SVGPathElement {
+  return svg("path", {
+    d: `M ${x.toFixed(2)} ${y.toFixed(2)} l 0.001 0`,
+    class: kind,
+    "vector-effect": "non-scaling-stroke",
+  });
+}
+
+/** Spread up to `count` indexes evenly over `length` rows. */
+function evenly(length: number, count: number): number[] {
+  if (length <= count) return [...Array(length).keys()];
+  return [...Array(count).keys()].map((i) =>
+    Math.round((i * (length - 1)) / (count - 1)),
+  );
+}
+
+/** Row indexes where the year (4) or month (7) prefix of x changes. */
+function changes(values: string[], prefix: number, most: number): number[] {
+  const found: number[] = [];
+  let last = "";
+  values.forEach((value, index) => {
+    const key = value.slice(0, prefix);
+    if (key !== last) found.push(index);
+    last = key;
+  });
+  const step = Math.ceil(found.length / most);
+  return found.filter((_, i) => i % step === 0);
+}
+
+function monthLabel(value: string, withYear: boolean): string {
+  const month = MONTHS[Number(value.slice(5, 7)) - 1] ?? value;
+  return withYear ? `${month} ${value.slice(0, 4)}` : month;
+}
+
 function renderLine(result: QueryResult, stage: Stage): HTMLElement {
   const xi = columnIndex(result, stage.args[0] ?? "");
   const yi = columnIndex(result, stage.args[1] ?? "");
   const rows = result.rows;
   const ys = rows.map((row) => num(row[yi]));
-  const w = 600;
-  const h = 200;
-  const pad = { l: 8, r: 8, t: 14, b: 8 };
   const min = Math.min(...ys);
   const max = Math.max(...ys);
   const span = max - min || 1;
@@ -165,68 +264,179 @@ function renderLine(result: QueryResult, stage: Stage): HTMLElement {
   const xs = rows.map((row, index) => (numericX ? num(row[xi]) : index));
   const xMin = Math.min(...xs);
   const xSpan = Math.max(...xs) - xMin || 1;
-  const points = rows.map((_, index) => {
-    const x = pad.l + (((xs[index] ?? 0) - xMin) / xSpan) * (w - pad.l - pad.r);
-    const y =
-      pad.t + (1 - ((ys[index] ?? 0) - min) / span) * (h - pad.t - pad.b);
-    return `${x.toFixed(1)},${y.toFixed(1)}`;
-  });
-  const root = svg("svg", {
-    viewBox: `0 0 ${w} ${h}`,
+  const at = (index: number): number =>
+    (((xs[index] ?? 0) - xMin) / xSpan) * 100;
+  const height = (value: number): number => 96 - ((value - min) / span) * 92;
+  const plot = svg("svg", {
+    viewBox: "0 0 100 100",
+    preserveAspectRatio: "none",
     class: "db-line",
     role: "img",
   });
-  root.append(
+  plot.append(
     svg("polyline", {
-      points: points.join(" "),
+      points: rows
+        .map((_, i) => `${at(i).toFixed(2)},${height(ys[i] ?? 0).toFixed(2)}`)
+        .join(" "),
       fill: "none",
       stroke: "var(--accent)",
       "stroke-width": 2,
       "vector-effect": "non-scaling-stroke",
     }),
   );
-  const first = rows[0];
-  const last = rows[rows.length - 1];
-  const wrap = el("div", { class: "db-chart" }, root);
-  wrap.append(
-    el(
-      "p",
-      { class: "axis" },
-      `${stage.args[1]}: min ${min}, max ${max}. ${stage.args[0]}: ${cellText(first?.[xi])} to ${cellText(last?.[xi])}.`,
-    ),
+  // Hover a point for its values.
+  rows.forEach((row, i) => {
+    const point = dot(at(i), height(ys[i] ?? 0), "db-hit");
+    point.append(
+      svg("title", {}, `${cellText(row[xi])}: ${cellText(row[yi])}`),
+    );
+    plot.append(point);
+  });
+  const labels = labelChoice(stage);
+  const xText = rows.map((row) => cellText(row[xi]));
+  const dates = xText.every((text) => /^\d{4}-\d{2}/.test(text));
+  let indexes: number[] = [];
+  if (labels === "values") indexes = evenly(rows.length, 6);
+  else if (labels === "years") indexes = changes(xText, 4, 10);
+  else if (labels === "months") indexes = changes(xText, 7, 12);
+  const ticks = indexes.map((index, n) => {
+    const text = xText[index] ?? "";
+    return {
+      at: at(index),
+      text:
+        labels === "years"
+          ? text.slice(0, 4)
+          : labels === "months" && dates
+            ? monthLabel(text, n === 0 || text.slice(5, 7) === "01")
+            : text,
+    };
+  });
+  return chartFrame(
+    plot,
+    labels === "none" ? null : { min, max },
+    ticks,
+    `${stage.args[1]} by ${stage.args[0]}`,
   );
-  return wrap;
 }
 
-function localDay(date: Date): string {
-  return date.toISOString().slice(0, 10);
+function renderScatter(result: QueryResult, stage: Stage): HTMLElement {
+  const xi = columnIndex(result, stage.args[0] ?? "");
+  const yi = columnIndex(result, stage.args[1] ?? "");
+  const li = stage.args[2] ? columnIndex(result, stage.args[2]) : -1;
+  const points = result.rows
+    .filter((row) => row[xi] !== null && row[yi] !== null)
+    .map((row) => ({
+      x: num(row[xi]),
+      y: num(row[yi]),
+      label: li >= 0 ? cellText(row[li]) : "",
+    }));
+  const plot = svg("svg", {
+    viewBox: "0 0 100 100",
+    preserveAspectRatio: "none",
+    class: "db-scatter",
+    role: "img",
+  });
+  const xs = points.map((p) => p.x);
+  const ys = points.map((p) => p.y);
+  const x = { min: Math.min(...xs), max: Math.max(...xs) };
+  const y = { min: Math.min(...ys), max: Math.max(...ys) };
+  const px = (value: number): number =>
+    2 + ((value - x.min) / (x.max - x.min || 1)) * 96;
+  const py = (value: number): number =>
+    98 - ((value - y.min) / (y.max - y.min || 1)) * 96;
+  // Least-squares trend line and the correlation it stands for.
+  const n = points.length;
+  const mx = xs.reduce((a, b) => a + b, 0) / n;
+  const my = ys.reduce((a, b) => a + b, 0) / n;
+  let sxy = 0;
+  let sxx = 0;
+  let syy = 0;
+  for (const p of points) {
+    sxy += (p.x - mx) * (p.y - my);
+    sxx += (p.x - mx) ** 2;
+    syy += (p.y - my) ** 2;
+  }
+  let note = `${n} points`;
+  if (n > 2 && sxx > 0 && syy > 0) {
+    const slope = sxy / sxx;
+    const line = (value: number): number => my + slope * (value - mx);
+    plot.append(
+      svg("line", {
+        x1: px(x.min),
+        y1: py(line(x.min)),
+        x2: px(x.max),
+        y2: py(line(x.max)),
+        class: "db-trend",
+        "vector-effect": "non-scaling-stroke",
+      }),
+    );
+    const r = sxy / Math.sqrt(sxx * syy);
+    const strength =
+      Math.abs(r) < 0.1
+        ? "no link"
+        : `${Math.abs(r) < 0.3 ? "weak" : Math.abs(r) < 0.6 ? "moderate" : "strong"} ${r > 0 ? "rise" : "fall"}`;
+    note += `; trend: ${strength} (r = ${r.toFixed(2)})`;
+  }
+  for (const p of points) {
+    const point = dot(px(p.x), py(p.y), "db-dot");
+    point.append(
+      svg(
+        "title",
+        {},
+        `${p.label ? `${p.label}: ` : ""}${stage.args[0]} ${p.x}, ${stage.args[1]} ${p.y}`,
+      ),
+    );
+    plot.append(point);
+  }
+  const ticks = evenly(5, 5).map((i) => {
+    const value = x.min + ((x.max - x.min) * i) / 4;
+    return { at: px(value), text: shortNumber(value) };
+  });
+  return chartFrame(
+    plot,
+    y,
+    ticks,
+    `${stage.args[1]} (up) by ${stage.args[0]} (across). ${note}.`,
+  );
 }
+
+const DAY_MS = 86_400_000;
 
 function renderCalendar(result: QueryResult, stage: Stage): HTMLElement {
   const di = columnIndex(result, stage.args[0] ?? "");
   const vi = columnIndex(result, stage.args[1] ?? "");
-  const days = Number(stage.args[2] ?? 365);
+  const labels = labelChoice(stage);
   const byDay = new Map<string, number>();
   for (const row of result.rows) {
     const key = cellText(row[di]).slice(0, 10);
-    byDay.set(key, (byDay.get(key) ?? 0) + num(row[vi]));
+    if (/^\d{4}-\d{2}-\d{2}$/.test(key))
+      byDay.set(key, (byDay.get(key) ?? 0) + num(row[vi]));
   }
-  const end = new Date();
-  end.setUTCHours(0, 0, 0, 0);
-  const start = new Date(end.getTime() - (days - 1) * 86400000);
-  const offset = (start.getUTCDay() + 6) % 7;
-  const cells: Array<{ day: string; value: number; col: number; row: number }> =
-    [];
-  for (let i = 0; i < days; i++) {
-    const day = localDay(new Date(start.getTime() + i * 86400000));
-    const slot = i + offset;
-    cells.push({
+  const keys = [...byDay.keys()].sort();
+  const today = new Date();
+  today.setUTCHours(0, 0, 0, 0);
+  const last = new Date(
+    Math.max(today.getTime(), Date.parse(keys[keys.length - 1] ?? "")) ||
+      today.getTime(),
+  );
+  // From the first day with data, but always at least a year.
+  const first = Math.min(
+    Date.parse(keys[0] ?? "") || last.getTime(),
+    last.getTime() - 364 * DAY_MS,
+  );
+  // Columns are weeks starting on Monday.
+  const start = first - ((new Date(first).getUTCDay() + 6) % 7) * DAY_MS;
+  const days = Math.round((last.getTime() - start) / DAY_MS) + 1;
+  const cells = [...Array(days).keys()].map((i) => {
+    const day = new Date(start + i * DAY_MS).toISOString().slice(0, 10);
+    return {
       day,
       value: byDay.get(day) ?? 0,
-      col: Math.floor(slot / 7),
-      row: slot % 7,
-    });
-  }
+      col: Math.floor(i / 7),
+      row: i % 7,
+      inRange: start + i * DAY_MS >= first,
+    };
+  });
   const max = Math.max(0, ...cells.map((c) => c.value));
   // Shade by quartile of the active days, like GitHub, so one huge day does
   // not wash out the rest.
@@ -237,36 +447,104 @@ function renderCalendar(result: QueryResult, stage: Stage): HTMLElement {
   const quartiles = [0.25, 0.5, 0.75].map(
     (q) => active[Math.floor(q * (active.length - 1))] ?? 0,
   );
+  const fillOf = (level: number): string =>
+    level === 0
+      ? "color-mix(in srgb, currentColor 10%, transparent)"
+      : `color-mix(in srgb, var(--accent) ${level * 25}%, transparent)`;
   const size = 11;
-  const gap = 2;
-  const cols = Math.ceil((days + offset) / 7);
+  const pitch = 13;
+  const top = labels === "both" || labels === "months" ? 16 : 0;
+  const bottom = labels === "both" || labels === "years" ? 18 : 0;
+  const cols = Math.ceil(days / 7);
+  // Room after the last week for a month name that starts there.
+  const width = cols * pitch + 20;
+  const height = top + 7 * pitch + bottom;
   const root = svg("svg", {
-    viewBox: `0 0 ${cols * (size + gap)} ${7 * (size + gap)}`,
+    width,
+    height,
+    viewBox: `0 0 ${width} ${height}`,
     class: "db-calendar",
     role: "img",
   });
   for (const c of cells) {
-    const level = levelOf(c.value, quartiles);
-    const fill =
-      level === 0
-        ? "color-mix(in srgb, currentColor 10%, transparent)"
-        : `color-mix(in srgb, var(--accent) ${level * 25}%, transparent)`;
+    if (!c.inRange) continue;
     const rect = svg("rect", {
-      x: c.col * (size + gap),
-      y: c.row * (size + gap),
+      x: c.col * pitch,
+      y: top + c.row * pitch,
       width: size,
       height: size,
-      fill,
+      rx: 2,
+      fill: fillOf(levelOf(c.value, quartiles)),
     });
     rect.append(svg("title", {}, `${c.day}: ${c.value}`));
     root.append(rect);
   }
+  // Month names over the week each month starts in, years under the week
+  // each year starts in.
+  let lastMonthCol = -10;
+  for (const c of cells) {
+    if (c.row !== 0 && c !== cells[0]) continue;
+    const week = cells.slice(c.col * 7, c.col * 7 + 7);
+    const startsMonth =
+      week.find((d) => d.day.endsWith("-01")) ?? (c === cells[0] ? c : null);
+    if (!startsMonth) continue;
+    if (top && c.col - lastMonthCol >= 3) {
+      root.append(
+        svg(
+          "text",
+          { x: c.col * pitch, y: 11, class: "db-cal-label" },
+          MONTHS[Number(startsMonth.day.slice(5, 7)) - 1] ?? "",
+        ),
+      );
+      lastMonthCol = c.col;
+    }
+    if (
+      bottom &&
+      (startsMonth.day.slice(5, 10) === "01-01" || c === cells[0])
+    ) {
+      root.append(
+        svg(
+          "text",
+          {
+            x: c.col * pitch,
+            y: height - 4,
+            class: "db-cal-label db-cal-year",
+          },
+          startsMonth.day.slice(0, 4),
+        ),
+      );
+    }
+  }
+  const scroller = el("div", { class: "db-cal-scroll" }, root);
+  const weekdays = el("div", { class: "db-cal-days" });
+  weekdays.style.paddingTop = `${top}px`;
+  if (labels !== "none") {
+    for (const name of ["Mon", "", "Wed", "", "Fri", "", ""]) {
+      weekdays.append(el("span", {}, name));
+    }
+  }
+  // Open at today, like the old graph; scroll left for older years.
+  requestAnimationFrame(() => {
+    scroller.scrollLeft = scroller.scrollWidth;
+  });
+  const legend = el("span", { class: "db-legend" }, "less");
+  for (const level of [0, 1, 2, 3, 4]) {
+    const swatch = el("i");
+    swatch.style.background = fillOf(level);
+    legend.append(swatch);
+  }
+  legend.append("more");
   const total = cells.reduce((sum, c) => sum + c.value, 0);
   return el(
     "div",
     { class: "db-chart" },
-    root,
-    el("p", { class: "axis" }, `${total} in ${days} days, up to ${max} a day.`),
+    el("div", { class: "db-cal" }, weekdays, scroller),
+    el(
+      "p",
+      { class: "axis" },
+      `${total.toLocaleString("en")} ${stage.args[1]} from ${keys[0] ?? "-"} to ${keys[keys.length - 1] ?? "-"}, up to ${max.toLocaleString("en")} a day. `,
+      legend,
+    ),
   );
 }
 
@@ -315,6 +593,8 @@ export function render(result: QueryResult, stages: Stage[]): HTMLElement {
     out.append(el("p", {}, "No rows."));
   } else if (name === "BAR" && display) out.append(renderBar(capped, display));
   else if (name === "LINE" && display) out.append(renderLine(capped, display));
+  else if (name === "SCATTER" && display)
+    out.append(renderScatter(capped, display));
   else if (name === "CALENDAR" && display)
     out.append(renderCalendar(capped, display));
   else if (name === "GALLERY" && display)

@@ -32,7 +32,7 @@ LIMIT 15
 FROM scrobbles
 GROUP BY 1
 ORDER BY 1
-|> LINE(month, songs)`,
+|> LINE(month, songs, years)`,
   },
   {
     label: "Commits calendar",
@@ -87,12 +87,47 @@ LIMIT 20`,
   },
   {
     label: "Sleep vs steps",
-    sql: `SELECT month(date) AS month,
-  round(avg(steps)) AS avg_steps,
-  round(avg(sleep_minutes) / 60.0, 1) AS avg_sleep_hours
+    sql: `SELECT date, steps, round(sleep_minutes / 60.0, 1) AS sleep_hours
 FROM health_days
-WHERE steps IS NOT NULL
-GROUP BY 1
-ORDER BY 1`,
+WHERE steps IS NOT NULL AND sleep_minutes IS NOT NULL
+|> SCATTER(steps, sleep_hours, date)`,
+  },
+  {
+    label: "Sleep per night",
+    sql: `SELECT date, round(sum(minutes) / 60.0, 1) AS hours
+FROM sleep_sessions
+GROUP BY date
+ORDER BY date
+|> LINE(date, hours, months)`,
+  },
+  {
+    label: "Steps calendar",
+    sql: `SELECT date, steps
+FROM health_days
+|> CALENDAR(date, steps)`,
+  },
+  {
+    label: "Weight vs reps",
+    sql: `SELECT weight_kg, reps, started_at
+FROM workout_sets
+WHERE exercise = 'Romanian Deadlift (Barbell)'
+  AND set_type = 'normal' AND weight_kg > 0
+|> SCATTER(weight_kg, reps, started_at)`,
+  },
+  {
+    label: "Music by hour",
+    sql: `SELECT strftime('%H', played_at) AS hour, count(*) AS songs
+FROM scrobbles
+GROUP BY hour
+ORDER BY hour
+|> BAR(hour, songs)`,
+  },
+  {
+    label: "Films and episodes calendar",
+    sql: `SELECT substr(watched_at, 1, 10) AS day, count(*) AS plays
+FROM watch_history
+WHERE is_backfill = 0 AND watched_at IS NOT NULL
+GROUP BY day
+|> CALENDAR(day, plays)`,
   },
 ];
