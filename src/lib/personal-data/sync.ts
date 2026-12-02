@@ -315,7 +315,8 @@ async function importGithub(
     const repoLang = asString(repo.primary_language) || null;
 
     let commitCursor: string | null = null;
-    for (let page = 0; page < 15; page++) {
+    // Up to 10,000 commits a repository; openpost alone has over 6,000.
+    for (let page = 0; page < 100; page++) {
       const vars: JsonObject = {
         owner,
         name: repoName.slice(repoName.indexOf("/") + 1),
