@@ -75,6 +75,8 @@ async function loadRows(): Promise<Record<string, Row[]>> {
     sleep,
     watched,
     contributions,
+    githubRepos,
+    githubCommits,
     thoughts,
   ] = await Promise.all([
     readAll("posts", ["*"], { status: { _eq: "published" } }),
@@ -94,34 +96,152 @@ async function loadRows(): Promise<Record<string, Row[]>> {
     readAll("workouts", ["*"], { deleted_at: { _null: true } }),
     readAll("exercise_templates", ["*"]),
     readAll("routines", ["id", "title", "folder_title"]),
-    readAll("health_days", ["date", "steps", "sleep_minutes"]),
-    readAll("sleep_sessions", ["date", "session_end_time", "duration_seconds"]),
+    readAll("health_days", [
+      "date",
+      "steps",
+      "sleep_minutes",
+      "resting_hr",
+      "avg_hr",
+      "min_hr",
+      "max_hr",
+      "hrv_ms",
+      "spo2_pct",
+      "respiratory_rate",
+      "distance_m",
+      "active_calories",
+      "total_calories",
+      "weight_kg",
+      "body_fat_pct",
+      "vo2_max",
+    ]),
+    readAll("sleep_sessions", [
+      "date",
+      "session_start_time",
+      "session_end_time",
+      "duration_seconds",
+      "deep_seconds",
+      "rem_seconds",
+      "light_seconds",
+      "awake_seconds",
+      "data_origin",
+    ]),
     readAll("watch_history", ["*"]),
     readAll("contributions", ["source", "date", "count"]),
+    readAll("github_repos", ["*"]),
+    readAll("github_commits", [
+      "sha",
+      "repo",
+      "committed_at",
+      "message",
+      "additions",
+      "deletions",
+      "changed_files",
+      "language",
+    ]),
     readAll("thoughts", ["*"]),
   ]);
 
+  const stageMinutes = (value: JsonValue | undefined): number | null => {
+    const seconds = num(value);
+    return seconds === null ? null : Math.round(seconds / 60);
+  };
+
   // Two sleep apps can log the same night, so sessions overlap or repeat.
-  // Keep one copy of each, and count a day's sleep as the time they cover.
-  const sessions = [
-    ...new Map(
-      sleep.map((row) => {
-        const session = {
-          date: text(row.date),
-          ended_at: text(row.session_end_time),
-          minutes: Math.round((num(row.duration_seconds) ?? 0) / 60),
-        };
-        return [`${session.ended_at}|${session.minutes}`, session] as const;
-      }),
-    ).values(),
-  ];
+  // Keep one copy of each (preferring a copy with stage details), and count a
+  // day's sleep as the time they cover.
+  interface SleepSessionRow {
+    date: string | null;
+    started_at: string | null;
+    ended_at: string | null;
+    minutes: number;
+    deep_minutes: number | null;
+    rem_minutes: number | null;
+    light_minutes: number | null;
+    awake_minutes: number | null;
+    data_origin: string | null;
+  }
+  const sessionByKey = new Map<string, SleepSessionRow>();
+  for (const row of sleep) {
+    const durationSec = num(row.duration_seconds) ?? 0;
+    const endedAt = text(row.session_end_time);
+    const endMs = endedAt ? Date.parse(endedAt) : Number.NaN;
+    const startedAt =
+      text(row.session_start_time) ??
+      (Number.isFinite(endMs)
+        ? new Date(endMs - durationSec * 1_000).toISOString()
+        : null);
+    const session: SleepSessionRow = {
+      date: text(row.date),
+      started_at: startedAt,
+      ended_at: endedAt,
+      minutes: Math.round(durationSec / 60),
+      deep_minutes: stageMinutes(row.deep_seconds),
+      rem_minutes: stageMinutes(row.rem_seconds),
+      light_minutes: stageMinutes(row.light_seconds),
+      awake_minutes: stageMinutes(row.awake_seconds),
+      data_origin: text(row.data_origin),
+    };
+    const key = `${session.ended_at}|${session.minutes}`;
+    const prev = sessionByKey.get(key);
+    const hasStages =
+      session.deep_minutes !== null ||
+      session.rem_minutes !== null ||
+      session.light_minutes !== null;
+    const prevHasStages =
+      prev !== undefined &&
+      (prev.deep_minutes !== null ||
+        prev.rem_minutes !== null ||
+        prev.light_minutes !== null);
+    if (!prev || (hasStages && !prevHasStages)) {
+      sessionByKey.set(key, session);
+    }
+  }
+  const sessions = [...sessionByKey.values()];
+
   const nights = new Map<string, [number, number][]>();
+  // Group staged sleep totals by (date, origin) so overlapping apps never double-count stages.
+  const stagesByDateOrigin = new Map<
+    string,
+    Map<
+      string,
+      { deep: number; rem: number; light: number; awake: number; total: number }
+    >
+  >();
   for (const session of sessions) {
     const end = Date.parse(session.ended_at ?? "");
     if (!session.date || !Number.isFinite(end)) continue;
     const spans = nights.get(session.date) ?? [];
     spans.push([end - session.minutes * 60_000, end]);
     nights.set(session.date, spans);
+
+    if (
+      session.deep_minutes !== null ||
+      session.rem_minutes !== null ||
+      session.light_minutes !== null
+    ) {
+      const origin = session.data_origin ?? "";
+      let byOrigin = stagesByDateOrigin.get(session.date);
+      if (!byOrigin) {
+        byOrigin = new Map();
+        stagesByDateOrigin.set(session.date, byOrigin);
+      }
+      const bucket = byOrigin.get(origin) ?? {
+        deep: 0,
+        rem: 0,
+        light: 0,
+        awake: 0,
+        total: 0,
+      };
+      bucket.deep += session.deep_minutes ?? 0;
+      bucket.rem += session.rem_minutes ?? 0;
+      bucket.light += session.light_minutes ?? 0;
+      bucket.awake += session.awake_minutes ?? 0;
+      bucket.total +=
+        (session.deep_minutes ?? 0) +
+        (session.rem_minutes ?? 0) +
+        (session.light_minutes ?? 0);
+      byOrigin.set(origin, bucket);
+    }
   }
   const sleptOn = new Map<string, number>();
   for (const [date, spans] of nights) {
@@ -134,6 +254,25 @@ async function loadRows(): Promise<Record<string, Row[]>> {
     }
     sleptOn.set(date, Math.round(covered / 60_000));
   }
+  const dailyStages = new Map<
+    string,
+    { deep: number; rem: number; light: number; awake: number }
+  >();
+  for (const [date, byOrigin] of stagesByDateOrigin) {
+    let best:
+      | {
+          deep: number;
+          rem: number;
+          light: number;
+          awake: number;
+          total: number;
+        }
+      | undefined;
+    for (const candidate of byOrigin.values()) {
+      if (!best || candidate.total > best.total) best = candidate;
+    }
+    if (best) dailyStages.set(date, best);
+  }
 
   const muscles = new Map(
     templates.map((template) => [
@@ -144,6 +283,21 @@ async function loadRows(): Promise<Record<string, Row[]>> {
   const routineTitles = new Map(
     routines.map((routine) => [String(routine.id), text(routine.title)]),
   );
+  const routineSplits = new Map(
+    routines.map((routine) => [String(routine.id), text(routine.folder_title)]),
+  );
+
+  const repoLanguages: Row[] = [];
+  for (const repo of githubRepos) {
+    const name = text(repo.name);
+    if (!name || !repo.languages || !isJsonObject(repo.languages)) continue;
+    for (const [language, rawBytes] of Object.entries(repo.languages)) {
+      const bytes = num(rawBytes);
+      if (bytes !== null && bytes > 0) {
+        repoLanguages.push({ repo: name, language, bytes });
+      }
+    }
+  }
 
   const sets: Row[] = [];
   for (const workout of workouts) {
@@ -260,6 +414,8 @@ async function loadRows(): Promise<Record<string, Row[]>> {
       id: String(row.id),
       title: text(row.title),
       routine: routineTitles.get(String(row.routine_id)) ?? null,
+      split: routineSplits.get(String(row.routine_id)) ?? null,
+      description: text(row.description),
       started_at: text(row.start_time),
       ended_at: text(row.end_time),
       duration_minutes: num(row.duration_minutes),
@@ -274,15 +430,33 @@ async function loadRows(): Promise<Record<string, Row[]>> {
     })),
     health_days: health.map((row) => {
       const date = text(row.date);
+      const stage = date ? dailyStages.get(date) : undefined;
       return {
         date,
         steps: num(row.steps),
         // The phone sends sleep as sessions; a day's total is their sum.
         sleep_minutes:
           num(row.sleep_minutes) ?? (date ? sleptOn.get(date) : null) ?? null,
+        deep_sleep_minutes: stage ? stage.deep : null,
+        rem_sleep_minutes: stage ? stage.rem : null,
+        light_sleep_minutes: stage ? stage.light : null,
+        awake_sleep_minutes: stage ? stage.awake : null,
+        resting_hr: num(row.resting_hr),
+        avg_hr: num(row.avg_hr),
+        min_hr: num(row.min_hr),
+        max_hr: num(row.max_hr),
+        hrv_ms: num(row.hrv_ms),
+        spo2_pct: num(row.spo2_pct),
+        respiratory_rate: num(row.respiratory_rate),
+        distance_m: num(row.distance_m),
+        active_calories: num(row.active_calories),
+        total_calories: num(row.total_calories),
+        weight_kg: num(row.weight_kg),
+        body_fat_pct: num(row.body_fat_pct),
+        vo2_max: num(row.vo2_max),
       };
     }),
-    sleep_sessions: sessions,
+    sleep_sessions: sessions.map((session) => ({ ...session })),
     watch_history: watched.map((row) => ({
       id: String(row.id),
       kind: text(row.kind),
@@ -295,6 +469,7 @@ async function loadRows(): Promise<Record<string, Row[]>> {
       watched_at_unknown: bool(row.watched_at_unknown),
       is_backfill: bool(row.is_backfill),
       plays: num(row.plays),
+      rating: num(row.rating),
       tmdb_id: num(row.tmdb_id),
       poster_url: text(row.poster_url),
     })),
@@ -302,6 +477,29 @@ async function loadRows(): Promise<Record<string, Row[]>> {
       source: text(row.source),
       date: text(row.date),
       count: num(row.count),
+    })),
+    repos: githubRepos.map((row) => ({
+      name: text(row.name),
+      description: text(row.description),
+      primary_language: text(row.primary_language),
+      stars: num(row.stars),
+      forks: num(row.forks),
+      is_fork: bool(row.is_fork),
+      is_archived: bool(row.is_archived),
+      created_at: text(row.created_at),
+      pushed_at: text(row.pushed_at),
+      url: text(row.url),
+    })),
+    repo_languages: repoLanguages,
+    commits: githubCommits.map((row) => ({
+      sha: text(row.sha),
+      repo: text(row.repo),
+      committed_at: text(row.committed_at),
+      message: text(row.message),
+      additions: num(row.additions),
+      deletions: num(row.deletions),
+      changed_files: num(row.changed_files),
+      language: text(row.language),
     })),
     thoughts: thoughts.map((row) => ({
       id: String(row.id),

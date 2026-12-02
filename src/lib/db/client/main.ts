@@ -55,6 +55,8 @@ async function requestQuery(body: QueryRequest): Promise<string> {
 
 async function start(): Promise<void> {
   const app = byId("db-app");
+  const dbShell = app.querySelector<HTMLElement>(".db-shell");
+  const dbRail = byId("db-rail");
   const status = byId("status");
   const viewTitle = byId("view-title");
   const viewDesc = byId("view-desc");
@@ -100,6 +102,22 @@ async function start(): Promise<void> {
     railSyntax.hidden = activeRailTab !== "syntax";
   }
 
+  function syncTableHeight(): void {
+    if (!desktopQuery.matches || !dbShell) {
+      output.style.removeProperty("--table-max");
+      return;
+    }
+    const shellTop = dbShell.getBoundingClientRect().top;
+    const outTop = output.getBoundingClientRect().top;
+    const railHeight = dbRail.offsetHeight;
+    if (railHeight <= 0) return;
+    const available = Math.max(
+      224,
+      Math.floor(railHeight - (outTop - shellTop)),
+    );
+    output.style.setProperty("--table-max", `${available}px`);
+  }
+
   function syncPanels(): void {
     app.dataset.sqlOpen = String(sqlOpen);
     sqlDrawer.hidden = !sqlOpen;
@@ -139,7 +157,15 @@ async function start(): Promise<void> {
           : sqlOpen && mobileSyntaxOpen,
       ),
     );
+    requestAnimationFrame(syncTableHeight);
   }
+
+  window.addEventListener("resize", syncTableHeight);
+  const observer = new ResizeObserver(() => syncTableHeight());
+  observer.observe(sqlDrawer);
+  observer.observe(viewDesc);
+  observer.observe(errors);
+  observer.observe(dbRail);
 
   function setSqlOpen(open: boolean): void {
     sqlOpen = open;
@@ -303,6 +329,7 @@ async function start(): Promise<void> {
         title.remove();
       }
       status.textContent = `${result.rows.length.toLocaleString("en")} ${result.rows.length === 1 ? "row" : "rows"} · ${result.ms.toFixed(0)} ms`;
+      syncTableHeight();
     } catch (error) {
       errors.append(
         el("p", {}, error instanceof Error ? error.message : String(error)),

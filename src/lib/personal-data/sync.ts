@@ -122,41 +122,47 @@ async function githubGraphql(
   token: string,
   query: string,
   variables: JsonObject,
-): Promise<JsonObject> {
+  allowPartial = false,
+): Promise<{ data: JsonObject; errors: JsonObject[] }> {
   const response = await requestJson<JsonObject>(GITHUB_GRAPHQL_ENDPOINT, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${token}`,
       "Content-Type": "application/json",
+      "User-Agent": "rgo.pt personal data importer",
     },
     body: JSON.stringify({ query, variables }),
   });
   const errors = asRecords(response.errors);
-  if (errors.length > 0) {
+  if (errors.length > 0 && !allowPartial) {
     throw new Error(`GitHub GraphQL error: ${asString(errors[0].message)}`);
   }
-  return asRecord(response.data);
+  return { data: asRecord(response.data), errors };
 }
 
 async function importGithub(
   directus: PersonalDataDirectus,
   mode: SyncMode,
+  source: DataSourceRow,
 ): Promise<ImportResult> {
   const token = requireEnv("GITHUB_ACCESS_TOKEN");
-  const userData = await githubGraphql(
+  const { data: userData } = await githubGraphql(
     token,
-    `query($username: String!) { user(login: $username) { createdAt } }`,
+    `query($username: String!) { user(login: $username) { id createdAt } }`,
     { username: USERNAME },
   );
-  const createdAt = asString(asRecord(userData.user).createdAt);
-  if (!createdAt) throw new Error("Configured GitHub user was not found");
+  const userObj = asRecord(userData.user);
+  const userId = asString(userObj.id);
+  const createdAt = asString(userObj.createdAt);
+  if (!createdAt || !userId)
+    throw new Error("Configured GitHub user was not found");
 
   const startYear = new Date(createdAt).getUTCFullYear();
   const currentYear = new Date().getUTCFullYear();
   const daily = new Map<string, number>();
 
   for (let year = startYear; year <= currentYear; year++) {
-    const data = await githubGraphql(
+    const { data } = await githubGraphql(
       token,
       `query($username: String!, $from: DateTime!, $to: DateTime!) {
         user(login: $username) {
@@ -189,11 +195,216 @@ async function importGithub(
     }
   }
 
-  const written = await writeContributions(directus, "github", daily);
+  // Public owned repositories and their language byte breakdowns.
+  const repoNodes: JsonObject[] = [];
+  let repoCursor: string | null = null;
+  for (let page = 0; page < 10; page++) {
+    const { data } = await githubGraphql(
+      token,
+      `query($username: String!, $after: String) {
+        user(login: $username) {
+          repositories(first: 100, after: $after, privacy: PUBLIC, ownerAffiliations: OWNER, orderBy: {field: PUSHED_AT, direction: DESC}) {
+            pageInfo { hasNextPage endCursor }
+            nodes {
+              name
+              description
+              url
+              isFork
+              isArchived
+              stargazerCount
+              forkCount
+              createdAt
+              pushedAt
+              primaryLanguage { name }
+              languages(first: 12, orderBy: {field: SIZE, direction: DESC}) {
+                edges { size node { name } }
+              }
+            }
+          }
+        }
+      }`,
+      { username: USERNAME, after: repoCursor },
+    );
+    const reposConn = asRecord(asRecord(data.user).repositories);
+    repoNodes.push(...asRecords(reposConn.nodes));
+    const pageInfo = asRecord(reposConn.pageInfo);
+    if (pageInfo.hasNextPage !== true) break;
+    repoCursor = asString(pageInfo.endCursor) || null;
+    if (!repoCursor) break;
+  }
+
+  const repoRows: Array<JsonObject & { id: string }> = [];
+  for (const repo of repoNodes) {
+    const name = asString(repo.name);
+    if (!name) continue;
+    const languages: JsonObject = {};
+    for (const edge of asRecords(asRecord(repo.languages).edges)) {
+      const langName = asString(asRecord(edge.node).name);
+      const size = asNumber(edge.size);
+      if (langName && size > 0) languages[langName] = size;
+    }
+    repoRows.push({
+      id: name,
+      name,
+      description: asString(repo.description) || null,
+      primary_language: asString(asRecord(repo.primaryLanguage).name) || null,
+      languages,
+      stars: asNumber(repo.stargazerCount),
+      forks: asNumber(repo.forkCount),
+      is_fork: repo.isFork === true,
+      is_archived: repo.isArchived === true,
+      created_at: asString(repo.createdAt) || null,
+      pushed_at: asString(repo.pushedAt) || null,
+      url: asString(repo.url) || null,
+    });
+  }
+
+  // Commits authored by rodrgds on public non-fork owned repos.
+  const sinceCutoff =
+    mode === "incremental" && source.cursor
+      ? new Date(
+          Math.max(0, new Date(source.cursor).getTime() - 24 * 60 * 60_000),
+        ).toISOString()
+      : null;
+
+  const commitRows = new Map<string, JsonObject & { id: string }>();
+  for (const repo of repoRows) {
+    if (repo.is_fork === true) continue;
+    const repoName = asString(repo.name);
+    const pushedAt = asString(repo.pushed_at);
+    if (sinceCutoff && pushedAt && pushedAt < sinceCutoff) continue;
+    const repoLang = asString(repo.primary_language) || null;
+
+    let commitCursor: string | null = null;
+    for (let page = 0; page < 15; page++) {
+      const vars: JsonObject = {
+        owner: USERNAME,
+        name: repoName,
+        authorId: userId,
+        since: sinceCutoff,
+        after: commitCursor,
+      };
+      const { data, errors } = await githubGraphql(
+        token,
+        `query($owner: String!, $name: String!, $authorId: ID!, $since: GitTimestamp, $after: String) {
+          repository(owner: $owner, name: $name) {
+            defaultBranchRef {
+              target {
+                ... on Commit {
+                  history(first: 100, author: { id: $authorId }, since: $since, after: $after) {
+                    pageInfo { hasNextPage endCursor }
+                    nodes {
+                      oid
+                      committedDate
+                      messageHeadline
+                      additions
+                      deletions
+                      changedFilesIfAvailable
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }`,
+        vars,
+        true,
+      );
+      const history = asRecord(
+        asRecord(asRecord(asRecord(data.repository).defaultBranchRef).target)
+          .history,
+      );
+      for (const commit of asRecords(history.nodes)) {
+        const sha = asString(commit.oid);
+        const committedAt = asString(commit.committedDate);
+        if (!sha || !committedAt) continue;
+        commitRows.set(sha, {
+          id: sha,
+          repo: repoName,
+          sha,
+          committed_at: committedAt,
+          message: asString(commit.messageHeadline) || null,
+          additions: asNumber(commit.additions),
+          deletions: asNumber(commit.deletions),
+          changed_files: asNumber(commit.changedFilesIfAvailable),
+          language: repoLang,
+        });
+      }
+      // Huge/binary commits can fail GitHub's diff calculation (additions/deletions);
+      // re-read the page without diff stats so we still keep those commits.
+      if (errors.length > 0) {
+        const fallback = await githubGraphql(
+          token,
+          `query($owner: String!, $name: String!, $authorId: ID!, $since: GitTimestamp, $after: String) {
+            repository(owner: $owner, name: $name) {
+              defaultBranchRef {
+                target {
+                  ... on Commit {
+                    history(first: 100, author: { id: $authorId }, since: $since, after: $after) {
+                      pageInfo { hasNextPage endCursor }
+                      nodes {
+                        oid
+                        committedDate
+                        messageHeadline
+                        changedFilesIfAvailable
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }`,
+          vars,
+          true,
+        );
+        const fbHistory = asRecord(
+          asRecord(
+            asRecord(asRecord(fallback.data.repository).defaultBranchRef)
+              .target,
+          ).history,
+        );
+        for (const commit of asRecords(fbHistory.nodes)) {
+          const sha = asString(commit.oid);
+          const committedAt = asString(commit.committedDate);
+          if (!sha || !committedAt || commitRows.has(sha)) continue;
+          commitRows.set(sha, {
+            id: sha,
+            repo: repoName,
+            sha,
+            committed_at: committedAt,
+            message: asString(commit.messageHeadline) || null,
+            additions: 0,
+            deletions: 0,
+            changed_files: asNumber(commit.changedFilesIfAvailable),
+            language: repoLang,
+          });
+        }
+      }
+      const pageInfo = asRecord(history.pageInfo);
+      if (pageInfo.hasNextPage !== true) break;
+      commitCursor = asString(pageInfo.endCursor) || null;
+      if (!commitCursor) break;
+    }
+  }
+
+  const contribWritten = await writeContributions(directus, "github", daily);
+  const repoResult = await directus.upsertMany("github_repos", repoRows);
+  const commitResult = await directus.upsertMany(
+    "github_commits",
+    [...commitRows.values()],
+    true,
+  );
+  const written =
+    contribWritten +
+    repoResult.created +
+    repoResult.updated +
+    commitResult.created +
+    commitResult.updated;
+
   return {
     source: "github",
     mode,
-    seen: daily.size,
+    seen: daily.size + repoRows.length + commitRows.size,
     written,
     cursor: new Date().toISOString(),
   };
@@ -786,7 +997,7 @@ async function importSource(
 ): Promise<ImportResult> {
   switch (sourceName) {
     case "github":
-      return importGithub(directus, mode);
+      return importGithub(directus, mode, source);
     case "hevy":
       return importHevy(directus, mode, source);
     case "leetcode":

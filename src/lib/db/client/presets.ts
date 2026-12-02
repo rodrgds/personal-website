@@ -456,6 +456,40 @@ GROUP BY day
     title: "Code & Writing",
     presets: [
       {
+        label: "Languages I write",
+        description:
+          "Kilobytes of code per language across my original public GitHub repos.",
+        sql: `SELECT l.language, round(sum(l.bytes) / 1024.0) AS kb
+FROM repo_languages AS l
+JOIN repos AS r ON r.name = l.repo
+WHERE r.is_fork = 0
+GROUP BY l.language
+ORDER BY kb DESC
+LIMIT 15
+|> BAR(language, kb)`,
+      },
+      {
+        label: "When I code",
+        description:
+          "Public GitHub commit times by day of week and hour of day (UTC).",
+        sql: `SELECT weekday(committed_at) AS day,
+  strftime('%H', committed_at) AS hour,
+  count(*) AS commits
+FROM commits
+GROUP BY day, hour
+|> HEATMAP(hour, day, commits)`,
+      },
+      {
+        label: "Most active public repos",
+        description: "Original public repositories ranked by commits authored.",
+        sql: `SELECT repo, count(*) AS commits
+FROM commits
+GROUP BY repo
+ORDER BY commits DESC
+LIMIT 15
+|> BAR(repo, commits)`,
+      },
+      {
         label: "Longest commit streaks",
         description: "Consecutive days with GitHub commits (gaps-and-islands).",
         sql: `WITH days AS (
@@ -490,6 +524,23 @@ WHERE source = 'github'
 GROUP BY year
 ORDER BY year
 |> BAR(year, commits)`,
+      },
+      {
+        label: "Recent public commits",
+        description:
+          "Latest commits on public repos with lines added, removed, and files touched.",
+        sql: `SELECT committed_at, repo, message, additions, deletions, changed_files
+FROM commits
+ORDER BY committed_at DESC`,
+      },
+      {
+        label: "Public repos",
+        description:
+          "All original public GitHub repositories, most recently pushed first.",
+        sql: `SELECT name, primary_language, stars, pushed_at, description, url
+FROM repos
+WHERE is_fork = 0
+ORDER BY pushed_at DESC`,
       },
       {
         label: "Blog posts",

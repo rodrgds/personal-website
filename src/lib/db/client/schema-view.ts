@@ -61,7 +61,9 @@ LIMIT 100`;
   const first = incoming[0];
   if (column.primaryKey && first) {
     const label = labelColumn(table);
-    return `SELECT p.${c}${label ? `, p.${quote(label)}` : ""}, count(o.${quote(first.column)}) AS ${quote(first.table)}
+    const extraLabel =
+      label && label !== column.name ? `, p.${quote(label)}` : "";
+    return `SELECT p.${c}${extraLabel}, count(o.${quote(first.column)}) AS ${quote(first.table)}
 FROM ${t} p
 LEFT JOIN ${quote(first.table)} o ON o.${quote(first.column)} = p.${c}
 GROUP BY p.${c}
