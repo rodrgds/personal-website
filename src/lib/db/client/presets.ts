@@ -26,6 +26,34 @@ ORDER BY start_date
 |> TIMELINE(name, start_date, end_date, kind)`,
       },
       {
+        label: "This year so far",
+        description:
+          "How much of the year has gone, and on how many of those days I trained, coded, walked and slept enough.",
+        sql: `WITH year AS (
+  SELECT strftime('%Y', 'now') || '-01-01' AS start,
+    CAST(julianday('now') - julianday(strftime('%Y', 'now') || '-01-01') AS INTEGER) + 1 AS days,
+    CAST(julianday((strftime('%Y', 'now') + 1) || '-01-01')
+      - julianday(strftime('%Y', 'now') || '-01-01') AS INTEGER) AS length
+)
+SELECT 'Days of the year gone' AS measure, days AS done, length AS out_of FROM year
+UNION ALL
+SELECT 'Days I trained', count(DISTINCT date(started_at)), (SELECT days FROM year)
+FROM workouts WHERE started_at >= (SELECT start FROM year)
+UNION ALL
+SELECT 'Days I pushed code', count(*), (SELECT days FROM year)
+FROM contributions
+WHERE source = 'github' AND count > 0 AND date >= (SELECT start FROM year)
+UNION ALL
+SELECT 'Days with 8,000+ steps (of days tracked)',
+  count(*) FILTER (WHERE steps >= 8000), count(*)
+FROM health_days WHERE steps IS NOT NULL AND date >= (SELECT start FROM year)
+UNION ALL
+SELECT 'Nights with 7+ hours of sleep (of nights tracked)',
+  count(*) FILTER (WHERE sleep_minutes >= 420), count(*)
+FROM health_days WHERE sleep_minutes IS NOT NULL AND date >= (SELECT start FROM year)
+|> PROGRESS(measure, done, out_of)`,
+      },
+      {
         label: "What I'm working on",
         description: "Everything currently active.",
         sql: "SELECT * FROM now",
@@ -164,6 +192,27 @@ LIMIT 15
 |> BAR(album, plays, cover)`,
       },
       {
+        label: "Artists, packed",
+        description: "My 40 most played artists, each circle sized by plays.",
+        sql: `SELECT artist, count(*) AS plays
+FROM scrobbles
+GROUP BY artist
+ORDER BY plays DESC
+LIMIT 40
+|> BUBBLES(artist, plays)`,
+      },
+      {
+        label: "Artists I kept",
+        description:
+          "Artists I played 10+ times in 2024, 2025 and 2026, and how many stayed from year to year.",
+        sql: `SELECT year(played_at) AS year, artist
+FROM scrobbles
+WHERE played_at >= '2024'
+GROUP BY year, artist
+HAVING count(*) >= 10
+|> VENN(year, artist)`,
+      },
+      {
         label: "Top artist each year",
         description: "My #1 most played artist in every year since 2022.",
         sql: `WITH yearly AS (
@@ -214,6 +263,20 @@ GROUP BY day, hour
 |> HEATMAP(hour, day, songs)`,
       },
       {
+        label: "Music by hour",
+        description:
+          "Songs played in each hour of the day (UTC, Lisbon time in winter), round the clock.",
+        sql: `WITH RECURSIVE hours(h) AS (
+  SELECT 0 UNION ALL SELECT h + 1 FROM hours WHERE h < 23
+)
+SELECT printf('%02d', h) AS hour, count(s.played_at) AS songs
+FROM hours
+LEFT JOIN scrobbles AS s ON CAST(strftime('%H', s.played_at) AS INTEGER) = h
+GROUP BY h
+ORDER BY h
+|> RADIAL(hour, songs)`,
+      },
+      {
         label: "Songs per month",
         description: "Monthly listening volume over the years.",
         sql: `SELECT month(played_at) AS month, count(*) AS songs
@@ -242,6 +305,38 @@ FROM workout_sets
 WHERE started_at >= days_ago(30) AND set_type != 'warmup'
 GROUP BY primary_muscle
 |> MUSCLES(primary_muscle, sets)`,
+      },
+      {
+        label: "Muscles: last 30 days vs before",
+        description:
+          "Working sets per muscle in the last 30 days next to the 30 days before.",
+        sql: `SELECT primary_muscle AS muscle,
+  CASE WHEN started_at >= days_ago(30) THEN 'Last 30 days' ELSE '30 days before' END AS period,
+  count(*) AS sets
+FROM workout_sets
+WHERE started_at >= days_ago(60) AND set_type != 'warmup'
+GROUP BY muscle, period
+ORDER BY sum(count(*)) OVER (PARTITION BY primary_muscle) DESC, period
+|> COLUMNS(muscle, period, sets, grouped)`,
+      },
+      {
+        label: "Training mix by month",
+        description:
+          "Each month's working sets split by muscle, as shares: the seven most trained muscles and the rest.",
+        sql: `WITH top AS (
+  SELECT primary_muscle FROM workout_sets
+  WHERE set_type != 'warmup'
+  GROUP BY primary_muscle ORDER BY count(*) DESC LIMIT 7
+)
+SELECT month(started_at) AS month,
+  CASE WHEN primary_muscle IN (SELECT primary_muscle FROM top)
+    THEN primary_muscle ELSE 'other' END AS muscle,
+  count(*) AS sets
+FROM workout_sets
+WHERE set_type != 'warmup'
+GROUP BY month, muscle
+ORDER BY month
+|> COLUMNS(month, muscle, sets, percent)`,
       },
       {
         label: "Longest gym streaks",
@@ -379,22 +474,101 @@ FROM health_days
       },
       {
         label: "Steps by weekday",
-        description: "Average daily steps for each day of the week.",
-        sql: `SELECT weekday(date) AS day, round(avg(steps)) AS avg_steps
+        description:
+          "How daily steps spread on each day of the week: median, middle half and outliers.",
+        sql: `SELECT weekday(date) AS day, steps
 FROM health_days
-WHERE steps IS NOT NULL
-GROUP BY day
-ORDER BY strftime('%w', date, '-1 day')
-|> BAR(day, avg_steps)`,
+WHERE steps > 0
+|> BOX(day, steps)`,
       },
       {
         label: "Sleep per night",
-        description: "Hours slept each night over time.",
-        sql: `SELECT date, round(sleep_minutes / 60.0, 1) AS hours
+        description: "Hours slept, averaged over the last seven nights.",
+        sql: `SELECT date,
+  round(avg(sleep_minutes / 60.0) OVER (
+    ORDER BY julianday(date) RANGE BETWEEN 6 PRECEDING AND CURRENT ROW
+  ), 2) AS hours_7_night_avg
 FROM health_days
 WHERE sleep_minutes IS NOT NULL
 ORDER BY date
-|> LINE(date, hours, months)`,
+|> LINE(date, hours_7_night_avg, months)`,
+      },
+      {
+        label: "Bedtime clock",
+        description:
+          "The hour I fell asleep, in Lisbon time, over every night tracked.",
+        sql: `WITH RECURSIVE hours(h) AS (
+  SELECT 0 UNION ALL SELECT h + 1 FROM hours WHERE h < 23
+),
+-- Lisbon is UTC in winter and UTC+1 from the last Sunday of March to
+-- the last Sunday of October.
+nights AS (
+  SELECT datetime(started_at, CASE
+      WHEN started_at >= date(substr(started_at, 1, 4) || '-03-25', 'weekday 0') || 'T01:00'
+        AND started_at < date(substr(started_at, 1, 4) || '-10-25', 'weekday 0') || 'T01:00'
+      THEN '+1 hour' ELSE '+0 hours' END) AS bed
+  FROM sleep_sessions
+  WHERE minutes >= 180
+)
+SELECT printf('%02d', h) AS hour, count(bed) AS nights
+FROM hours
+LEFT JOIN nights ON CAST(strftime('%H', bed) AS INTEGER) = h
+GROUP BY h
+ORDER BY h
+|> RADIAL(hour, nights)`,
+      },
+      {
+        label: "Sleep by weekday",
+        description:
+          "Hours slept by the night's weekday (the day I woke up): median, middle half and outliers.",
+        sql: `SELECT weekday(date) AS night, round(sleep_minutes / 60.0, 2) AS hours
+FROM health_days
+WHERE sleep_minutes >= 180
+|> BOX(night, hours)`,
+      },
+      {
+        label: "Later to bed, less sleep",
+        description:
+          "Bedtime against hours slept: each hour later costs sleep.",
+        sql: `WITH nights AS (
+  SELECT date, minutes / 60.0 AS hours,
+    datetime(started_at, CASE
+      WHEN started_at >= date(substr(started_at, 1, 4) || '-03-25', 'weekday 0') || 'T01:00'
+        AND started_at < date(substr(started_at, 1, 4) || '-10-25', 'weekday 0') || 'T01:00'
+      THEN '+1 hour' ELSE '+0 hours' END) AS bed
+  FROM sleep_sessions
+  WHERE minutes >= 180
+)
+-- Hours from midnight: -1.5 is 22:30, 1 is 01:00.
+SELECT round((julianday(bed) - julianday(date(bed, '+12 hours'))) * 24, 2) AS bedtime,
+  round(hours, 2) AS hours_slept, date
+FROM nights
+|> SCATTER(bedtime, hours_slept, date)`,
+      },
+      {
+        label: "Resting heart rate",
+        description: "Weekly average resting heart rate, in beats per minute.",
+        sql: `SELECT min(date) AS week, round(avg(resting_hr), 1) AS resting_bpm
+FROM health_days
+WHERE resting_hr IS NOT NULL
+GROUP BY week(date)
+ORDER BY week
+|> LINE(week, resting_bpm, months)`,
+      },
+      {
+        label: "Good days",
+        description:
+          "Days this year I trained, walked 8,000+ steps or slept 7+ hours, and how often they overlap.",
+        sql: `SELECT 'Trained' AS habit, date(started_at) AS day
+FROM workouts
+WHERE started_at >= strftime('%Y', 'now')
+UNION
+SELECT '8k+ steps', date FROM health_days
+WHERE steps >= 8000 AND date >= strftime('%Y', 'now')
+UNION
+SELECT '7h+ sleep', date FROM health_days
+WHERE sleep_minutes >= 420 AND date >= strftime('%Y', 'now')
+|> VENN(habit, day)`,
       },
       {
         label: "How long I sleep",
@@ -432,6 +606,17 @@ LIMIT 15
 |> BAR(show, episodes, poster)`,
       },
       {
+        label: "What I watch each month",
+        description:
+          "Films and episodes watched per month since 2023, stacked (days logged in bulk left out).",
+        sql: `SELECT month(watched_at) AS month, kind, count(*) AS plays
+FROM watch_history
+WHERE is_backfill = 0 AND watched_at >= '2023'
+GROUP BY month, kind
+ORDER BY month
+|> COLUMNS(month, kind, plays, stacked)`,
+      },
+      {
         label: "Movies by decade",
         description: "Watched films grouped by release decade.",
         sql: `SELECT ((year / 10) * 10) || 's' AS decade, count(*) AS films
@@ -458,15 +643,43 @@ GROUP BY day
       {
         label: "Languages I write",
         description:
-          "Kilobytes of code per language across my original public GitHub repos.",
+          "Kilobytes of code per language across my original public GitHub repos, as shares of the whole.",
         sql: `SELECT l.language, round(sum(l.bytes) / 1024.0) AS kb
 FROM repo_languages AS l
 JOIN repos AS r ON r.name = l.repo
 WHERE r.is_fork = 0
 GROUP BY l.language
 ORDER BY kb DESC
-LIMIT 15
-|> BAR(language, kb)`,
+|> TREEMAP(language, kb)`,
+      },
+      {
+        label: "What I worked on",
+        description:
+          "Weekly public commits this year for my eight busiest repos, as a stream: projects start, peak and fade.",
+        sql: `WITH top AS (
+  SELECT repo FROM commits
+  WHERE committed_at >= strftime('%Y', 'now')
+  GROUP BY repo ORDER BY count(*) DESC LIMIT 8
+),
+weekly AS (
+  SELECT week(committed_at) AS week, repo, count(*) AS commits
+  FROM commits
+  WHERE committed_at >= strftime('%Y', 'now') AND repo IN (SELECT repo FROM top)
+  GROUP BY week, repo
+),
+weeks AS (
+  SELECT week, min(date(committed_at)) AS day
+  FROM (SELECT week(committed_at) AS week, committed_at FROM commits
+    WHERE committed_at >= strftime('%Y', 'now'))
+  GROUP BY week
+)
+-- Every week for every repo, so quiet weeks thin the band to nothing.
+SELECT w.day AS week, t.repo, coalesce(c.commits, 0) AS commits
+FROM weeks AS w
+CROSS JOIN top AS t
+LEFT JOIN weekly AS c ON c.week = w.week AND c.repo = t.repo
+ORDER BY w.day
+|> STREAM(week, repo, commits, months)`,
       },
       {
         label: "When I code",
@@ -541,6 +754,46 @@ ORDER BY committed_at DESC`,
 FROM repos
 WHERE is_fork = 0
 ORDER BY pushed_at DESC`,
+      },
+      {
+        label: "Words I post",
+        description:
+          "The words I use most on Bluesky, split out of every post with a recursive query.",
+        sql: `WITH RECURSIVE words(word, rest) AS (
+  SELECT '', lower(replace(replace(replace(replace(replace(replace(replace(
+    text, char(10), ' '), '.', ' '), ',', ' '), '!', ' '), '?', ' '), ':', ' '), '"', ' ')) || ' '
+  FROM thoughts
+  WHERE is_reply = 0
+  UNION ALL
+  SELECT substr(rest, 1, instr(rest, ' ') - 1), substr(rest, instr(rest, ' ') + 1)
+  FROM words
+  WHERE rest != ''
+),
+common(word) AS (VALUES
+  ('just'), ('your'), ('that'), ('with'), ('this'), ('have'), ('it''s'),
+  ('really'), ('don''t'), ('more'), ('what'), ('than'), ('still'), ('know'),
+  ('from'), ('about'), ('will'), ('when'), ('they'), ('only'), ('should'),
+  ('them'), ('make'), ('right'), ('like'), ('every'), ('much'), ('i''ve'),
+  ('been'), ('because'), ('something'), ('into'), ('want'), ('there'),
+  ('think'), ('most'), ('might'), ('basically'), ('you''re'), ('things'),
+  ('next'), ('even'), ('doesn''t'), ('that''s'), ('thing'), ('please'),
+  ('also'), ('some'), ('then'), ('their'), ('would'), ('could'), ('very'),
+  ('here'), ('were'), ('which'), ('these'), ('those'), ('i''m'), ('can''t'),
+  ('it’s'), ('don’t'), ('i’m'), ('that’s'), ('other'), ('over'), ('after'),
+  ('actually'), ('need'), ('feels'), ('using'), ('getting'), ('going'),
+  ('you''ll'), ('isn''t'), ('while'), ('does'), ('where'), ('being'),
+  ('else'), ('ever'), ('well'), ('same'), ('without'), ('sometimes'),
+  ('already'), ('enough'), ('doing'), ('makes'), ('stuff'), ('never')
+)
+SELECT word, count(*) AS uses
+FROM words
+WHERE length(word) >= 4
+  AND word NOT LIKE 'http%' AND word NOT LIKE '@%'
+  AND word NOT IN (SELECT word FROM common)
+GROUP BY word
+ORDER BY uses DESC
+LIMIT 80
+|> WORDS(word, uses)`,
       },
       {
         label: "Blog posts",

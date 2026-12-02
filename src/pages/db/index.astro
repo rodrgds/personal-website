@@ -14,9 +14,7 @@ import Header from "../../components/common/Header.astro";
   <body>
     <Header />
     <main id="db-app" data-sql-open="false">
-      <div class="db-head">
-        <h1>Database</h1>
-      </div>
+      <h1 class="visually-hidden">Database</h1>
 
       <div class="db-shell">
         <aside id="db-rail" class="db-rail" aria-label="Examples and schema">
@@ -71,7 +69,7 @@ import Header from "../../components/common/Header.astro";
               maxlength="500"
               autocomplete="off"
               aria-label="Ask anything about my data"
-              placeholder='Ask anything: "most played songs in 2024" or "how much do I sleep?"'
+              placeholder='Ask: "most played songs in 2024"'
             />
             <button type="submit">Ask</button>
           </form>
@@ -175,11 +173,13 @@ import Header from "../../components/common/Header.astro";
       #db-app [hidden] {
         display: none !important;
       }
-      .db-head {
-        margin-bottom: 0.75rem;
-      }
-      .db-head h1 {
-        margin: 0;
+      .visually-hidden {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
       }
 
       /* Mobile default: single column, examples open on demand. */
@@ -192,7 +192,6 @@ import Header from "../../components/common/Header.astro";
 
       /* Desktop workbench: wide 2-column split, examples pinned on the left. */
       @media (min-width: 62rem) {
-        .db-head,
         .db-shell {
           margin-inline: calc(50% - min(48vw, 39rem));
         }
@@ -207,7 +206,6 @@ import Header from "../../components/common/Header.astro";
           flex-direction: column;
           position: sticky;
           top: 1rem;
-          height: calc(100dvh - 8.5rem);
           max-height: calc(100dvh - 2rem);
           border: 1px solid var(--edge);
           border-radius: 6px;
@@ -436,13 +434,38 @@ import Header from "../../components/common/Header.astro";
       .out {
         --accent: light-dark(#b45309, #f59e0b);
       }
-      /* Results: a framed table that scrolls inside itself, with the
-         header kept in view. */
+      /* Results: a framed table that grows with the page and is paged,
+         so the page keeps the only vertical scrollbar. Wide tables scroll
+         sideways inside the frame. */
       .out .db-table {
-        overflow: auto;
-        max-height: var(--table-max, 70vh);
+        overflow-x: auto;
         border: 1px solid var(--edge-out);
         border-radius: 6px;
+      }
+      .db-pager {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: center;
+        gap: 0.4rem;
+        margin-top: 0.6rem;
+      }
+      .db-pager .tool-btn {
+        min-width: 2.5rem;
+        min-height: 2.25rem;
+        font-size: 0.85rem;
+      }
+      .db-pager .tool-btn:disabled {
+        opacity: 0.4;
+        cursor: default;
+        border-color: var(--edge);
+      }
+      .db-page {
+        min-width: 9rem;
+        text-align: center;
+        font-size: 0.85rem;
+        font-variant-numeric: tabular-nums;
+        opacity: 0.8;
       }
       .out {
         --edge-out: color-mix(in srgb, currentColor 18%, transparent);
@@ -464,9 +487,6 @@ import Header from "../../components/common/Header.astro";
         white-space: nowrap;
       }
       .out th {
-        position: sticky;
-        top: 0;
-        z-index: 1;
         background: light-dark(#f4f4f5, #232326);
         font-weight: 600;
         font-size: 0.8rem;
@@ -913,9 +933,6 @@ import Header from "../../components/common/Header.astro";
       .db-tip[hidden] {
         display: none;
       }
-      .db-more {
-        height: 1px;
-      }
       /* Pie: a donut with its legend beside it. */
       .db-pie-wrap {
         display: flex;
@@ -1074,6 +1091,240 @@ import Header from "../../components/common/Header.astro";
       }
       .db-groups {
         margin: 0 0 0.5rem;
+      }
+      /* Charts that colour by series: --h and --sat come from paint(). */
+      .db-fill {
+        fill: hsl(var(--h) calc(var(--sat, 1) * 65%) 55%);
+      }
+      .db-columns rect:hover,
+      .db-band:hover,
+      .db-wedge:hover,
+      .db-tile:hover,
+      .db-bubble:hover {
+        filter: brightness(1.12);
+      }
+      .db-band {
+        stroke: Canvas;
+        stroke-width: 1;
+        vector-effect: non-scaling-stroke;
+      }
+      .db-radial {
+        display: block;
+        width: min(100%, 24rem);
+        margin: 0 auto;
+        overflow: visible;
+      }
+      .db-ring {
+        fill: none;
+        stroke: currentColor;
+        stroke-opacity: 0.14;
+        stroke-width: 0.3;
+      }
+      .db-wedge {
+        fill: var(--accent);
+      }
+      .db-radial-label {
+        font-size: 3.4px;
+        fill: currentColor;
+        opacity: 0.7;
+      }
+      .db-radial-total {
+        font-size: 6px;
+        font-weight: 600;
+        fill: currentColor;
+      }
+      /* Box plots: name | track, one row per group, values under them. */
+      .db-boxes {
+        display: grid;
+        grid-template-columns: fit-content(10rem) minmax(0, 1fr);
+        gap: 0.3rem 0.6rem;
+        align-items: center;
+        font-size: 0.85rem;
+      }
+      .db-boxes .label {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .db-boxes .track {
+        position: relative;
+        height: 1.6rem;
+      }
+      .db-whisker {
+        position: absolute;
+        top: 50%;
+        height: 1px;
+        background: currentColor;
+        opacity: 0.5;
+      }
+      .db-box {
+        position: absolute;
+        top: 15%;
+        bottom: 15%;
+        min-width: 2px;
+        box-sizing: border-box;
+        border: 1.5px solid var(--accent);
+        border-radius: 3px;
+        background: color-mix(in srgb, var(--accent) 22%, Canvas);
+      }
+      .db-median {
+        position: absolute;
+        top: 8%;
+        bottom: 8%;
+        width: 2px;
+        translate: -1px;
+        background: CanvasText;
+        pointer-events: none;
+      }
+      .db-outlier {
+        position: absolute;
+        top: 50%;
+        width: 5px;
+        height: 5px;
+        border-radius: 50%;
+        translate: -50% -50%;
+        background: currentColor;
+        opacity: 0.45;
+      }
+      /* Treemap tiles and bubbles use the chip colours: soft fill, dark
+         text in light mode and the other way round. */
+      .db-treemap {
+        position: relative;
+        width: 100%;
+        aspect-ratio: 3 / 2;
+        border-radius: 6px;
+        overflow: hidden;
+      }
+      .db-tile {
+        position: absolute;
+        box-sizing: border-box;
+        display: flex;
+        flex-direction: column;
+        padding: 0.25rem 0.35rem;
+        border: 1px solid Canvas;
+        overflow: hidden;
+        font-size: 0.78rem;
+        line-height: 1.25;
+        background: light-dark(
+          hsl(var(--h) calc(var(--sat, 1) * 70%) 80%),
+          hsl(var(--h) calc(var(--sat, 1) * 45%) 30%)
+        );
+        color: light-dark(
+          hsl(var(--h) calc(var(--sat, 1) * 65%) 18%),
+          hsl(var(--h) calc(var(--sat, 1) * 85%) 90%)
+        );
+      }
+      .db-tile .name {
+        font-weight: 600;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .db-tile .share {
+        font-size: 0.72rem;
+        opacity: 0.75;
+      }
+      .db-bubbles {
+        display: block;
+        width: 100%;
+        max-height: 34rem;
+        margin: 0 auto;
+      }
+      .db-bubble circle {
+        fill: light-dark(
+          hsl(var(--h) calc(var(--sat, 1) * 70%) 80%),
+          hsl(var(--h) calc(var(--sat, 1) * 45%) 30%)
+        );
+      }
+      .db-bubble text {
+        pointer-events: none;
+        fill: light-dark(
+          hsl(var(--h) calc(var(--sat, 1) * 65%) 18%),
+          hsl(var(--h) calc(var(--sat, 1) * 85%) 90%)
+        );
+      }
+      .db-bubble-name {
+        font-weight: 600;
+      }
+      .db-bubble-value {
+        opacity: 0.75;
+      }
+      .db-words {
+        display: block;
+        width: 100%;
+        height: auto;
+      }
+      .db-word {
+        font-family: system-ui, sans-serif;
+        font-weight: 600;
+        fill: light-dark(
+          hsl(var(--h) calc(var(--sat, 1) * 70%) 36%),
+          hsl(var(--h) calc(var(--sat, 1) * 75%) 70%)
+        );
+      }
+      .db-word:hover {
+        opacity: 0.7;
+      }
+      .db-progress {
+        display: flex;
+        flex-direction: column;
+        gap: 0.9rem;
+      }
+      .db-meter .top {
+        display: flex;
+        justify-content: space-between;
+        gap: 1rem;
+        margin-bottom: 0.3rem;
+        font-size: 0.9rem;
+      }
+      .db-meter .num {
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+        opacity: 0.8;
+      }
+      .db-meter .bar {
+        display: block;
+        height: 0.65rem;
+        border-radius: 999px;
+        background: color-mix(in srgb, currentColor 10%, transparent);
+        overflow: hidden;
+      }
+      .db-meter .fill {
+        display: block;
+        height: 100%;
+        border-radius: inherit;
+        background: var(--accent);
+      }
+      .db-meter .fill.done {
+        background: light-dark(#15803d, #4ade80);
+      }
+      .db-venn {
+        display: block;
+        width: min(100%, 32rem);
+        margin: 0 auto;
+        overflow: visible;
+      }
+      .db-venn-set {
+        fill: hsl(var(--h) calc(var(--sat, 1) * 65%) 55%);
+        fill-opacity: 0.2;
+        stroke: hsl(var(--h) calc(var(--sat, 1) * 65%) 55%);
+        stroke-width: 1.5;
+      }
+      .db-venn-name {
+        font-size: 13px;
+        font-weight: 600;
+        fill: light-dark(
+          hsl(var(--h) calc(var(--sat, 1) * 70%) 35%),
+          hsl(var(--h) calc(var(--sat, 1) * 75%) 70%)
+        );
+      }
+      .db-venn-count {
+        font-size: 16px;
+        font-weight: 700;
+        fill: currentColor;
+      }
+      .db-venn-count.is-zero {
+        opacity: 0.35;
       }
       /* Schema flow canvas: pan, zoom, draggable cards inside a tidy frame. */
       .erd {

@@ -1,37 +1,47 @@
 import type { SqlValue } from "sql.js";
 
 import { el, svg } from "./dom";
+import {
+  MONTHS,
+  cellText,
+  chartFrame,
+  changes,
+  columnIndex,
+  dot,
+  evenly,
+  labelChoice,
+  monthLabel,
+  num,
+  ordered,
+  palette,
+  shortNumber,
+} from "./chart-kit";
+import {
+  renderBox,
+  renderBubbles,
+  renderColumns,
+  renderProgress,
+  renderRadial,
+  renderStream,
+  renderTreemap,
+  renderVenn,
+  renderWords,
+} from "./charts";
 import { renderMuscles } from "./muscles";
 import { COMMANDS } from "./pipeline";
 import type { Stage } from "./pipeline";
 import type { QueryResult } from "./database";
-import { COLOURS, colourOf, linkQuery, paint } from "./hints";
-import type { Colour, ColumnHint, Link } from "./hints";
+import { colourOf, linkQuery, paint } from "./hints";
+import type { ColumnHint, Link } from "./hints";
 import { isJsonNumber, isJsonObject, isJsonString } from "../../json";
 import type { JsonValue } from "../../json";
 
-/** Rows the results table adds at a time as it scrolls. */
-const BATCH = 50;
+/** Rows on one page of the results table. */
+const PAGE = 25;
 
 function levelOf(value: number, quartiles: number[]): number {
   if (value <= 0) return 0;
   return 1 + quartiles.filter((threshold) => value > threshold).length;
-}
-
-function columnIndex(result: QueryResult, name: string): number {
-  const bare = name.replace(/^"|"$/g, "").toLowerCase();
-  return result.columns.findIndex((column) => column.toLowerCase() === bare);
-}
-
-function cellText(value: SqlValue | undefined): string {
-  if (value === null || value === undefined) return "";
-  if (value instanceof Uint8Array) return `[${value.length} bytes]`;
-  return String(value);
-}
-
-function num(value: SqlValue | undefined): number {
-  const n = Number(value);
-  return Number.isFinite(n) ? n : 0;
 }
 
 /** Pictures: Directus files through /media, or links to image files. */
@@ -46,6 +56,14 @@ function isImage(text: string): boolean {
 /** A smaller copy for a thumbnail, when the proxy can make one. */
 function thumbnail(src: string, width: number): string {
   return MEDIA.test(src) && !src.includes("?") ? `${src}?width=${width}` : src;
+}
+
+/** Covers that no longer load show as an empty square, not a broken icon. */
+function hideWhenBroken(img: HTMLImageElement): HTMLImageElement {
+  img.addEventListener("error", () => {
+    img.style.visibility = "hidden";
+  });
+  return img;
 }
 
 /** A word in a coloured pill; the same word always gets the same colour. */
@@ -223,7 +241,9 @@ function cell(
       el(
         "a",
         { href: full, rel: "noopener", title: full },
-        el("img", { src: thumbnail(full, 96), alt: "", loading: "lazy" }),
+        hideWhenBroken(
+          el("img", { src: thumbnail(full, 96), alt: "", loading: "lazy" }),
+        ),
       ),
     );
     return td;
@@ -263,13 +283,13 @@ function renderRecord(result: QueryResult, hints: ColumnHint[]): HTMLElement {
 }
 
 /**
- * The results table. It scrolls inside its own box and adds `batch` more
- * rows whenever the end of what is shown scrolls into view.
+ * The results table, a page of rows at a time. It grows with the page
+ * instead of scrolling inside itself, so there is one scrollbar.
  */
 function renderTable(
   result: QueryResult,
   hints: ColumnHint[],
-  batch: number,
+  size: number,
 ): HTMLElement {
   if (result.rows.length === 1 && result.columns.length >= 5)
     return renderRecord(result, hints);
@@ -281,39 +301,68 @@ function renderTable(
     const numeric = result.rows.some((row) => Number.isFinite(row[index]));
     head.append(el("th", numeric ? { class: "num" } : {}, column));
   });
-  table.append(el("thead", {}, head));
   const body = el("tbody");
-  table.append(body);
-  // An empty line after the rows: seeing it loads the next batch.
-  const sentinel = el("div", { class: "db-more", "aria-hidden": "true" });
-  wrap.append(table, sentinel);
+  table.append(el("thead", {}, head), body);
+  wrap.append(table);
+  const container = el("div", { class: "db-tablebox" }, wrap);
   const total = result.rows.length;
-  let shown = 0;
-  const more = (): void => {
-    const end = Math.min(total, shown + batch);
-    for (const row of result.rows.slice(shown, end)) {
-      const tr = el("tr");
-      result.columns.forEach((_, index) =>
-        tr.append(cell(row[index], hints[index])),
-      );
-      body.append(tr);
-    }
-    shown = end;
-    if (shown >= total) {
-      observer.disconnect();
-      sentinel.remove();
-    }
+  const pages = Math.ceil(total / size);
+  let page = 0;
+  const show = (): void => {
+    const from = page * size;
+    body.replaceChildren(
+      ...result.rows.slice(from, from + size).map((row) => {
+        const tr = el("tr");
+        result.columns.forEach((_, index) =>
+          tr.append(cell(row[index], hints[index])),
+        );
+        return tr;
+      }),
+    );
   };
-  const observer = new IntersectionObserver(
-    (entries) => {
-      if (entries.some((entry) => entry.isIntersecting)) more();
-    },
-    { root: wrap, rootMargin: "0px 0px 400px 0px" },
+  show();
+  if (pages <= 1) return container;
+  const button = (text: string, label: string): HTMLButtonElement =>
+    el(
+      "button",
+      { type: "button", class: "tool-btn", "aria-label": label },
+      text,
+    );
+  const first = button("«", "First page");
+  const prev = button("‹ Prev", "Previous page");
+  const next = button("Next ›", "Next page");
+  const last = button("»", "Last page");
+  const where = el("span", { class: "db-page", "aria-live": "polite" });
+  const go = (to: number): void => {
+    page = Math.min(pages - 1, Math.max(0, to));
+    show();
+    sync();
+    // Back to the first row when the table top has scrolled away.
+    if (container.getBoundingClientRect().top < 0)
+      container.scrollIntoView({ block: "start" });
+  };
+  const sync = (): void => {
+    const from = page * size;
+    where.textContent = `${(from + 1).toLocaleString("en")}–${Math.min(total, from + size).toLocaleString("en")} of ${total.toLocaleString("en")}`;
+    first.disabled = prev.disabled = page === 0;
+    next.disabled = last.disabled = page === pages - 1;
+  };
+  first.addEventListener("click", () => go(0));
+  prev.addEventListener("click", () => go(page - 1));
+  next.addEventListener("click", () => go(page + 1));
+  last.addEventListener("click", () => go(pages - 1));
+  sync();
+  container.append(
+    el(
+      "nav",
+      { class: "db-pager", "aria-label": "Table pages" },
+      first,
+      prev,
+      where,
+      next,
+      last,
+    ),
   );
-  more();
-  if (shown < total) observer.observe(sentinel);
-  const container = el("div", { class: "db-tablebox" });
-  container.append(wrap);
   return container;
 }
 
@@ -345,12 +394,14 @@ function renderBar(result: QueryResult, stage: Stage): HTMLElement {
       const src = cellText(row[image]);
       const thumb =
         src && isImage(src)
-          ? el("img", {
-              class: "bar-img",
-              src: thumbnail(src, 96),
-              alt: "",
-              loading: "lazy",
-            })
+          ? hideWhenBroken(
+              el("img", {
+                class: "bar-img",
+                src: thumbnail(src, 96),
+                alt: "",
+                loading: "lazy",
+              }),
+            )
           : el("span", {
               class: "bar-img bar-img-empty",
               "aria-hidden": "true",
@@ -372,103 +423,6 @@ function renderBar(result: QueryResult, stage: Stage): HTMLElement {
     );
   }
   return list;
-}
-
-const MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
-
-/** The label choice: the stage's last word if it is one, else the default. */
-function labelChoice(stage: Stage): string {
-  const options = COMMANDS.get(stage.name)?.options ?? [];
-  const last = stage.args[stage.args.length - 1]?.toLowerCase() ?? "";
-  return options.includes(last) ? last : (options[0] ?? "none");
-}
-
-function shortNumber(value: number): string {
-  return value.toLocaleString("en", {
-    maximumFractionDigits: Math.abs(value) < 10 ? 1 : 0,
-  });
-}
-
-interface Tick {
-  /** Position across the plot, 0 to 100. */
-  at: number;
-  text: string;
-}
-
-/**
- * A plot with its labels: y max and min on the left, ticks under it and the
- * column names in a caption. The plot is an SVG drawn on a 0-100 square.
- */
-function chartFrame(
-  plot: SVGSVGElement,
-  y: { min: number; max: number } | null,
-  ticks: Tick[],
-  caption: string,
-): HTMLElement {
-  const frame = el("div", { class: "db-plot" });
-  const yAxis = el("div", { class: "db-y" });
-  if (y) {
-    yAxis.append(
-      el("span", {}, shortNumber(y.max)),
-      el("span", {}, shortNumber(y.min)),
-    );
-  }
-  const xAxis = el("div", { class: "db-x" });
-  // Labels closer than 8% would overlap: keep the later ones.
-  const spaced: Tick[] = [];
-  for (const tick of [...ticks].reverse()) {
-    const kept = spaced[spaced.length - 1];
-    if (!kept || kept.at - tick.at >= 8) spaced.push(tick);
-  }
-  for (const tick of spaced.reverse()) {
-    const label = el("span", {}, tick.text);
-    label.style.left = `${tick.at}%`;
-    if (tick.at < 4) label.classList.add("start");
-    if (tick.at > 96) label.classList.add("end");
-    xAxis.append(label);
-  }
-  frame.append(yAxis, el("div", { class: "db-area" }, plot), el("span"), xAxis);
-  return el(
-    "div",
-    { class: "db-chart" },
-    frame,
-    el("p", { class: "axis" }, caption),
-  );
-}
-
-/** A round dot that stays round on a stretched plot. */
-function dot(x: number, y: number, kind: string): SVGPathElement {
-  return svg("path", {
-    d: `M ${x.toFixed(2)} ${y.toFixed(2)} l 0.001 0`,
-    class: kind,
-    "vector-effect": "non-scaling-stroke",
-  });
-}
-
-/** Spread up to `count` indexes evenly over `length` rows. */
-function evenly(length: number, count: number): number[] {
-  if (length <= count) return [...Array(length).keys()];
-  return [...Array(count).keys()].map((i) =>
-    Math.round((i * (length - 1)) / (count - 1)),
-  );
-}
-
-/** Row indexes where the year (4) or month (7) prefix of x changes. */
-function changes(values: string[], prefix: number, most: number): number[] {
-  const found: number[] = [];
-  let last = "";
-  values.forEach((value, index) => {
-    const key = value.slice(0, prefix);
-    if (key !== last) found.push(index);
-    last = key;
-  });
-  const step = Math.ceil(found.length / most);
-  return found.filter((_, i) => i % step === 0);
-}
-
-function monthLabel(value: string, withYear: boolean): string {
-  const month = MONTHS[Number(value.slice(5, 7)) - 1] ?? value;
-  return withYear ? `${month} ${value.slice(0, 4)}` : month;
 }
 
 function renderLine(result: QueryResult, stage: Stage): HTMLElement {
@@ -798,20 +752,6 @@ function renderMusclesStage(result: QueryResult, stage: Stage): HTMLElement {
   return renderMuscles(values, stage.args[1] ?? "");
 }
 
-/**
- * Distinct colours for the categories of one chart, in palette order,
- * so two categories never share one the way hashed hues can.
- */
-function palette(labels: string[]): Map<string, Colour> {
-  const unique = [...new Set(labels)];
-  return new Map(
-    unique.map((label, i) => [
-      label,
-      COLOURS[i % COLOURS.length] ?? { hue: 215, sat: 1 },
-    ]),
-  );
-}
-
 /** Up to `most` slices; the rest are added up as "other". */
 function slices(
   result: QueryResult,
@@ -950,23 +890,6 @@ function renderHistogram(result: QueryResult, stage: Stage): HTMLElement {
   );
 }
 
-const WEEK_ORDER = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
-const MONTH_ORDER = MONTHS.map((month) => month.toLowerCase());
-
-/** Categories in their natural order: weekdays, months, numbers, or a-z. */
-function ordered(values: string[]): string[] {
-  const unique = [...new Set(values)];
-  const rank = (list: string[]) => (value: string) =>
-    list.indexOf(value.slice(0, 3).toLowerCase());
-  for (const list of [WEEK_ORDER, MONTH_ORDER]) {
-    if (unique.every((value) => rank(list)(value) >= 0))
-      return unique.sort((a, b) => rank(list)(a) - rank(list)(b));
-  }
-  if (unique.every((value) => value !== "" && Number.isFinite(Number(value))))
-    return unique.sort((a, b) => Number(a) - Number(b));
-  return unique.sort((a, b) => a.localeCompare(b));
-}
-
 function renderHeatmap(result: QueryResult, stage: Stage): HTMLElement {
   const xi = columnIndex(result, stage.args[0] ?? "");
   const yi = columnIndex(result, stage.args[1] ?? "");
@@ -1062,7 +985,11 @@ function renderTimeline(result: QueryResult, stage: Stage): HTMLElement {
   const step = Math.ceil((lastYear - firstYear + 1) / 10) || 1;
   for (let year = firstYear; year <= lastYear; year += step) {
     const label = el("span", {}, String(year));
-    label.style.left = `${at(Date.UTC(year, 0, 1))}%`;
+    const left = at(Date.UTC(year, 0, 1));
+    label.style.left = `${left}%`;
+    // Labels at the edges keep inside the axis.
+    if (left < 4) label.classList.add("start");
+    if (left > 96) label.classList.add("end");
     axis.append(label);
   }
   const colours = palette(spans.map((span) => span.group));
@@ -1174,7 +1101,7 @@ export function render(
   const capped = limit
     ? { ...result, rows: result.rows.slice(0, Number(limit.args[0])) }
     : result;
-  const batch = paginate ? Math.max(1, Number(paginate.args[0])) : BATCH;
+  const size = paginate ? Math.max(1, Number(paginate.args[0])) : PAGE;
   const name = display?.name ?? "TABLE";
   // Tables, calendars and timelines reach past the text column unless
   // WIDTH(text) says otherwise; other charts stay in it unless WIDTH(full).
@@ -1205,6 +1132,22 @@ export function render(
   else if (name === "TIMELINE" && display)
     out.append(renderTimeline(capped, display));
   else if (name === "TREE" && display) out.append(renderTree(capped, display));
-  else out.append(renderTable(capped, options.hints, batch));
+  else if (name === "COLUMNS" && display)
+    out.append(renderColumns(capped, display));
+  else if (name === "STREAM" && display)
+    out.append(renderStream(capped, display));
+  else if (name === "RADIAL" && display)
+    out.append(renderRadial(capped, display));
+  else if (name === "BOX" && display) out.append(renderBox(capped, display));
+  else if (name === "TREEMAP" && display)
+    out.append(renderTreemap(capped, display));
+  else if (name === "BUBBLES" && display)
+    out.append(renderBubbles(capped, display));
+  else if (name === "WORDS" && display)
+    out.append(renderWords(capped, display));
+  else if (name === "PROGRESS" && display)
+    out.append(renderProgress(capped, display));
+  else if (name === "VENN" && display) out.append(renderVenn(capped, display));
+  else out.append(renderTable(capped, options.hints, size));
   return out;
 }

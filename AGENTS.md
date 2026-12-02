@@ -159,9 +159,10 @@ Directus returns booleans as `0`/`1`: read them with `isTrue()` from
   The palette is `COLOURS` in `hints.ts` (blue, orange, green, red, dark
   yellow, teal, slate, olive); keep pinks and purples out of it. `REFERENCES` columns, and JSON lists named in `LIST_LINKS`
   (`cv.related`), link to `#q=SELECT * FROM <table> WHERE id = ...`, and a
-  one-row, wide result shows as a list of fields. Tables scroll in their
-  own box and load 50 rows at a time as it scrolls (`PAGINATE(n)` changes
-  the batch). Cells show dates as
+  one-row, wide result shows as a list of fields. Tables grow with the page
+  and are paged, 25 rows at a time (`PAGINATE(n)` changes it); never give
+  a result its own vertical scroller, the page keeps the only one. The
+  page has no visible heading. Cells show dates as
   "30 Nov 2026, 21:35" (raw value in the title); SQL and charts use the raw
   text. `WIDTH(full|text)` sets how wide a result is: tables,
   calendars and timelines are full by default, other charts text width.
@@ -169,6 +170,18 @@ Directus returns booleans as `0`/`1`: read them with `isTrue()` from
   example makes sections into nodes with a CTE). Chart hovers show at once (`.db-tip`, from each mark's `data-tip`).
   Schema and syntax open from buttons beside Run. Tab accepts a
   selected completion.
+- Charts beyond BAR/LINE/PIE live in `src/lib/db/client/charts.ts`:
+  COLUMNS (grouped, stacked, percent), STREAM, RADIAL, BOX, TREEMAP,
+  BUBBLES, WORDS, PROGRESS and VENN, each with at least one preset.
+  Category labels are spaced for the viewer's width so phones stay legible.
+- `scrobbles` leaves out YouTube videos Last.fm logged that are not music
+  (esports matches, podcasts, vlogs): `src/lib/db/music.ts`, applied in
+  the export. Add new channels there.
+- Health Connect Webhook refuses a manual sync over about 25,000 records;
+  heart rate at its coarsest (15 min) is ~96 a day, so backfill a year in
+  ranges of about five months. OHealth writes sleep sessions with no
+  stages, so the stage columns stay empty, and its total calories cover
+  only part of the day; keep both out of presets.
 - `health_days.sleep_minutes` is built from `sleep_sessions` in the export:
   two sleep apps log the same nights, so duplicates are dropped and
   overlapping sessions count once.
