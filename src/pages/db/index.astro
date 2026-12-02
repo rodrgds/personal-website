@@ -12,7 +12,7 @@ import Footer from "../../components/common/Footer.astro";
       description="My data as one SQLite file. Query it in the browser or download it."
     />
   </head>
-  <body>
+  <body class="wide">
     <Header />
     <main>
       <h1>Database</h1>
@@ -60,6 +60,9 @@ import Footer from "../../components/common/Footer.astro";
     </script>
 
     <style is:global>
+      body.wide {
+        max-width: 76rem;
+      }
       .ask {
         display: flex;
         gap: 0.5rem;
@@ -88,26 +91,77 @@ import Footer from "../../components/common/Footer.astro";
       .out {
         --accent: light-dark(#b45309, #f59e0b);
       }
+      /* Results: a framed table that scrolls inside itself, with the
+         header kept in view. */
       .out .db-table {
-        overflow-x: auto;
+        overflow: auto;
+        max-height: 70vh;
+        border: 1px solid var(--edge-out);
+        border-radius: 6px;
+      }
+      .out {
+        --edge-out: color-mix(in srgb, currentColor 18%, transparent);
       }
       .out table {
-        border-collapse: collapse;
-        font-size: 0.9rem;
+        border-collapse: separate;
+        border-spacing: 0;
+        width: 100%;
+        font-size: 0.88rem;
+        line-height: 1.4;
       }
       .out th,
       .out td {
         text-align: left;
-        padding: 0.15rem 0.6rem 0.15rem 0;
-        vertical-align: top;
+        padding: 0.35rem 0.75rem;
+        vertical-align: middle;
         border-bottom: 1px solid
-          color-mix(in srgb, currentColor 15%, transparent);
+          color-mix(in srgb, currentColor 10%, transparent);
+        white-space: nowrap;
       }
-      .out td.num {
+      .out th {
+        position: sticky;
+        top: 0;
+        z-index: 1;
+        background: light-dark(#f4f4f5, #232326);
+        font-weight: 600;
+        font-size: 0.8rem;
+        border-bottom-color: var(--edge-out);
+      }
+      .out tbody tr:nth-child(even) {
+        background: color-mix(in srgb, currentColor 3%, transparent);
+      }
+      .out tbody tr:hover {
+        background: color-mix(in srgb, var(--accent) 10%, transparent);
+      }
+      .out tbody tr:last-child td {
+        border-bottom: 0;
+      }
+      .out .num {
         text-align: right;
+        font-variant-numeric: tabular-nums;
       }
       .out td.null {
-        opacity: 0.4;
+        opacity: 0.35;
+        font-size: 0.75rem;
+      }
+      .out td.long {
+        white-space: normal;
+        min-width: 18rem;
+        max-width: 32rem;
+      }
+      .out td.img {
+        padding-block: 0.2rem;
+      }
+      .out td.img img {
+        display: block;
+        height: 2.6rem;
+        width: auto;
+        max-width: 5rem;
+        object-fit: contain;
+        border-radius: 3px;
+        /* Mid grey, so both white and black logos show. */
+        padding: 2px;
+        background: color-mix(in srgb, currentColor 45%, transparent);
       }
       .db-bars {
         display: grid;
@@ -172,8 +226,6 @@ import Footer from "../../components/common/Footer.astro";
       /* Schema diagram: cards in a grid, lines drawn over them. */
       .erd {
         position: relative;
-        /* Wider than the text column, centred on it. */
-        margin-inline: calc(50% - min(48vw, 38rem));
         --line: light-dark(#b45309, #f59e0b);
         --edge: color-mix(in srgb, currentColor 18%, transparent);
       }

@@ -29,6 +29,20 @@ function num(value: SqlValue | undefined): number {
   return Number.isFinite(n) ? n : 0;
 }
 
+/** Pictures: Directus files through /media, or links to image files. */
+const IMAGE =
+  /^((https?:\/\/[^/\s]+)?\/media\/[0-9a-f-]{36}|https?:\/\/\S+\.(png|jpe?g|webp|gif|avif|svg))(\?\S*)?$/i;
+const MEDIA = /^(https?:\/\/[^/\s]+)?\/media\//;
+
+function isImage(text: string): boolean {
+  return IMAGE.test(text);
+}
+
+/** A smaller copy for a thumbnail, when the proxy can make one. */
+function thumbnail(src: string, width: number): string {
+  return MEDIA.test(src) && !src.includes("?") ? `${src}?width=${width}` : src;
+}
+
 function cell(value: SqlValue | undefined): HTMLTableCellElement {
   const td = document.createElement("td");
   if (value === null || value === undefined) {
@@ -37,24 +51,42 @@ function cell(value: SqlValue | undefined): HTMLTableCellElement {
     return td;
   }
   const full = cellText(value);
-  if (Number.isFinite(value)) td.className = "num";
-  if (/^https?:\/\/\S+$/.test(full)) {
-    const link = el(
-      "a",
-      { href: full, rel: "noopener" },
-      full.replace(/^https?:\/\//, "").slice(0, 60),
+  // Number.isFinite is true only for numbers, never for numeric text.
+  if (Number.isFinite(value)) {
+    const n = Number(value);
+    td.className = "num";
+    // Long fractions (averages) read better rounded; the title keeps all.
+    td.textContent = Number.isInteger(n)
+      ? full
+      : n.toLocaleString("en", { maximumFractionDigits: 2 });
+    if (td.textContent !== full) td.title = full;
+    return td;
+  }
+  if (isImage(full)) {
+    td.className = "img";
+    td.append(
+      el(
+        "a",
+        { href: full, rel: "noopener", title: full },
+        el("img", { src: thumbnail(full, 96), alt: "", loading: "lazy" }),
+      ),
     );
-    td.append(link);
+    return td;
+  }
+  if (/^(https?:\/\/|\/)\S+$/.test(full)) {
+    td.append(
+      el(
+        "a",
+        { href: full, rel: "noopener", title: full },
+        full.replace(/^https?:\/\//, "").slice(0, 60),
+      ),
+    );
     return td;
   }
   const flat = full.replace(/\s+/g, " ");
-  if (flat.length > 100) {
-    td.textContent = `${flat.slice(0, 100)}...`;
-    td.title = full;
-  } else {
-    td.textContent = flat;
-    if (full !== flat) td.title = full;
-  }
+  td.textContent = flat.length > 140 ? `${flat.slice(0, 140)}...` : flat;
+  if (full !== td.textContent) td.title = full;
+  if (flat.length > 60) td.className = "long";
   return td;
 }
 
@@ -66,7 +98,11 @@ function renderTable(
   const wrap = el("div", { class: "db-table" });
   const table = el("table");
   const head = el("tr");
-  for (const column of result.columns) head.append(el("th", {}, column));
+  // Number columns are right-aligned, headers included.
+  result.columns.forEach((column, index) => {
+    const numeric = result.rows.some((row) => Number.isFinite(row[index]));
+    head.append(el("th", numeric ? { class: "num" } : {}, column));
+  });
   table.append(el("thead", {}, head));
   const body = el("tbody");
   table.append(body);
@@ -240,13 +276,13 @@ function renderGallery(result: QueryResult, stage: Stage): HTMLElement {
   const grid = el("div", { class: "db-gallery" });
   for (const row of result.rows) {
     const src = cellText(row[ii]);
-    if (!/^https?:\/\//.test(src)) continue;
+    if (!isImage(src) && !/^https?:\/\//.test(src)) continue;
     const title = cellText(row[ti]);
     grid.append(
       el(
         "figure",
         {},
-        el("img", { src, alt: title, loading: "lazy" }),
+        el("img", { src: thumbnail(src, 320), alt: title, loading: "lazy" }),
         el("figcaption", {}, title),
       ),
     );
