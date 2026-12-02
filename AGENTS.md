@@ -109,6 +109,17 @@ so an edit shows without a deploy. The CV PDF is compiled with Typst on
 request and cached until its source changes, so the runtime needs Typst too.
 `src/cv/data.ts` maps `cv_entries` rows back to the per-kind CV types.
 
+The Directus admin is laid out from the same file: a `content` folder
+(`CONTENT`, in that order) and a folded `synced` folder for everything the
+sync jobs fill. Content forms take their field order, widths, notes and
+conditions from `schema.ts` (`half()`, `form()`, `onlyFor()` hides a field
+for CV or fave kinds that do not use it); `personal-data schema` rewrites
+them, so change a form there, not in the admin. `uses.parent` is a
+metadata-only relation with a `children` tree view. List columns and
+bookmarks (CV per kind, uses top level, post drafts) are Directus presets.
+Directus returns booleans as `0`/`1`: read them with `isTrue()` from
+`src/lib/cms/content.ts`.
+
 - Images are Directus files, linked in Markdown as `/media/<id>`;
   `src/pages/media/[id].ts` proxies them (with `?width=`), so pages never
   link to the Directus host. Bodies render through `src/lib/cms/markdown.ts`
@@ -117,8 +128,9 @@ request and cached until its source changes, so the runtime needs Typst too.
   `cv_entries`, `uses` and `socials`; `MediaLogo.astro` renders them). A
   file tag sets contrast: `white` (darkened on light pages), `black`
   (lightened on dark ones) or `monochrome`. In Markdown, a logo is an image
-  inside the link, `[![](/media/<id>)feup](...)`. Fave covers, posters
-  included, are Directus files too, never outside links.
+  inside the link, `[![](/media/<id>)feup](...)`, though the home bio and
+  footer stay text only. Fave covers, posters included, are Directus files
+  too, never outside links. Every `img.logo` fits a 1em square.
 - The blog and CV MDX files, `src/assets/cv`, `src/data/about.md` and
   `uses.mdx` were migrated into Directus (Dec 2026) and deleted. The old
   terminal UI still in the tree (tty, home windows) is unused by the pages
@@ -143,6 +155,10 @@ request and cached until its source changes, so the runtime needs Typst too.
   `openrouter/free` (the `ask` key and limits) for SQL using the schema in
   `src/lib/db/prompt.ts`; the browser checks the query and sends one error
   back for a fix before running it.
+- /db result cells show pictures for `/media/<id>` and image links, round
+  fractions (the title keeps the full value) and keep the header in view.
+- The footer shows `socials` marked `primary` (YouTube, LinkedIn, X,
+  GitHub); the rest sit under "more" and in /db's `socials` table.
 
 ## CV and content workflow
 
@@ -198,7 +214,9 @@ The home is also the now page: `/now` redirects to `/#now`.
 About is the home's "Read more" (`/about` redirects to `/#about`): the
 Directus `pages` row `about`, Rodrigo in his own words, which he rewrites
 himself. Keep its facts true to the collections and do not turn it into a
-list.
+list. Its body may hold a `<div>` of `<figure>`s, which the home shows as a
+photo grid, and `<span id="age">`, which counts his age up live (birth date
+in `src/pages/index.astro`).
 
 - The boot plays in a 3D scene (three.js, loaded with a dynamic import only
   when the boot runs). `src/lib/home/boot-room.ts` builds the scene: the PC is
