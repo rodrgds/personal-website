@@ -69,3 +69,8 @@ export async function queryPublicDatabase(
   }
   return rows;
 }
+
+/** A column value as text, or null. */
+export function textOf(value: SqlValue | undefined): string | null {
+  return value === null || value === undefined ? null : String(value);
+}

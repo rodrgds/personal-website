@@ -2,16 +2,48 @@
 import BaseHead from "../components/common/BaseHead.astro";
 import Header from "../components/common/Header.astro";
 import Footer from "../components/common/Footer.astro";
-import { FAVE_KINDS, getFaves } from "../lib/cms/content";
-import { mediaUrl } from "../lib/cms/media";
+import QueryBlock from "../components/common/QueryBlock.astro";
+import { imageSrc } from "../lib/cms/media";
+import { queryPublicDatabase, textOf } from "../lib/db/server";
 
-// Rows of the Directus `faves` collection, grouped by kind.
-const faves = await getFaves();
-const sections = FAVE_KINDS.map(([kind, title]) => ({
-  kind,
-  title,
-  items: faves.filter((fave) => fave.kind === kind),
-})).filter((section) => section.items.length > 0);
+// The page is this query over the public database (/db), grouped by kind.
+const SQL = `SELECT
+  CASE kind
+    WHEN 'movies' THEN 'Movies'
+    WHEN 'shows' THEN 'Shows'
+    WHEN 'podcasts' THEN 'Podcasts'
+    WHEN 'books' THEN 'Books'
+    WHEN 'blogs' THEN 'Blogs'
+    WHEN 'articles' THEN 'Articles'
+    WHEN 'videos' THEN 'Videos'
+    ELSE 'Cool stuff'
+  END AS section,
+  title, creator, year, url, image_url, icon, comment
+FROM faves
+ORDER BY
+  CASE kind
+    WHEN 'movies' THEN 1 WHEN 'shows' THEN 2 WHEN 'podcasts' THEN 3
+    WHEN 'books' THEN 4 WHEN 'blogs' THEN 5 WHEN 'articles' THEN 6
+    WHEN 'videos' THEN 7 ELSE 8
+  END,
+  sort, title`;
+
+const rows = (await queryPublicDatabase(SQL)).map((row) => ({
+  section: textOf(row.section) ?? "",
+  title: textOf(row.title) ?? "",
+  byline: [textOf(row.creator), textOf(row.year)].filter(Boolean).join(", "),
+  url: textOf(row.url),
+  image: imageSrc(textOf(row.image_url), 96),
+  icon: textOf(row.icon),
+  comment: textOf(row.comment),
+}));
+const sections = [...new Set(rows.map((row) => row.section))].map(
+  (section) => ({
+    section,
+    id: section.toLowerCase().replace(/\W+/g, "-"),
+    rows: rows.filter((row) => row.section === section),
+  }),
+);
 ---
 
 <!doctype html>
@@ -26,14 +58,15 @@ const sections = FAVE_KINDS.map(([kind, title]) => ({
     <Header />
     <main>
       <h1>Favorites</h1>
-      {sections.map((section) => <section id={section.kind}>
-        <h2>{section.title}</h2>
+      <QueryBlock sql={SQL} />
+      {sections.map((section) => <section id={section.id}>
+        <h2>{section.section}</h2>
         <ul>
-          {section.items.map((item) => <li>
+          {section.rows.map((item) => <li>
             {item.image && (
               <img
                 class="cover"
-                src={mediaUrl(item.image, { width: 96 })}
+                src={item.image}
                 alt=""
                 width="32"
                 height="48"
@@ -44,9 +77,7 @@ const sections = FAVE_KINDS.map(([kind, title]) => ({
             {!item.image && item.icon && <span aria-hidden="true">{item.icon}
             </span>}
             {item.url ? <a href={item.url}>{item.title}</a> : item.title}
-            {(item.creator || item.year) && <small>
-              {[item.creator, item.year].filter(Boolean).join(", ")}
-            </small>}
+            {item.byline && <small>{item.byline}</small>}
             {item.comment && <> - {item.comment}</>}
           </li>)}
         </ul>

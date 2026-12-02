@@ -3,25 +3,56 @@ import BaseHead from "../components/common/BaseHead.astro";
 import Footer from "../components/common/Footer.astro";
 import Header from "../components/common/Header.astro";
 import MediaLogo from "../components/common/MediaLogo.astro";
-import { getCVCollectionsData } from "../cv/data";
+import QueryBlock from "../components/common/QueryBlock.astro";
 import { cvProfiles } from "../cv/profiles";
-import { getTimelineEntries, type TimelineCategory } from "../cv/timeline";
+import { queryPublicDatabase, textOf } from "../lib/db/server";
 
-const entries = getTimelineEntries(await getCVCollectionsData()).reverse();
+// The page is this query over the public database (/db), grouped by section.
+const SQL = `SELECT
+  CASE kind
+    WHEN 'experience' THEN 'Work'
+    WHEN 'project' THEN iif(category = 'university', 'University projects', 'Projects')
+    WHEN 'education' THEN 'Education'
+    WHEN 'honor' THEN 'Awards'
+    ELSE 'Courses and certifications'
+  END AS section,
+  id,
+  iif(kind = 'experience', role, name) AS title,
+  CASE kind
+    WHEN 'experience' THEN name
+    WHEN 'project' THEN coalesce(role, iif(category = 'university', 'University project', 'Personal project'))
+    WHEN 'education' THEN role || ' in ' || area
+    ELSE org
+  END AS subtitle,
+  start_date,
+  iif(kind IN ('honor', 'certification'), NULL, coalesce(end_date, 'now')) AS end_date,
+  logo_url
+FROM cv
+ORDER BY
+  CASE kind
+    WHEN 'experience' THEN 1
+    WHEN 'project' THEN iif(category = 'university', 3, 2)
+    WHEN 'education' THEN 4
+    WHEN 'honor' THEN 5
+    ELSE 6
+  END,
+  start_date DESC`;
 
-const SECTIONS: [TimelineCategory, string][] = [
-  ["experience", "Work"],
-  ["personal-projects", "Projects"],
-  ["university-projects", "University projects"],
-  ["education", "Education"],
-  ["honors", "Awards"],
-  ["certifications", "Courses and certifications"],
-];
-
-const dates = (entry: (typeof entries)[number]) =>
-  entry.kind === "point"
-    ? entry.startDate
-    : `${entry.startDate} to ${entry.endDate ?? "now"}`;
+const rows = (await queryPublicDatabase(SQL)).map((row) => ({
+  section: textOf(row.section) ?? "",
+  id: textOf(row.id) ?? "",
+  title: textOf(row.title) ?? "",
+  subtitle: textOf(row.subtitle),
+  startDate: textOf(row.start_date) ?? "",
+  endDate: textOf(row.end_date),
+  logo: textOf(row.logo_url),
+}));
+const sections = [...new Set(rows.map((row) => row.section))].map(
+  (section) => ({
+    section,
+    rows: rows.filter((row) => row.section === section),
+  }),
+);
 
 const profileDownloads = Object.entries(cvProfiles).map(([slug, profile]) => ({
   slug,
@@ -61,22 +92,23 @@ const profileDownloads = Object.entries(cvProfiles).map(([slug, profile]) => ({
           </>
         ))}
       </p>
-      {SECTIONS.map(([category, heading]) => {
-        const rows = entries.filter((entry) => entry.category === category);
-        return (
-          rows.length > 0 && <section id={category}>
-            <h2>{heading}</h2>
-            <ul>
-              {rows.map((entry) => <li>
-                <MediaLogo id={entry.visual} /><a href={entry.href}
-                  >{entry.title}</a
-                >, {entry.subtitle}
-                <small>({dates(entry)})</small>
-              </li>)}
-            </ul>
-          </section>
-        );
-      })}
+      <QueryBlock sql={SQL} />
+      {sections.map(({ section, rows }) => <section
+        id={section.toLowerCase().replace(/\W+/g, "-")}
+      >
+        <h2>{section}</h2>
+        <ul>
+          {rows.map((row) => <li>
+            <MediaLogo id={row.logo} /><a href={`/cv/${row.id}`}>{row.title}</a
+            >{row.subtitle && <>, {row.subtitle}</>}
+            <small
+              >({row.endDate
+                ? `${row.startDate} to ${row.endDate}`
+                : row.startDate})</small
+            >
+          </li>)}
+        </ul>
+      </section>)}
     </main>
     <Footer />
   </body>

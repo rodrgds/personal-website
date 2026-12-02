@@ -1,13 +1,14 @@
 ---
 import { getLogoClasses } from "../../lib/cms/logos";
-import { mediaUrl } from "../../lib/cms/media";
+import { fileIdOf, mediaUrl } from "../../lib/cms/media";
 
-// A logo from Directus, sized to the line of text it sits in.
+// A logo from Directus, sized to the line of text it sits in. Takes a file
+// id or a /media URL (the public database stores URLs).
 export interface Props {
   id: string | null | undefined;
 }
 
-const { id } = Astro.props;
+const id = fileIdOf(Astro.props.id);
 // Only files tagged as logos render, so a screenshot never shows here.
 const classes = id ? (await getLogoClasses()).get(id) : undefined;
 ---

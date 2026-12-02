@@ -1,0 +1,83 @@
+---
+import MediaLogo from "./MediaLogo.astro";
+
+// One level of the /uses tree; nested levels render through Astro.self.
+export interface UsesNode {
+  name: string;
+  url: string | null;
+  description: string | null;
+  logo: string | null;
+  referral: boolean;
+  children: UsesNode[];
+}
+
+export interface Props {
+  nodes: UsesNode[];
+  root?: boolean;
+}
+
+const { nodes, root = false } = Astro.props;
+---
+
+<ul class:list={["tree", root && "tree-root"]}>
+  {nodes.map((node) => <li>
+    <span class="node">
+      <MediaLogo id={node.logo} />{node.url ? (
+        <a href={node.url}>{node.name}</a>
+      ) : (
+        <strong>{node.name}</strong>
+      )}{node.referral && <sup>ref</sup>}{node.description && <span
+        class="note"
+      >
+        {node.description}</span>}
+    </span>
+    {node.children.length > 0 && <Astro.self nodes={node.children} />}
+  </li>)}
+</ul>
+
+<style>
+  /* Tree lines: each item draws its elbow, and every item but the last
+     carries the trunk down to its next sibling. */
+  .tree {
+    --line: color-mix(in srgb, currentColor 30%, transparent);
+    list-style: none;
+    margin: 0;
+    padding: 0 0 0 0.55em;
+  }
+  .tree-root {
+    padding-left: 0;
+    margin: 0.4rem 0 1rem;
+  }
+  li {
+    position: relative;
+    padding: 0.1em 0 0.1em 1.5em;
+  }
+  li::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 1.05em;
+    height: 0.9em;
+    border-left: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+    border-bottom-left-radius: 0.35em;
+  }
+  li:not(:last-child)::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 0.9em;
+    bottom: 0;
+    border-left: 1px solid var(--line);
+  }
+  .note {
+    color: color-mix(in srgb, currentColor 65%, transparent);
+  }
+  .note {
+    margin-left: 0.35em;
+  }
+  .note::before {
+    content: "· ";
+  }
+</style>

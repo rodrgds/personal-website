@@ -2,17 +2,67 @@
 import BaseHead from "../components/common/BaseHead.astro";
 import Header from "../components/common/Header.astro";
 import Footer from "../components/common/Footer.astro";
-import MediaLogo from "../components/common/MediaLogo.astro";
-import { getUses } from "../lib/cms/content";
+import QueryBlock from "../components/common/QueryBlock.astro";
+import UsesTree from "../components/common/UsesTree.astro";
+import type { UsesNode } from "../components/common/UsesTree.astro";
+import { queryPublicDatabase, textOf } from "../lib/db/server";
 
-// The Directus `uses` collection: sections, subsections and nested rows.
-const groups = await getUses();
-const sections = [...new Set(groups.map((group) => group.section))].map(
-  (section) => ({
-    section,
-    groups: groups.filter((group) => group.section === section),
-  }),
-);
+// The page is this query over the public database (/db): the rows walked
+// from each top-level item down through its children, in their saved order.
+const SQL = `WITH RECURSIVE tree AS (
+  SELECT id, section, subsection, name, url, description, logo_url, referral,
+    0 AS depth, printf('%03d', sort) AS path
+  FROM uses
+  WHERE parent IS NULL
+  UNION ALL
+  SELECT u.id, u.section, u.subsection, u.name, u.url, u.description,
+    u.logo_url, u.referral, t.depth + 1, t.path || '.' || printf('%03d', u.sort)
+  FROM uses u
+  JOIN tree t ON u.parent = t.id
+)
+SELECT section, subsection, depth, name, url, description, logo_url, referral
+FROM tree
+ORDER BY path`;
+
+interface Group {
+  subsection: string | null;
+  nodes: UsesNode[];
+}
+const sections: { section: string; groups: Group[] }[] = [];
+// The rows come depth-first, so each row's parent is the last row one
+// level up.
+const parents: UsesNode[] = [];
+for (const row of await queryPublicDatabase(SQL)) {
+  const section = textOf(row.section) ?? "";
+  const subsection = textOf(row.subsection);
+  const depth = Number(row.depth);
+  const node: UsesNode = {
+    name: textOf(row.name) ?? "",
+    url: textOf(row.url),
+    description: textOf(row.description),
+    logo: textOf(row.logo_url),
+    referral: row.referral === 1,
+    children: [],
+  };
+  parents[depth] = node;
+  parents.length = depth + 1;
+  const parent = depth > 0 ? parents[depth - 1] : undefined;
+  if (parent) {
+    parent.children.push(node);
+    continue;
+  }
+  let current = sections.at(-1);
+  if (current?.section !== section) {
+    current = { section, groups: [] };
+    sections.push(current);
+  }
+  let group = current.groups.at(-1);
+  if (!group || group.subsection !== subsection) {
+    group = { subsection, nodes: [] };
+    current.groups.push(group);
+  }
+  group.nodes.push(node);
+}
 ---
 
 <!doctype html>
@@ -31,44 +81,13 @@ const sections = [...new Set(groups.map((group) => group.section))].map(
           you.</small
         >
       </p>
+      <QueryBlock sql={SQL} />
       {sections.map(({ section, groups }) => <section>
         <h2>{section}</h2>
         {groups.map((group) => (
           <>
             {group.subsection && <h3>{group.subsection}</h3>}
-            <ul>
-              {group.items.map((item) => <li>
-                <MediaLogo id={item.logo} />{item.url ? (
-                  <a href={item.url}>{item.name}</a>
-                ) : (
-                  item.name
-                )}
-                {item.referral && <sup>ref</sup>}
-                {item.description && <> - {item.description}</>}
-                {item.children.length > 0 && <ul>
-                  {item.children.map((child) => <li>
-                    <MediaLogo id={child.logo} />{child.url ? (
-                      <a href={child.url}>{child.name}</a>
-                    ) : (
-                      child.name
-                    )}
-                    {child.referral && <sup>ref</sup>}
-                    {child.description && <> - {child.description}</>}
-                    {child.children.length > 0 && <ul>
-                      {child.children.map((leaf) => <li>
-                        <MediaLogo id={leaf.logo} />{leaf.url ? (
-                          <a href={leaf.url}>{leaf.name}</a>
-                        ) : (
-                          leaf.name
-                        )}
-                        {leaf.referral && <sup>ref</sup>}
-                        {leaf.description && <> - {leaf.description}</>}
-                      </li>)}
-                    </ul>}
-                  </li>)}
-                </ul>}
-              </li>)}
-            </ul>
+            <UsesTree nodes={group.nodes} root />
           </>
         ))}
       </section>)}

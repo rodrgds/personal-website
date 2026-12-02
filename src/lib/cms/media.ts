@@ -29,3 +29,20 @@ export function rewriteAssetUrls(source: string): string {
       isFileId(id) ? `/media/${id}${query ?? ""}` : match,
   );
 }
+
+/** The Directus file id in a `/media/<id>` URL, or the id itself. */
+export function fileIdOf(value: string | null | undefined): string | null {
+  if (!value) return null;
+  if (isFileId(value)) return value;
+  const match = /\/media\/([0-9a-f-]{36})/i.exec(value);
+  return match?.[1] ?? null;
+}
+
+/** A local, resized source for a Directus file URL; other URLs pass through. */
+export function imageSrc(
+  value: string | null | undefined,
+  width: number,
+): string | undefined {
+  const id = fileIdOf(value);
+  return id ? mediaUrl(id, { width }) : (value ?? undefined);
+}
