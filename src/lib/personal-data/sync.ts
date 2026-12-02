@@ -182,20 +182,17 @@ async function githubRepos(
   return nodes;
 }
 
-/** Organisations the token's user can administer (owns), not just joined. */
-async function githubOwnedOrgs(token: string): Promise<string[]> {
-  const { data } = await githubGraphql(
-    token,
-    `query { viewer { login organizations(first: 100) { nodes { login viewerCanAdminister } } } }`,
-    {},
-  );
-  const viewer = asRecord(data.viewer);
-  if (asString(viewer.login) !== USERNAME) return [];
-  return asRecords(asRecord(viewer.organizations).nodes)
-    .filter((org) => org.viewerCanAdminister === true)
-    .map((org) => asString(org.login))
-    .filter(Boolean);
-}
+/**
+ * Organisations rodrgds owns. Listed by hand: finding them through the API
+ * needs the read:org scope, which the sync token does not have.
+ */
+const GITHUB_ORGS = [
+  "getopenpost",
+  "getopenfloat",
+  "the-actual-world",
+  "SimpleAndOpen",
+  "TeamPortalX",
+];
 
 async function importGithub(
   directus: PersonalDataDirectus,
@@ -259,7 +256,7 @@ async function importGithub(
     `user(login: $login) { repositories(first: 100, after: $after, privacy: PUBLIC, ownerAffiliations: OWNER, orderBy: {field: PUSHED_AT, direction: DESC}) { ${GITHUB_REPO_PAGE} } }`,
     USERNAME,
   );
-  for (const org of await githubOwnedOrgs(token)) {
+  for (const org of GITHUB_ORGS) {
     repoNodes.push(
       ...(await githubRepos(
         token,

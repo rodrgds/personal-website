@@ -215,8 +215,9 @@ with Typst from the same data.
   2026 was imported into ListenBrainz. Rows keep the Last.fm-era ID hash so
   the import and the old rows are one set. The scrobblers (Pano Scrobbler on
   Android, rescrobbled on Linux) submit to ListenBrainz.
-  GitHub repos include the public repos of organisations the token's user
-  can administer, named `<org>/<repo>`.
+  GitHub repos include the public repos of the organisations in
+  `GITHUB_ORGS` (`sync.ts`), named `<org>/<repo>`; add new orgs there (the
+  token has no read:org scope to find them).
 - `OPENROUTER_API_KEY` (for `/api/db-query`) is read at runtime through
   `astro:env/server` so it is never inlined into a build; production gets it
   from the sops secret `website_openrouter_api_key` in
