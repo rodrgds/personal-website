@@ -57,6 +57,7 @@ async function start(): Promise<void> {
   const app = byId("db-app");
   const status = byId("status");
   const viewTitle = byId("view-title");
+  const viewDesc = byId("view-desc");
   const output = byId("output");
   const errors = byId("errors");
   const presetsHost = byId("presets");
@@ -206,10 +207,13 @@ async function start(): Promise<void> {
     return last;
   };
 
-  const presetLabels = new Map<string, string>();
+  const presetMeta = new Map<string, { label: string; description: string }>();
   const presetButtons = new Map<string, HTMLButtonElement>();
   for (const preset of PRESETS) {
-    presetLabels.set(preset.sql.trim(), preset.label);
+    presetMeta.set(preset.sql.trim(), {
+      label: preset.label,
+      description: preset.description,
+    });
   }
 
   const editorHost = byId("editor");
@@ -248,12 +252,22 @@ async function start(): Promise<void> {
     markActivePreset(sql);
   }
 
-  function run(options: { label?: string; updateHash?: boolean } = {}): void {
+  function run(
+    options: {
+      label?: string;
+      description?: string;
+      updateHash?: boolean;
+    } = {},
+  ): void {
     const text = view.state.doc.toString();
     const trimmed = text.trim();
     markActivePreset(text);
-    const label = options.label ?? presetLabels.get(trimmed) ?? "Custom query";
+    const meta = presetMeta.get(trimmed);
+    const label = options.label ?? meta?.label ?? "Custom query";
+    const description = options.description ?? meta?.description ?? "";
     viewTitle.textContent = label;
+    viewDesc.textContent = description;
+    viewDesc.hidden = description === "";
     if (options.updateHash !== false) {
       history.replaceState(null, "", `#q=${encodeURIComponent(text)}`);
     }
@@ -333,14 +347,18 @@ async function start(): Promise<void> {
     for (const preset of group.presets) {
       const button = el(
         "button",
-        { type: "button", class: "preset-btn" },
+        {
+          type: "button",
+          class: "preset-btn",
+          title: preset.description,
+        },
         preset.label,
       );
       button.addEventListener("click", () => {
         setQuery(preset.sql);
         mobileExamplesOpen = false;
         syncPanels();
-        run({ label: preset.label });
+        run({ label: preset.label, description: preset.description });
       });
       presetButtons.set(preset.sql.trim(), button);
       list.append(el("li", {}, button));

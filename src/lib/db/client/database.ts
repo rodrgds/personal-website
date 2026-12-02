@@ -35,7 +35,7 @@ export { FUNCTIONS };
 export async function openDatabase(url: string): Promise<Database> {
   const [SQL, response] = await Promise.all([
     initSqlJs({ locateFile: () => wasmUrl }),
-    fetch(url),
+    fetch(url, { cache: "no-cache" }),
   ]);
   if (!response.ok)
     throw new Error(`Could not download the database (${response.status}).`);

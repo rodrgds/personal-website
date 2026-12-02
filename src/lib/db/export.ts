@@ -45,6 +45,14 @@ const json = (value: JsonValue | undefined): string | null =>
 const media = (id: JsonValue | undefined): string | null =>
   isJsonString(id) && id ? `https://rgo.pt/media/${id}` : null;
 
+// Last.fm returns this generic star icon when a track has no cover art.
+const LASTFM_PLACEHOLDER = "2a96cbd8b46e442fc41c2b86b821562f";
+
+const coverImage = (value: JsonValue | undefined): string | null => {
+  const url = text(value);
+  return url && !url.includes(LASTFM_PLACEHOLDER) ? url : null;
+};
+
 const records = (value: JsonValue | undefined): JsonObject[] =>
   Array.isArray(value)
     ? value.filter((item) => item !== undefined && isJsonObject(item))
@@ -80,6 +88,7 @@ async function loadRows(): Promise<Record<string, Row[]>> {
       "artist",
       "track",
       "album",
+      "image_url",
       "url",
     ]),
     readAll("workouts", ["*"], { deleted_at: { _null: true } }),
@@ -244,6 +253,7 @@ async function loadRows(): Promise<Record<string, Row[]>> {
       artist: text(row.artist),
       track: text(row.track),
       album: text(row.album),
+      image_url: coverImage(row.image_url),
       url: text(row.url),
     })),
     workouts: workouts.map((row) => ({

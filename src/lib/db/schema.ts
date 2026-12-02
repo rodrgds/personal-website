@@ -125,6 +125,7 @@ export const PUBLIC_TABLES: PublicTable[] = [
       ["artist", "TEXT"],
       ["track", "TEXT"],
       ["album", "TEXT"],
+      ["image_url", "TEXT", "Album or track cover"],
       ["url", "TEXT", "Last.fm page"],
     ],
   },

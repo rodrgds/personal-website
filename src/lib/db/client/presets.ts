@@ -3,6 +3,7 @@
 
 export interface Preset {
   label: string;
+  description: string;
   sql: string;
 }
 
@@ -17,6 +18,7 @@ export const PRESET_GROUPS: PresetGroup[] = [
     presets: [
       {
         label: "Career timeline",
+        description: "Work, university, and projects plotted across time.",
         sql: `SELECT coalesce(short, name) AS name, kind, start_date, end_date
 FROM cv
 WHERE kind IN ('experience', 'education', 'project')
@@ -25,15 +27,29 @@ ORDER BY start_date
       },
       {
         label: "What I'm working on",
+        description: "Everything currently active.",
         sql: "SELECT * FROM now",
       },
       {
+        label: "Most intense days",
+        description:
+          "Days with the highest combined activity across code, gym, steps, and music.",
+        sql: `SELECT date, github AS commits, gym_minutes, steps, songs,
+  round(sleep_minutes / 60.0, 1) AS sleep_hrs
+FROM daily_activity
+WHERE github > 0 AND gym_minutes > 0 AND steps > 0
+ORDER BY (github * 2 + gym_minutes + steps / 200 + songs) DESC`,
+      },
+      {
         label: "Projects",
+        description: "Personal and university projects, newest first.",
         sql: `SELECT name, tagline, status, start_date, tags
 FROM projects`,
       },
       {
         label: "Skills I use most",
+        description:
+          "Technologies and tools appearing most often across my CV.",
         sql: `SELECT tag.value AS skill, count(*) AS entries
 FROM cv, json_each(cv.tags) AS tag
 GROUP BY skill
@@ -43,6 +59,7 @@ LIMIT 15
       },
       {
         label: "What I use (tree)",
+        description: "Hardware, apps, and self-hosted tools as a nested tree.",
         sql: `-- Sections and Free/Paid/Selfhosted become nodes of their own.
 WITH nodes AS (
   SELECT section AS id, NULL AS parent, section AS name,
@@ -64,6 +81,7 @@ ORDER BY sort
       },
       {
         label: "Favorites breakdown",
+        description: "All saved favorites grouped by category.",
         sql: `SELECT kind, count(*) AS items
 FROM faves
 GROUP BY kind
@@ -72,6 +90,7 @@ ORDER BY items DESC
       },
       {
         label: "Favorite movies & shows",
+        description: "Top-rated movies and shows as a poster wall.",
         sql: `SELECT image_url, title
 FROM faves
 WHERE kind IN ('movies', 'shows') AND image_url IS NOT NULL
@@ -84,36 +103,109 @@ ORDER BY rating DESC, sort
     title: "Music",
     presets: [
       {
+        label: "2-week song obsessions",
+        description:
+          "Songs I replayed the most inside any single 14-day rolling window.",
+        sql: `WITH w AS (
+  SELECT artist, track, played_at, image_url,
+    count(*) OVER (
+      PARTITION BY artist, track
+      ORDER BY julianday(played_at)
+      RANGE BETWEEN CURRENT ROW AND 13 FOLLOWING
+    ) AS plays
+  FROM scrobbles
+),
+ranked AS (
+  SELECT artist, track, plays,
+    date(played_at) AS started,
+    max(image_url) OVER (PARTITION BY artist, track) AS cover,
+    row_number() OVER (PARTITION BY artist, track ORDER BY plays DESC, played_at) AS rn
+  FROM w
+)
+SELECT track || ' — ' || artist || ' (' || started || ')' AS song,
+  plays AS plays_in_14d,
+  cover
+FROM ranked
+WHERE rn = 1
+ORDER BY plays_in_14d DESC
+LIMIT 15
+|> BAR(song, plays_in_14d, cover)`,
+      },
+      {
         label: "Top artists this year",
-        sql: `SELECT artist, count(*) AS plays
+        description: "Most played artists over the last 365 days.",
+        sql: `SELECT artist, count(*) AS plays, max(image_url) AS cover
 FROM scrobbles
 WHERE played_at >= days_ago(365)
 GROUP BY artist
 ORDER BY plays DESC
 LIMIT 15
-|> BAR(artist, plays)`,
+|> BAR(artist, plays, cover)`,
       },
       {
         label: "Most played songs ever",
-        sql: `SELECT track || ' — ' || artist AS song, count(*) AS plays
+        description: "All-time most replayed tracks across 28,000+ plays.",
+        sql: `SELECT track || ' — ' || artist AS song, count(*) AS plays, max(image_url) AS cover
 FROM scrobbles
 GROUP BY track, artist
 ORDER BY plays DESC
 LIMIT 15
-|> BAR(song, plays)`,
+|> BAR(song, plays, cover)`,
       },
       {
         label: "Top albums of all time",
-        sql: `SELECT album || ' — ' || artist AS album, count(*) AS plays
+        description: "Most played albums across my full listening history.",
+        sql: `SELECT album || ' — ' || artist AS album, count(*) AS plays, max(image_url) AS cover
 FROM scrobbles
 WHERE album IS NOT NULL AND album != ''
 GROUP BY album, artist
 ORDER BY plays DESC
 LIMIT 15
-|> BAR(album, plays)`,
+|> BAR(album, plays, cover)`,
+      },
+      {
+        label: "Top artist each year",
+        description: "My #1 most played artist in every year since 2022.",
+        sql: `WITH yearly AS (
+  SELECT year(played_at) AS year, artist, count(*) AS plays, max(image_url) AS cover
+  FROM scrobbles
+  GROUP BY year, artist
+),
+ranked AS (
+  SELECT year, artist, plays, cover,
+    row_number() OVER (PARTITION BY year ORDER BY plays DESC) AS rn
+  FROM yearly
+)
+SELECT year || ' — ' || artist AS era, plays, cover
+FROM ranked
+WHERE rn = 1
+ORDER BY year
+|> BAR(era, plays, cover)`,
+      },
+      {
+        label: "One-hit wonders",
+        description:
+          "Artists played 50+ times where a single song makes up almost all the plays.",
+        sql: `WITH per_track AS (
+  SELECT artist, track, count(*) AS plays, max(image_url) AS cover
+  FROM scrobbles
+  GROUP BY artist, track
+),
+ranked AS (
+  SELECT artist, track, plays, cover,
+    sum(plays) OVER (PARTITION BY artist) AS artist_plays,
+    row_number() OVER (PARTITION BY artist ORDER BY plays DESC) AS rn
+  FROM per_track
+)
+SELECT cover, artist, track AS top_song, plays AS song_plays, artist_plays,
+  round(100.0 * plays / artist_plays, 1) AS share_pct
+FROM ranked
+WHERE rn = 1 AND artist_plays >= 50
+ORDER BY share_pct DESC, artist_plays DESC`,
       },
       {
         label: "When I listen",
+        description: "Listening density by day of week and hour of day.",
         sql: `SELECT weekday(played_at) AS day,
   strftime('%H', played_at) AS hour,
   count(*) AS songs
@@ -123,6 +215,7 @@ GROUP BY day, hour
       },
       {
         label: "Songs per month",
+        description: "Monthly listening volume over the years.",
         sql: `SELECT month(played_at) AS month, count(*) AS songs
 FROM scrobbles
 GROUP BY month
@@ -131,7 +224,8 @@ ORDER BY month
       },
       {
         label: "Recently played",
-        sql: `SELECT played_at, track, artist, album
+        description: "Latest songs played on Last.fm with cover art.",
+        sql: `SELECT image_url AS cover, played_at, track, artist, album
 FROM scrobbles
 ORDER BY played_at DESC`,
       },
@@ -142,6 +236,7 @@ ORDER BY played_at DESC`,
     presets: [
       {
         label: "Muscles trained (30 days)",
+        description: "Working sets per primary muscle over the last 30 days.",
         sql: `SELECT primary_muscle, count(*) AS sets
 FROM workout_sets
 WHERE started_at >= days_ago(30) AND set_type != 'warmup'
@@ -149,7 +244,37 @@ GROUP BY primary_muscle
 |> MUSCLES(primary_muscle, sets)`,
       },
       {
+        label: "Longest gym streaks",
+        description:
+          "Consecutive days with a workout logged (gaps-and-islands).",
+        sql: `WITH days AS (
+  SELECT DISTINCT date(started_at) AS day
+  FROM workouts
+),
+grouped AS (
+  SELECT day, date(day, '-' || row_number() OVER (ORDER BY day) || ' days') AS grp
+  FROM days
+)
+SELECT min(day) AS started, max(day) AS ended, count(*) AS days_in_a_row
+FROM grouped
+GROUP BY grp
+HAVING days_in_a_row >= 3
+ORDER BY days_in_a_row DESC, started DESC`,
+      },
+      {
+        label: "Monthly weight lifted",
+        description: "Total tonnes (kg × reps) moved each month at the gym.",
+        sql: `SELECT month(started_at) AS month,
+  round(sum(weight_kg * reps) / 1000.0, 1) AS tonnes
+FROM workout_sets
+WHERE set_type != 'warmup' AND weight_kg > 0 AND reps > 0
+GROUP BY month
+ORDER BY month
+|> LINE(month, tonnes, months)`,
+      },
+      {
         label: "Most trained exercises",
+        description: "Exercises with the most logged working sets.",
         sql: `SELECT exercise, count(*) AS sets
 FROM workout_sets
 WHERE set_type != 'warmup'
@@ -160,6 +285,8 @@ LIMIT 15
       },
       {
         label: "Chest press progress",
+        description:
+          "Heaviest Chest Press (Machine) set per workout over time.",
         sql: `SELECT date(started_at) AS day, max(weight_kg) AS kg
 FROM workout_sets
 WHERE exercise = 'Chest Press (Machine)'
@@ -170,6 +297,8 @@ ORDER BY day
       },
       {
         label: "Strongest lifts",
+        description:
+          "Heaviest weight and estimated 1RM across exercises with 20+ sets.",
         sql: `SELECT exercise, max(weight_kg) AS max_kg,
   round(max(weight_kg * (1 + reps / 30.0)), 1) AS est_1rm_kg,
   count(*) AS sets
@@ -181,6 +310,7 @@ ORDER BY est_1rm_kg DESC`,
       },
       {
         label: "Gym calendar",
+        description: "Every workout day shaded by total minutes trained.",
         sql: `SELECT date(started_at) AS day, sum(duration_minutes) AS minutes
 FROM workouts
 GROUP BY day
@@ -188,6 +318,7 @@ GROUP BY day
       },
       {
         label: "How long workouts take",
+        description: "Distribution of workout session lengths in minutes.",
         sql: `SELECT duration_minutes
 FROM workouts
 WHERE duration_minutes BETWEEN 0 AND 120
@@ -195,6 +326,7 @@ WHERE duration_minutes BETWEEN 0 AND 120
       },
       {
         label: "Heavier means fewer reps",
+        description: "Weight vs reps on Dumbbell Overhead Press.",
         sql: `SELECT weight_kg, reps, date(started_at) AS day
 FROM workout_sets
 WHERE exercise = 'Overhead Press (Dumbbell)'
@@ -203,6 +335,7 @@ WHERE exercise = 'Overhead Press (Dumbbell)'
       },
       {
         label: "Weight lifted vs length",
+        description: "Total kg lifted compared against workout duration.",
         sql: `SELECT w.title, w.duration_minutes AS minutes,
   round(sum(s.weight_kg * s.reps)) AS kg_lifted
 FROM workouts AS w
@@ -213,6 +346,7 @@ GROUP BY w.id
       },
       {
         label: "Last workout",
+        description: "Every set from my most recent gym session.",
         sql: `SELECT exercise, primary_muscle, set_type, weight_kg, reps
 FROM workout_sets
 WHERE workout_id = (
@@ -226,13 +360,26 @@ ORDER BY exercise_index, set_index`,
     title: "Health",
     presets: [
       {
+        label: "Gym days vs rest days",
+        description: "Average steps and sleep on workout days vs rest days.",
+        sql: `SELECT CASE WHEN gym_minutes > 0 THEN 'Gym day' ELSE 'Rest day' END AS day_type,
+  count(*) AS days,
+  round(avg(steps)) AS avg_steps,
+  round(avg(sleep_minutes) / 60.0, 2) AS avg_sleep_hrs
+FROM daily_activity
+WHERE steps IS NOT NULL AND sleep_minutes IS NOT NULL
+GROUP BY day_type`,
+      },
+      {
         label: "Steps calendar",
+        description: "Daily step counts across the full tracking range.",
         sql: `SELECT date, steps
 FROM health_days
 |> CALENDAR(date, steps)`,
       },
       {
         label: "Steps by weekday",
+        description: "Average daily steps for each day of the week.",
         sql: `SELECT weekday(date) AS day, round(avg(steps)) AS avg_steps
 FROM health_days
 WHERE steps IS NOT NULL
@@ -242,6 +389,7 @@ ORDER BY strftime('%w', date, '-1 day')
       },
       {
         label: "Sleep per night",
+        description: "Hours slept each night over time.",
         sql: `SELECT date, round(sleep_minutes / 60.0, 1) AS hours
 FROM health_days
 WHERE sleep_minutes IS NOT NULL
@@ -250,6 +398,7 @@ ORDER BY date
       },
       {
         label: "How long I sleep",
+        description: "Distribution of nightly sleep durations.",
         sql: `SELECT round(sleep_minutes / 60.0, 1) AS hours
 FROM health_days
 WHERE sleep_minutes IS NOT NULL
@@ -262,6 +411,7 @@ WHERE sleep_minutes IS NOT NULL
     presets: [
       {
         label: "Recently watched posters",
+        description: "Latest 24 movies and shows watched.",
         sql: `SELECT coalesce(show_title, title) AS title, max(poster_url) AS poster_url
 FROM watch_history
 WHERE poster_url IS NOT NULL AND watched_at IS NOT NULL
@@ -272,15 +422,18 @@ LIMIT 24
       },
       {
         label: "Most watched shows",
-        sql: `SELECT show_title, count(*) AS episodes,
-  min(year) AS since, max(poster_url) AS poster_url
+        description: "Top TV shows ranked by total episodes watched.",
+        sql: `SELECT show_title AS show, count(*) AS episodes, max(poster_url) AS poster
 FROM watch_history
 WHERE kind = 'episode' AND show_title IS NOT NULL
 GROUP BY show_title
-ORDER BY episodes DESC`,
+ORDER BY episodes DESC
+LIMIT 15
+|> BAR(show, episodes, poster)`,
       },
       {
         label: "Movies by decade",
+        description: "Watched films grouped by release decade.",
         sql: `SELECT ((year / 10) * 10) || 's' AS decade, count(*) AS films
 FROM watch_history
 WHERE kind = 'movie' AND year IS NOT NULL
@@ -290,6 +443,7 @@ ORDER BY decade
       },
       {
         label: "Watch calendar",
+        description: "Daily movies and episodes watched (excluding backfills).",
         sql: `SELECT date(watched_at) AS day, count(*) AS plays
 FROM watch_history
 WHERE is_backfill = 0 AND watched_at IS NOT NULL
@@ -302,7 +456,26 @@ GROUP BY day
     title: "Code & Writing",
     presets: [
       {
+        label: "Longest commit streaks",
+        description: "Consecutive days with GitHub commits (gaps-and-islands).",
+        sql: `WITH days AS (
+  SELECT DISTINCT date AS day
+  FROM contributions
+  WHERE source = 'github' AND count > 0
+),
+grouped AS (
+  SELECT day, date(day, '-' || row_number() OVER (ORDER BY day) || ' days') AS grp
+  FROM days
+)
+SELECT min(day) AS started, max(day) AS ended, count(*) AS days_in_a_row
+FROM grouped
+GROUP BY grp
+HAVING days_in_a_row >= 5
+ORDER BY days_in_a_row DESC, started DESC`,
+      },
+      {
         label: "GitHub commits calendar",
+        description: "Daily GitHub commit counts over the full history.",
         sql: `SELECT date, count
 FROM contributions
 WHERE source = 'github'
@@ -310,6 +483,7 @@ WHERE source = 'github'
       },
       {
         label: "Commits per year",
+        description: "Total GitHub commits per year.",
         sql: `SELECT year(date) AS year, sum(count) AS commits
 FROM contributions
 WHERE source = 'github'
@@ -319,6 +493,7 @@ ORDER BY year
       },
       {
         label: "Blog posts",
+        description: "Published writings on this site.",
         sql: `SELECT title, published_at, tags
 FROM posts
 ORDER BY published_at DESC`,

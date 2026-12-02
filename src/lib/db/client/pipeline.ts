@@ -48,9 +48,10 @@ const COMMAND_TABLE = {
     columns: 2,
     numbers: 0,
     optionalNumbers: 0,
+    optionalColumns: 1,
     renders: true,
-    usage: "BAR(label, value)",
-    info: "Horizontal bars.",
+    usage: "BAR(label, value[, image])",
+    info: "Horizontal bars, with an optional thumbnail image beside each label.",
   },
   LINE: {
     columns: 2,

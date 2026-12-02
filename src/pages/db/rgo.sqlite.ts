@@ -11,7 +11,7 @@ export const GET: APIRoute = async ({ request }) => {
     "Content-Type": "application/vnd.sqlite3",
     Vary: "Accept-Encoding",
     "Content-Disposition": 'inline; filename="rgo.sqlite"',
-    "Cache-Control": "public, max-age=300, stale-while-revalidate=3600",
+    "Cache-Control": "public, max-age=0, must-revalidate",
     ETag: current.etag,
   });
   if (request.headers.get("if-none-match") === current.etag) {

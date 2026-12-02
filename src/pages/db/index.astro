@@ -1,7 +1,6 @@
 ---
 import BaseHead from "../../components/common/BaseHead.astro";
 import Header from "../../components/common/Header.astro";
-import Footer from "../../components/common/Footer.astro";
 ---
 
 <!doctype html>
@@ -101,6 +100,7 @@ import Footer from "../../components/common/Footer.astro";
               </button>
             </div>
           </div>
+          <p id="view-desc" class="view-desc" hidden></p>
 
           <section
             id="mobile-examples"
@@ -160,7 +160,6 @@ import Footer from "../../components/common/Footer.astro";
         </div>
       </dialog>
     </main>
-    <Footer />
 
     <script>
       import "../../lib/db/client/main";
@@ -208,6 +207,7 @@ import Footer from "../../components/common/Footer.astro";
           flex-direction: column;
           position: sticky;
           top: 1rem;
+          height: calc(100dvh - 8.5rem);
           max-height: calc(100dvh - 2rem);
           border: 1px solid var(--edge);
           border-radius: 6px;
@@ -256,6 +256,7 @@ import Footer from "../../components/common/Footer.astro";
       }
       .rail-pane {
         overflow-y: auto;
+        overscroll-behavior: contain;
         padding: 0.75rem;
         flex: 1;
         min-height: 0;
@@ -280,16 +281,18 @@ import Footer from "../../components/common/Footer.astro";
       }
 
       /* Full width on narrow screens when a table/calendar needs room. */
-      .out .db-full > * {
-        position: relative;
-        left: 50%;
-        translate: -50%;
-        width: min(96vw, 76rem);
-      }
-      .out .db-full > .db-tablebox {
-        width: max-content;
-        min-width: 100%;
-        max-width: min(96vw, 76rem);
+      @media (max-width: 61.99rem) {
+        .out .db-full > * {
+          position: relative;
+          left: 50%;
+          translate: -50%;
+          width: min(96vw, 76rem);
+        }
+        .out .db-full > .db-tablebox {
+          width: max-content;
+          min-width: 100%;
+          max-width: min(96vw, 76rem);
+        }
       }
 
       /* AI-first ask bar */
@@ -339,7 +342,15 @@ import Footer from "../../components/common/Footer.astro";
         flex-wrap: wrap;
         align-items: baseline;
         gap: 0.4rem 0.75rem;
-        margin: 0 0 0.75rem;
+        margin: 0 0 0.25rem;
+      }
+      .view-desc {
+        margin: 0 0 0.85rem;
+        font-size: 0.86rem;
+        opacity: 0.72;
+      }
+      .view-desc[hidden] + * {
+        margin-top: 0.5rem;
       }
       .view-title {
         margin: 0;
@@ -499,10 +510,28 @@ import Footer from "../../components/common/Footer.astro";
       }
       .db-bars {
         display: grid;
-        grid-template-columns: minmax(6rem, 12rem) 1fr auto;
-        gap: 0.2rem 0.6rem;
+        grid-template-columns: minmax(6rem, 14rem) 1fr auto;
+        gap: 0.25rem 0.65rem;
         align-items: center;
         font-size: 0.9rem;
+      }
+      .db-bars.has-img {
+        grid-template-columns: minmax(9rem, 18rem) 1fr auto;
+        gap: 0.4rem 0.75rem;
+      }
+      .db-bars .label-wrap {
+        display: flex;
+        align-items: center;
+        gap: 0.55rem;
+        min-width: 0;
+      }
+      .db-bars .bar-img {
+        width: 2rem;
+        height: 2rem;
+        border-radius: 4px;
+        object-fit: cover;
+        flex-shrink: 0;
+        background: color-mix(in srgb, currentColor 8%, transparent);
       }
       .db-bars .label {
         overflow: hidden;
@@ -514,8 +543,12 @@ import Footer from "../../components/common/Footer.astro";
       }
       .db-bars .bar {
         display: block;
-        height: 0.9rem;
+        height: 0.95rem;
+        border-radius: 2px;
         background: var(--accent);
+      }
+      .db-bars .value {
+        font-variant-numeric: tabular-nums;
       }
       .db-muscles svg {
         width: 100%;
@@ -882,15 +915,6 @@ import Footer from "../../components/common/Footer.astro";
       }
       .db-more {
         height: 1px;
-      }
-      .db-count {
-        margin: 0.3rem 0 0;
-        font-size: 0.8rem;
-        opacity: 0.7;
-        text-align: center;
-      }
-      .db-count:empty {
-        display: none;
       }
       /* Pie: a donut with its legend beside it. */
       .db-pie-wrap {

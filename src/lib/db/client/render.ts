@@ -288,7 +288,6 @@ function renderTable(
   const sentinel = el("div", { class: "db-more", "aria-hidden": "true" });
   wrap.append(table, sentinel);
   const total = result.rows.length;
-  const count = el("p", { class: "db-count" });
   let shown = 0;
   const more = (): void => {
     const end = Math.min(total, shown + batch);
@@ -300,10 +299,6 @@ function renderTable(
       body.append(tr);
     }
     shown = end;
-    count.textContent =
-      shown < total
-        ? `${shown.toLocaleString("en")} of ${total.toLocaleString("en")} rows; scroll the table for more.`
-        : "";
     if (shown >= total) {
       observer.disconnect();
       sentinel.remove();
@@ -318,32 +313,62 @@ function renderTable(
   more();
   if (shown < total) observer.observe(sentinel);
   const container = el("div", { class: "db-tablebox" });
-  container.append(wrap, count);
+  container.append(wrap);
   return container;
 }
 
 function renderBar(result: QueryResult, stage: Stage): HTMLElement {
   const label = columnIndex(result, stage.args[0] ?? "");
   const value = columnIndex(result, stage.args[1] ?? "");
+  const image = stage.args[2] ? columnIndex(result, stage.args[2]) : -1;
   const max = Math.max(0, ...result.rows.map((row) => num(row[value])));
-  const list = el("div", { class: "db-bars" });
+  const list = el("div", {
+    class: image >= 0 ? "db-bars has-img" : "db-bars",
+  });
   list.append(
     el("span", { class: "head" }, stage.args[0] ?? ""),
     el("span"),
     el("span", { class: "head" }, stage.args[1] ?? ""),
   );
   for (const row of result.rows) {
+    const labelText = cellText(row[label]);
+    const valueText = cellText(row[value]);
     const width = max > 0 ? (num(row[value]) / max) * 100 : 0;
-    const bar = el("span", { class: "bar" });
+    const bar = el("span", {
+      class: "bar",
+      "data-tip": `${labelText}: ${valueText}`,
+    });
     bar.style.width = `${width}%`;
-    list.append(
-      el(
+
+    let labelNode: HTMLElement;
+    if (image >= 0) {
+      const src = cellText(row[image]);
+      const thumb =
+        src && isImage(src)
+          ? el("img", {
+              class: "bar-img",
+              src: thumbnail(src, 96),
+              alt: "",
+              loading: "lazy",
+            })
+          : el("span", {
+              class: "bar-img bar-img-empty",
+              "aria-hidden": "true",
+            });
+      labelNode = el(
         "span",
-        { class: "label", title: cellText(row[label]) },
-        cellText(row[label]),
-      ),
+        { class: "label-wrap", title: labelText },
+        thumb,
+        el("span", { class: "label" }, labelText),
+      );
+    } else {
+      labelNode = el("span", { class: "label", title: labelText }, labelText);
+    }
+
+    list.append(
+      labelNode,
       el("span", { class: "track" }, bar),
-      el("span", { class: "value" }, cellText(row[value])),
+      el("span", { class: "value" }, valueText),
     );
   }
   return list;
