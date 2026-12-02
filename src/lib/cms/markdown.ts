@@ -68,13 +68,3 @@ export function renderMarkdown(source: string | null | undefined): string {
     },
   });
 }
-
-/** Plain text for descriptions and RSS summaries. */
-export function markdownToText(source: string | null | undefined): string {
-  return sanitizeHtml(renderMarkdown(source), {
-    allowedTags: [],
-    allowedAttributes: {},
-  })
-    .replace(/\s+/g, " ")
-    .trim();
-}

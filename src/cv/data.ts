@@ -299,7 +299,3 @@ export function formatCVDate(ym: string): string {
     year: "numeric",
   });
 }
-
-export function formatCVRange(startDate: string, endDate?: string): string {
-  return `${formatCVDate(startDate)}–${endDate ? formatCVDate(endDate) : "Present"}`;
-}

@@ -232,19 +232,6 @@ export function getTimelineEntries(
     );
 }
 
-export function getCurrentTimelineEntries(
-  data: CVCollectionsData,
-  now = new Date(),
-): TimelineEntry[] {
-  return getTimelineEntries(data, now)
-    .filter((entry) => entry.isCurrent)
-    .sort(
-      (a, b) =>
-        parseMonth(b.startDate) - parseMonth(a.startDate) ||
-        a.title.localeCompare(b.title),
-    );
-}
-
 /** "1y 3m" from a start month to an end month (or now), inclusive. */
 export function formatTimelineDuration(
   startDate: string,

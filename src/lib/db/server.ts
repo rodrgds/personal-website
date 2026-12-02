@@ -1,5 +1,5 @@
 // The public database, built from Directus at most every ten minutes and kept
-// in memory. /db/rgo.sqlite serves its bytes; /activity queries it.
+// in memory. /db/rgo.sqlite serves its bytes; /cv, /uses and /faves query it.
 
 import { gzipSync } from "node:zlib";
 import type { Database, SqlValue } from "sql.js";

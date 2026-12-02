@@ -104,7 +104,7 @@ function common(row: CVEntryRow) {
   };
 }
 
-export function groupCVRows(rows: CVEntryRow[]): CVEntriesByKind {
+function groupCVRows(rows: CVEntryRow[]): CVEntriesByKind {
   const grouped: CVEntriesByKind = {
     experience: [],
     projects: [],
@@ -210,7 +210,7 @@ export function groupCVRows(rows: CVEntryRow[]): CVEntriesByKind {
   return grouped;
 }
 
-export const getCVRows = cachedLoader("cv_entries", () =>
+const getCVRows = cachedLoader("cv_entries", () =>
   getPersonalDataDirectus().readAll<CVEntryRow>("cv_entries", {
     fields: ["*"],
     limit: 500,
