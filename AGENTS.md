@@ -177,7 +177,8 @@ Directus returns booleans as `0`/`1`: read them with `isTrue()` from
   "30 Nov 2026, 21:35" (raw value in the title); SQL and charts use the raw
   text. `WIDTH(full|text)` sets how wide a result is: tables,
   calendars and timelines are full by default, other charts text width.
-  Chart hovers show at once (`.db-tip`, from each mark's `data-tip`).
+  `TREE(id, parent, label[, note[, link]])` nests rows (the "Uses tree"
+  example makes sections into nodes with a CTE). Chart hovers show at once (`.db-tip`, from each mark's `data-tip`).
   Schema and syntax open from buttons beside Run. Tab accepts a
   selected completion.
 - `health_days.sleep_minutes` is built from `sleep_sessions` in the export:
