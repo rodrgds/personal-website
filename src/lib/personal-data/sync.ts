@@ -13,7 +13,6 @@ import { SOURCE_LABELS, SYNC_SOURCES } from "./model";
 const GITHUB_GRAPHQL_ENDPOINT = "https://api.github.com/graphql";
 const LEETCODE_GRAPHQL_ENDPOINT = "https://leetcode.com/graphql";
 const HEVY_API_ENDPOINT = "https://api.hevyapp.com/v1";
-const LASTFM_API_ENDPOINT = "https://ws.audioscrobbler.com/2.0/";
 const WETRAKR_API_ENDPOINT = "https://api.wetrakr.com";
 const BLUESKY_API_ENDPOINT = "https://public.api.bsky.app";
 const BLUESKY_ACTOR = "rgo.pt";
@@ -140,6 +139,64 @@ async function githubGraphql(
   return { data: asRecord(response.data), errors };
 }
 
+const GITHUB_REPO_PAGE = `
+  pageInfo { hasNextPage endCursor }
+  nodes {
+    name
+    owner { login }
+    description
+    url
+    isFork
+    isArchived
+    stargazerCount
+    forkCount
+    createdAt
+    pushedAt
+    primaryLanguage { name }
+    languages(first: 12, orderBy: {field: SIZE, direction: DESC}) {
+      edges { size node { name } }
+    }
+  }`;
+
+/** Every repository a paged `repositories` connection lists, up to 1,000. */
+async function githubRepos(
+  token: string,
+  connection: string,
+  login: string,
+): Promise<JsonObject[]> {
+  const nodes: JsonObject[] = [];
+  let after: string | null = null;
+  for (let page = 0; page < 10; page++) {
+    const { data } = await githubGraphql(
+      token,
+      `query($login: String!, $after: String) { ${connection} }`,
+      { login, after },
+    );
+    const owner = asRecord(data.user ?? data.organization);
+    const repos = asRecord(owner.repositories);
+    nodes.push(...asRecords(repos.nodes));
+    const pageInfo = asRecord(repos.pageInfo);
+    after = pageInfo.hasNextPage === true ? asString(pageInfo.endCursor) : "";
+    if (!after) break;
+  }
+  return nodes;
+}
+
+/** Organisations the token's user can administer (owns), not just joined. */
+async function githubOwnedOrgs(token: string): Promise<string[]> {
+  const { data } = await githubGraphql(
+    token,
+    `query { viewer { login organizations(first: 100) { nodes { login viewerCanAdminister } } } }`,
+    {},
+  );
+  const viewer = asRecord(data.viewer);
+  if (asString(viewer.login) !== USERNAME) return [];
+  return asRecords(asRecord(viewer.organizations).nodes)
+    .filter((org) => org.viewerCanAdminister === true)
+    .map((org) => asString(org.login))
+    .filter(Boolean);
+}
+
 async function importGithub(
   directus: PersonalDataDirectus,
   mode: SyncMode,
@@ -195,48 +252,32 @@ async function importGithub(
     }
   }
 
-  // Public owned repositories and their language byte breakdowns.
-  const repoNodes: JsonObject[] = [];
-  let repoCursor: string | null = null;
-  for (let page = 0; page < 10; page++) {
-    const { data } = await githubGraphql(
-      token,
-      `query($username: String!, $after: String) {
-        user(login: $username) {
-          repositories(first: 100, after: $after, privacy: PUBLIC, ownerAffiliations: OWNER, orderBy: {field: PUSHED_AT, direction: DESC}) {
-            pageInfo { hasNextPage endCursor }
-            nodes {
-              name
-              description
-              url
-              isFork
-              isArchived
-              stargazerCount
-              forkCount
-              createdAt
-              pushedAt
-              primaryLanguage { name }
-              languages(first: 12, orderBy: {field: SIZE, direction: DESC}) {
-                edges { size node { name } }
-              }
-            }
-          }
-        }
-      }`,
-      { username: USERNAME, after: repoCursor },
+  // Public repositories of the user and of the organisations they run
+  // (getopenpost and the like), with their language byte breakdowns.
+  const repoNodes = await githubRepos(
+    token,
+    `user(login: $login) { repositories(first: 100, after: $after, privacy: PUBLIC, ownerAffiliations: OWNER, orderBy: {field: PUSHED_AT, direction: DESC}) { ${GITHUB_REPO_PAGE} } }`,
+    USERNAME,
+  );
+  for (const org of await githubOwnedOrgs(token)) {
+    repoNodes.push(
+      ...(await githubRepos(
+        token,
+        `organization(login: $login) { repositories(first: 100, after: $after, privacy: PUBLIC, orderBy: {field: PUSHED_AT, direction: DESC}) { ${GITHUB_REPO_PAGE} } }`,
+        org,
+      )),
     );
-    const reposConn = asRecord(asRecord(data.user).repositories);
-    repoNodes.push(...asRecords(reposConn.nodes));
-    const pageInfo = asRecord(reposConn.pageInfo);
-    if (pageInfo.hasNextPage !== true) break;
-    repoCursor = asString(pageInfo.endCursor) || null;
-    if (!repoCursor) break;
   }
 
   const repoRows: Array<JsonObject & { id: string }> = [];
+  const repoOwners = new Map<string, string>();
   for (const repo of repoNodes) {
-    const name = asString(repo.name);
-    if (!name) continue;
+    const owner = asString(asRecord(repo.owner).login);
+    const repoName = asString(repo.name);
+    if (!owner || !repoName) continue;
+    // Organisation repos carry their owner so names cannot clash with mine.
+    const name = owner === USERNAME ? repoName : `${owner}/${repoName}`;
+    repoOwners.set(name, owner);
     const languages: JsonObject = {};
     for (const edge of asRecords(asRecord(repo.languages).edges)) {
       const langName = asString(asRecord(edge.node).name);
@@ -271,6 +312,7 @@ async function importGithub(
   for (const repo of repoRows) {
     if (repo.is_fork === true) continue;
     const repoName = asString(repo.name);
+    const owner = repoOwners.get(repoName) ?? USERNAME;
     const pushedAt = asString(repo.pushed_at);
     if (sinceCutoff && pushedAt && pushedAt < sinceCutoff) continue;
     const repoLang = asString(repo.primary_language) || null;
@@ -278,8 +320,8 @@ async function importGithub(
     let commitCursor: string | null = null;
     for (let page = 0; page < 15; page++) {
       const vars: JsonObject = {
-        owner: USERNAME,
-        name: repoName,
+        owner,
+        name: repoName.slice(repoName.indexOf("/") + 1),
         authorId: userId,
         since: sinceCutoff,
         after: commitCursor,
@@ -686,126 +728,114 @@ async function importHevy(
   };
 }
 
-function lastfmTrackId(track: JsonObject, uts: number): string {
-  const artist =
-    asString(asRecord(track.artist).name) || asString(track.artist);
-  const album = asString(asRecord(track.album)["#text"]);
+// ---------------------------------------------------------------------------
+// ListenBrainz: every listen, from the public API (no key needed).
+
+/**
+ * Plays keep the id they had when Last.fm was the source, so the history
+ * imported into ListenBrainz lands on the same rows instead of doubling them.
+ */
+function scrobbleId(
+  uts: number,
+  artist: string,
+  track: string,
+  album: string,
+): string {
   return createHash("sha256")
-    .update(["lastfm", uts, artist, asString(track.name), album].join("\0"))
+    .update(["lastfm", uts, artist, track, album].join("\0"))
     .digest("hex");
 }
 
-function lastfmImage(track: JsonObject): string | null {
-  const images = asRecords(track.image);
-  const preferred =
-    images.find((image) => image.size === "extralarge") ??
-    images.find((image) => image.size === "large") ??
-    images.at(-1);
-  return asString(preferred?.["#text"]) || null;
+/** ListenBrainz links a listen to MusicBrainz some minutes after it arrives. */
+const LISTENBRAINZ_MAPPING_DELAY = 6 * 60 * 60;
+
+function listenRow(listen: JsonObject): JsonObject & { id: string } {
+  const uts = asNumber(listen.listened_at);
+  const meta = asRecord(listen.track_metadata);
+  const info = asRecord(meta.additional_info);
+  const mapping = asRecord(meta.mbid_mapping);
+  const artist = asString(meta.artist_name);
+  const track = asString(meta.track_name);
+  const album = asString(meta.release_name);
+  const recording =
+    asString(info.recording_mbid) || asString(mapping.recording_mbid);
+  const coverRelease = asString(mapping.caa_release_mbid);
+  const coverId = asNumber(mapping.caa_id);
+  return {
+    id: scrobbleId(uts, artist, track, album),
+    source_id: asString(listen.recording_msid) || null,
+    played_at: new Date(uts * 1_000).toISOString(),
+    uts,
+    artist,
+    artist_mbid:
+      asStrings(info.artist_mbids)[0] ??
+      asStrings(mapping.artist_mbids)[0] ??
+      null,
+    track,
+    track_mbid: recording || null,
+    album: album || null,
+    album_mbid:
+      asString(info.release_mbid) || asString(mapping.release_mbid) || null,
+    url:
+      asString(info.origin_url) ||
+      (recording ? `https://musicbrainz.org/recording/${recording}` : null),
+    image_url:
+      coverRelease && coverId
+        ? `https://coverartarchive.org/release/${coverRelease}/${coverId}-250.jpg`
+        : null,
+  };
 }
 
-type LastfmRequestParams = Record<string, string>;
-
-async function lastfmRequest(
-  params: Record<string, string>,
-): Promise<JsonObject> {
-  const url = new URL(LASTFM_API_ENDPOINT);
-  for (const [key, value] of Object.entries(params)) {
-    url.searchParams.set(key, value);
-  }
-  url.searchParams.set("api_key", requireEnv("LASTFM_API_KEY"));
-  url.searchParams.set("format", "json");
-  return requestJson<JsonObject>(url);
-}
-
-async function importLastfm(
+async function importListenbrainz(
   directus: PersonalDataDirectus,
   mode: SyncMode,
   source: DataSourceRow,
 ): Promise<ImportResult> {
-  const username = requireEnv("LASTFM_USERNAME");
-  const baseParams = {
-    method: "user.getRecentTracks",
-    user: username,
-    limit: "200",
-    extended: "1",
-  } satisfies LastfmRequestParams;
-  const rangeParams: LastfmRequestParams = {};
-  if (mode === "incremental" && source.cursor) {
-    const overlap = Math.max(0, asNumber(source.cursor) - 24 * 60 * 60);
-    rangeParams.from = String(overlap);
-  }
-
-  const rows: Array<JsonObject & { id: string }> = [];
-  let nowPlaying: JsonObject | null = null;
-  let page = 1;
-  let pageCount = 1;
-  let newestUts = asNumber(source.cursor);
-  while (page <= pageCount) {
-    const response = await lastfmRequest({
-      ...baseParams,
-      ...rangeParams,
-      page: String(page),
-    });
-    const recent = asRecord(response.recenttracks);
-    pageCount = Math.max(1, asNumber(asRecord(recent["@attr"]).totalPages));
-    for (const track of asRecords(recent.track)) {
-      const attributes = asRecord(track["@attr"]);
-      if (attributes.nowplaying === "true") {
-        if (!nowPlaying) {
-          nowPlaying = {
-            name: asString(track.name),
-            url: asString(track.url),
-            artist: asRecord(track.artist),
-            album: asRecord(track.album),
-            image: track.image,
-            "@attr": { nowplaying: "true" },
-          };
-        }
-        continue;
-      }
-      const uts = asNumber(asRecord(track.date).uts);
-      if (!uts) continue;
-      newestUts = Math.max(newestUts, uts);
-      const artist = asRecord(track.artist);
-      const album = asRecord(track.album);
-      rows.push({
-        id: lastfmTrackId(track, uts),
-        source_id: null,
-        played_at: new Date(uts * 1_000).toISOString(),
-        uts,
-        artist: asString(artist.name) || asString(track.artist),
-        artist_mbid: asString(artist.mbid) || null,
-        track: asString(track.name),
-        track_mbid: asString(track.mbid) || null,
-        album: asString(album["#text"]) || null,
-        album_mbid: asString(album.mbid) || null,
-        url: asString(track.url) || null,
-        image_url: lastfmImage(track),
-      });
+  const user = requireEnv("LISTENBRAINZ_USERNAME");
+  const since =
+    mode === "incremental" && source.cursor
+      ? Math.max(0, asNumber(source.cursor) - 24 * 60 * 60)
+      : 0;
+  const rows = new Map<string, JsonObject & { id: string }>();
+  let newest = asNumber(source.cursor);
+  let before: number | null = null;
+  for (;;) {
+    const url = new URL(
+      `https://api.listenbrainz.org/1/user/${encodeURIComponent(user)}/listens`,
+    );
+    url.searchParams.set("count", "1000");
+    if (before !== null) url.searchParams.set("max_ts", String(before));
+    const response = await requestJson<JsonObject>(url);
+    const listens = asRecords(asRecord(response.payload).listens);
+    const times = listens.map((listen) => asNumber(listen.listened_at));
+    for (const listen of listens) {
+      const row = listenRow(listen);
+      if (!row.artist || !row.track || asNumber(row.uts) <= since) continue;
+      rows.set(row.id, row);
+      newest = Math.max(newest, asNumber(row.uts));
     }
-    page += 1;
+    const oldest = Math.min(...times);
+    // max_ts is exclusive, so a second shared across two pages is read again.
+    const next: number =
+      oldest + 1 < (before ?? Infinity) ? oldest + 1 : oldest;
+    if (listens.length === 0 || oldest <= since || next === before) break;
+    before = next;
   }
 
-  const uniqueRows = [...new Map(rows.map((row) => [row.id, row])).values()];
-  const upsert = await directus.upsertMany("music_scrobbles", uniqueRows, true);
-  const userResponse = await lastfmRequest({
-    method: "user.getInfo",
-    user: username,
-  });
-  const user = asRecord(userResponse.user);
-  const registeredUts = asNumber(asRecord(user.registered).unixtime);
+  // Recent listens are written again until their MusicBrainz match settles;
+  // older ones, including the imported Last.fm years, are left as they are.
+  const settled = Date.now() / 1_000 - LISTENBRAINZ_MAPPING_DELAY;
+  const all = [...rows.values()];
+  const old = all.filter((row) => asNumber(row.uts) < settled);
+  const recent = all.filter((row) => asNumber(row.uts) >= settled);
+  const written = await directus.upsertMany("music_scrobbles", old, true);
+  const refreshed = await directus.upsertMany("music_scrobbles", recent);
   return {
-    source: "lastfm",
+    source: "listenbrainz",
     mode,
-    seen: uniqueRows.length,
-    written: upsert.created,
-    cursor: newestUts ? String(newestUts) : source.cursor,
-    state: {
-      nowPlaying,
-      nowPlayingCheckedAt: new Date().toISOString(),
-      registeredUts: registeredUts || null,
-    },
+    seen: all.length,
+    written: written.created + refreshed.created + refreshed.updated,
+    cursor: newest ? String(newest) : source.cursor,
   };
 }
 
@@ -1039,8 +1069,8 @@ async function importSource(
       return importHevy(directus, mode, source);
     case "leetcode":
       return importLeetcode(directus, mode);
-    case "lastfm":
-      return importLastfm(directus, mode, source);
+    case "listenbrainz":
+      return importListenbrainz(directus, mode, source);
     case "wetrakr":
       return importWetrakr(directus, mode);
     case "bluesky":

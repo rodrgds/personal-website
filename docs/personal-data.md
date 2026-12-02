@@ -1,7 +1,7 @@
 # Personal data store
 
 The site keeps durable copies of activity data in Directus. Visitor requests read
-Directus only. Scheduled jobs call GitHub, Hevy, LeetCode, Last.fm, WeTrakr and
+Directus only. Scheduled jobs call GitHub, Hevy, LeetCode, ListenBrainz, WeTrakr and
 Bluesky outside the request path. Site content (posts, CV, faves, uses) lives in
 Directus too; see "Content in Directus" in `AGENTS.md`.
 
@@ -12,7 +12,8 @@ Directus too; see "Content in Directus" in `AGENTS.md`.
 - `contributions` stores daily GitHub contributions and LeetCode submissions.
 - `watch_history` stores every WeTrakr film and episode, flagging backfills.
 - `thoughts` stores Bluesky posts.
-- `music_scrobbles` stores normalized Last.fm history.
+- `music_scrobbles` stores every ListenBrainz listen. The Last.fm history up to
+  30 Nov 2026 was imported into ListenBrainz and keeps its row IDs.
 - `workouts` stores Hevy workouts and deletion tombstones.
 - `routines` stores Hevy routines and folder membership.
 - `exercise_templates` maps Hevy exercises to muscle groups.
@@ -33,7 +34,7 @@ bun run personal-data schema
 Run one incremental import:
 
 ```bash
-bun run personal-data sync --source lastfm
+bun run personal-data sync --source listenbrainz
 ```
 
 Run a full reconciliation:
@@ -49,10 +50,10 @@ There are no stored daily totals. `/activity` and `/db` read the public
 database built from these tables (`src/lib/db/`), whose `daily_activity` view
 sums each day.
 
-Production schedules Last.fm every 15 minutes, Hevy every four hours, and GitHub
+Production schedules ListenBrainz every 15 minutes, Hevy every four hours, and GitHub
 and LeetCode every six hours. A weekly full reconciliation refreshes complete
 provider views and records Hevy deletions. Stored scrobbles remain append-only so
-a later Last.fm deletion does not erase the local copy.
+a later ListenBrainz deletion does not erase the local copy.
 
 ## Android health upload
 

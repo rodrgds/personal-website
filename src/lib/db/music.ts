@@ -1,4 +1,4 @@
-// Last.fm also scrobbles YouTube videos that are not music: esports
+// The scrobblers also log YouTube videos that are not music: esports
 // matches, podcasts, vlogs. The public database leaves them out.
 
 /** Channels that only ever scrobbled videos, lower case. */

@@ -120,14 +120,14 @@ export const PUBLIC_TABLES: PublicTable[] = [
   {
     name: "scrobbles",
     description:
-      "Every song played, from Last.fm (videos that are not music left out).",
+      "Every song played: Last.fm until November 2026, ListenBrainz since (videos that are not music left out).",
     columns: [
       ["played_at", "TEXT", "ISO timestamp (UTC)"],
       ["artist", "TEXT"],
       ["track", "TEXT"],
       ["album", "TEXT"],
       ["image_url", "TEXT", "Album or track cover"],
-      ["url", "TEXT", "Last.fm page"],
+      ["url", "TEXT", "Last.fm or MusicBrainz page"],
     ],
   },
   {
@@ -268,9 +268,14 @@ export const PUBLIC_TABLES: PublicTable[] = [
   },
   {
     name: "repos",
-    description: "Public GitHub repositories owned by rodrgds.",
+    description:
+      "Public GitHub repositories of rodrgds and of the organisations rodrgds owns.",
     columns: [
-      ["name", "TEXT PRIMARY KEY", "Repository name (rodrgds/<name>)"],
+      [
+        "name",
+        "TEXT PRIMARY KEY",
+        "Repository name: <name> for rodrgds/<name>, <org>/<name> for an organisation's",
+      ],
       ["description", "TEXT"],
       ["primary_language", "TEXT"],
       ["stars", "INTEGER"],
@@ -296,7 +301,7 @@ export const PUBLIC_TABLES: PublicTable[] = [
   {
     name: "commits",
     description:
-      "Commits authored by rodrgds on public non-fork GitHub repositories.",
+      "Commits authored by rodrgds on the public non-fork repositories in repos.",
     columns: [
       ["sha", "TEXT PRIMARY KEY", "Git commit hash"],
       ["repo", "TEXT REFERENCES repos (name)", "Public repository"],

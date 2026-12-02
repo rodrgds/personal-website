@@ -260,7 +260,7 @@ export const PERSONAL_DATA_SCHEMA: CollectionDefinition[] = [
   {
     collection: "music_scrobbles",
     icon: "music_note",
-    note: "Normalized Last.fm history with deterministic duplicate protection.",
+    note: "Every listen from ListenBrainz (the Last.fm years were imported there), with deterministic duplicate protection.",
     fields: [
       primaryString("id", 64),
       field("source_id", "string", { indexed: true, maxLength: 128 }),
@@ -402,7 +402,7 @@ export const PERSONAL_DATA_SCHEMA: CollectionDefinition[] = [
   {
     collection: "github_repos",
     icon: "folder_code",
-    note: "Public owned GitHub repositories with language byte counts.",
+    note: "Public GitHub repositories of rodrgds and the organisations rodrgds owns, with language byte counts.",
     fields: [
       primaryString("id", 128),
       field("name", "string", { required: true, indexed: true }),

@@ -287,7 +287,7 @@ ORDER BY month
       },
       {
         label: "Recently played",
-        description: "Latest songs played on Last.fm with cover art.",
+        description: "Latest songs played, with cover art.",
         sql: `SELECT image_url AS cover, played_at, track, artist, album
 FROM scrobbles
 ORDER BY played_at DESC`,

@@ -174,7 +174,7 @@ Directus returns booleans as `0`/`1`: read them with `isTrue()` from
   COLUMNS (grouped, stacked, percent), STREAM, RADIAL, BOX, TREEMAP,
   BUBBLES, WORDS, PROGRESS and VENN, each with at least one preset.
   Category labels are spaced for the viewer's width so phones stay legible.
-- `scrobbles` leaves out YouTube videos Last.fm logged that are not music
+- `scrobbles` leaves out YouTube videos the scrobblers logged that are not music
   (esports matches, podcasts, vlogs): `src/lib/db/music.ts`, applied in
   the export. Add new channels there.
 - Health Connect Webhook refuses a manual sync over about 25,000 records;
@@ -210,6 +210,13 @@ with Typst from the same data.
   episode on the public profile by its latest play date, needing only the
   app key `WETRAKR_CLIENT_ID` (days with more than 24 plays are backfills).
   `thoughts` are Bluesky posts, synced from the public feed with no key.
+  Music is ListenBrainz (`LISTENBRAINZ_USERNAME`, public API, no key);
+  Last.fm's read API needs Pro since Dec 2026, so its history up to 30 Nov
+  2026 was imported into ListenBrainz. Rows keep the Last.fm-era ID hash so
+  the import and the old rows are one set. The scrobblers (Pano Scrobbler on
+  Android, rescrobbled on Linux) submit to ListenBrainz.
+  GitHub repos include the public repos of organisations the token's user
+  can administer, named `<org>/<repo>`.
 - `OPENROUTER_API_KEY` (for `/api/db-query`) is read at runtime through
   `astro:env/server` so it is never inlined into a build; production gets it
   from the sops secret `website_openrouter_api_key` in

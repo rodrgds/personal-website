@@ -15,7 +15,7 @@ export const SYNC_SOURCES = [
   "github",
   "hevy",
   "leetcode",
-  "lastfm",
+  "listenbrainz",
   "wetrakr",
   "bluesky",
 ] as const;
@@ -48,7 +48,7 @@ export const SOURCE_LABELS = {
   github: "GitHub",
   hevy: "Hevy",
   leetcode: "LeetCode",
-  lastfm: "Last.fm",
+  listenbrainz: "ListenBrainz",
   wetrakr: "WeTrakr",
   bluesky: "Bluesky",
 } as const satisfies Record<SyncSource, string>;
