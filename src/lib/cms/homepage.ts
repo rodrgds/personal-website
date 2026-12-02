@@ -1,6 +1,7 @@
 import type { JsonObject } from "../json";
 import { getPersonalDataDirectus } from "../personal-data/directus";
 import { cachedLoader } from "./content";
+import { getLogoClasses, markLogos } from "./logos";
 import { renderMarkdown } from "./markdown";
 import { mediaUrl } from "./media";
 
@@ -38,7 +39,10 @@ export const getHomepageContent = cachedLoader(
       title,
       imageSrc: mediaUrl(record?.image, { width: 480 }),
       imageAlt: record?.image_alt?.trim() || title,
-      bioHtml: renderMarkdown(record?.bio_markdown),
+      bioHtml: markLogos(
+        renderMarkdown(record?.bio_markdown),
+        await getLogoClasses(),
+      ),
       writingsHeading: record?.writings_heading?.trim() || "Writings",
     };
   },

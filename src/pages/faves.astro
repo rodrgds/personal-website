@@ -3,6 +3,7 @@ import BaseHead from "../components/common/BaseHead.astro";
 import Header from "../components/common/Header.astro";
 import Footer from "../components/common/Footer.astro";
 import { FAVE_KINDS, getFaves } from "../lib/cms/content";
+import { mediaUrl } from "../lib/cms/media";
 
 // Rows of the Directus `faves` collection, grouped by kind.
 const faves = await getFaves();
@@ -29,6 +30,19 @@ const sections = FAVE_KINDS.map(([kind, title]) => ({
         <h2>{section.title}</h2>
         <ul>
           {section.items.map((item) => <li>
+            {item.image && (
+              <img
+                class="cover"
+                src={mediaUrl(item.image, { width: 96 })}
+                alt=""
+                width="32"
+                height="48"
+                loading="lazy"
+                decoding="async"
+              />
+            )}
+            {!item.image && item.icon && <span aria-hidden="true">{item.icon}
+            </span>}
             {item.url ? <a href={item.url}>{item.title}</a> : item.title}
             {(item.creator || item.year) && <small>
               {[item.creator, item.year].filter(Boolean).join(", ")}

@@ -2,6 +2,7 @@
 import BaseHead from "../components/common/BaseHead.astro";
 import Header from "../components/common/Header.astro";
 import Footer from "../components/common/Footer.astro";
+import MediaLogo from "../components/common/MediaLogo.astro";
 import { getUses } from "../lib/cms/content";
 
 // The Directus `uses` collection: sections, subsections and nested rows.
@@ -37,12 +38,16 @@ const sections = [...new Set(groups.map((group) => group.section))].map(
             {group.subsection && <h3>{group.subsection}</h3>}
             <ul>
               {group.items.map((item) => <li>
-                {item.url ? <a href={item.url}>{item.name}</a> : item.name}
+                <MediaLogo id={item.logo} />{item.url ? (
+                  <a href={item.url}>{item.name}</a>
+                ) : (
+                  item.name
+                )}
                 {item.referral && <sup>ref</sup>}
                 {item.description && <> - {item.description}</>}
                 {item.children.length > 0 && <ul>
                   {item.children.map((child) => <li>
-                    {child.url ? (
+                    <MediaLogo id={child.logo} />{child.url ? (
                       <a href={child.url}>{child.name}</a>
                     ) : (
                       child.name
@@ -51,7 +56,7 @@ const sections = [...new Set(groups.map((group) => group.section))].map(
                     {child.description && <> - {child.description}</>}
                     {child.children.length > 0 && <ul>
                       {child.children.map((leaf) => <li>
-                        {leaf.url ? (
+                        <MediaLogo id={leaf.logo} />{leaf.url ? (
                           <a href={leaf.url}>{leaf.name}</a>
                         ) : (
                           leaf.name

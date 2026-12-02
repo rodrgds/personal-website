@@ -1,5 +1,6 @@
 ---
 import { getSocials } from "../../lib/cms/content";
+import MediaLogo from "./MediaLogo.astro";
 
 const socials = await getSocials();
 ---
@@ -9,7 +10,12 @@ const socials = await getSocials();
   <p>
     <a href="mailto:hey@rgo.pt">hey@rgo.pt</a>
     {socials.map((social) => (
-      <> · <a href={social.url} rel="me">{social.label}</a> </>
+      <>
+        ·
+        <a href={social.url} rel="me"
+          ><MediaLogo id={social.logo} />{social.label}</a
+        >{" "}
+      </>
     ))}
   </p>
   <p><small>&copy; {new Date().getFullYear()} Rodrigo Dias</small></p>

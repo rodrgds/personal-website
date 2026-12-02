@@ -275,6 +275,8 @@ export interface UsesItem {
   name: string;
   url: string | null;
   description: string | null;
+  /** Directus file id of the logo. */
+  logo: string | null;
   referral: boolean;
   children: UsesItem[];
 }
@@ -287,6 +289,7 @@ interface UsesRow extends JsonObject {
   name: string;
   url: string | null;
   description: string | null;
+  logo: string | null;
   referral: boolean | null;
 }
 
@@ -314,6 +317,7 @@ export async function getUses(): Promise<UsesGroup[]> {
         name: row.name,
         url: row.url,
         description: row.description,
+        logo: row.logo,
         referral: row.referral === true,
         children: [],
       },
@@ -347,6 +351,8 @@ export interface SocialAccount {
   label: string;
   handle: string;
   url: string;
+  /** Directus file id of the logo. */
+  logo: string | null;
   primary: boolean;
 }
 
@@ -355,6 +361,7 @@ interface SocialRow extends JsonObject {
   label: string;
   handle: string;
   url: string;
+  logo: string | null;
   primary: boolean | null;
 }
 
@@ -365,6 +372,7 @@ export const getSocials = cachedLoader("socials", async () =>
       label: row.label,
       handle: row.handle,
       url: row.url,
+      logo: row.logo,
       primary: row.primary === true,
     }),
   ),
