@@ -1,22 +1,38 @@
 ---
 import { getSocials } from "../../lib/cms/content";
-import MediaLogo from "./MediaLogo.astro";
 
+// The main accounts show; the rest sit behind "more" (and in /db's socials).
 const socials = await getSocials();
+const main = socials.filter((social) => social.primary);
+const rest = socials.filter((social) => !social.primary);
 ---
 
 <footer>
   <hr />
   <p>
     <a href="mailto:hey@rgo.pt">hey@rgo.pt</a>
-    {socials.map((social) => (
-      <>
-        ·
-        <a href={social.url} rel="me"
-          ><MediaLogo id={social.logo} />{social.label}</a
-        >{" "}
-      </>
+    {main.map((social) => (
+      <> · <a href={social.url} rel="me">{social.label}</a> </>
     ))}
   </p>
+  {rest.length > 0 && <details class="more">
+    <summary>more</summary>
+    <p>
+      {rest.map((social, index) => (
+        <>
+          {index > 0 && " · "}<a href={social.url} rel="me">{social.label}</a>
+        </>
+      ))}
+    </p>
+  </details>}
   <p><small>&copy; {new Date().getFullYear()} Rodrigo Dias</small></p>
 </footer>
+
+<style>
+  .more > summary {
+    cursor: pointer;
+  }
+  .more > p {
+    margin-top: 0.25rem;
+  }
+</style>

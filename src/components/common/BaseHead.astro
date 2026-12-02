@@ -49,9 +49,11 @@ const { title, description, image = "" } = Astro.props;
   pre {
     overflow-x: auto;
   }
+  /* Every logo fits the same small square, so wide wordmarks stay small. */
   img.logo {
-    height: 1.1em;
-    width: auto;
+    height: 1em;
+    width: 1em;
+    object-fit: contain;
     vertical-align: -0.15em;
     margin-right: 0.3em;
   }
