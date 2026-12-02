@@ -96,9 +96,40 @@ For multi-route requests, test every changed route rather than sampling one
 shared component. When publishing UI work, repeat the important smoke checks on
 `https://rgo.pt/` after the deploy succeeds.
 
+## Content in Directus
+
+Directus is the source of truth for site content: the `homepage` singleton,
+`posts` (Markdown, `status` draft/published/unlisted), `pages` (`about`),
+`cv_entries` (one row per entry, `kind` experience/project/education/
+certification/honor), `faves`, `uses` (tree via `parent`) and `socials`.
+The collections are declared in `src/lib/personal-data/schema.ts` and applied
+with `bun run personal-data schema`. Pages read them through `src/lib/cms/`
+(one-minute cache that keeps the last good copy) and are rendered per request,
+so an edit shows without a deploy. The CV PDF is compiled with Typst on
+request and cached until its source changes, so the runtime needs Typst too.
+`src/cv/data.ts` maps `cv_entries` rows back to the per-kind CV types.
+
+- Images are Directus files, linked in Markdown as `/media/<id>`;
+  `src/pages/media/[id].ts` proxies them (with `?width=`), so pages never
+  link to the Directus host. Bodies render through `src/lib/cms/markdown.ts`
+  (sanitised allowlist).
+- The blog and CV MDX files, `src/assets/cv`, `src/data/about.md` and
+  `uses.mdx` were migrated into Directus (Dec 2026) and deleted. The old
+  terminal UI still in the tree (tty, home windows) is unused by the pages
+  and still reads `src/data/favorites.ts` and `socials.ts`.
+- Synced data: `contributions` (GitHub, LeetCode), `watch_history` (every
+  WeTrakr play, `is_backfill` for days with more than 24) and `thoughts`
+  (Bluesky). There are no stored daily totals: `/activity` queries the
+  public database's `daily_activity` view (`src/lib/db/server.ts`).
+- `/db` queries `rgo.sqlite`, built from Directus by `src/lib/db/export.ts`
+  (served at `/db/rgo.sqlite`, rebuilt at most every ten minutes). Only the
+  tables and columns in `src/lib/db/schema.ts` are public; add new public
+  data there, never by exposing Directus' own database.
+
 ## CV and content workflow
 
-The collections in `src/content/` are canonical. The CV timeline, the entry
+The collections in `src/content/` were canonical before the move to Directus
+(see above); the rest of this section predates it. The CV timeline, the entry
 pages, the home's now.log and the generated CV files derive from those
 collections, so content changes must be checked across their consumers. `/cv`
 is the project portfolio; the former `/projects` page redirects there.
@@ -276,15 +307,16 @@ window: a long one stretched the grid and read as a wall of text.
   textures across renderers, and their GPU copies keep the old canvas and its
   DOM alive; a listener left in that DOM kept a whole scene per `inception`
   run in memory.
-- Activity metrics come from Directus (`activity_days`), filled by
-  `bun run personal-data sync --source <name>` on the VPS (systemd timers in
+- Activity metrics are computed from the raw Directus tables (see "Content
+  in Directus"), filled by `bun run personal-data sync --source <name>` on
+  the VPS (systemd timers in
   `~/.config/home/modules/hosting/sites/personal.nix`; Directus only answers
   the API from the VPS). `tv` is WeTrakr: every film and episode on the
   public profile by its latest play date, needing only the app key
-  `WETRAKR_CLIENT_ID` (days with more than 24 plays are backfills and are
-  dropped; the total is the profile's own count). `posts` is OpenPost: one
-  per published publication by `actual_run_at`, read with
-  `OPENPOST_API_TOKEN` (a never-expiring CLI token). The movies modal reads
+  `WETRAKR_CLIENT_ID` (days with more than 24 plays are backfills, kept but
+  left off the calendar; the total counts every play). `posts` counts
+  Bluesky `thoughts`, synced from the public feed with no key. The movies
+  modal reads
   recent films and episodes live through the `getWatchHistory` action.
 - now.log lists everything running (current work, study and active projects,
   newest first) with its type, short name, context and age; projects peek

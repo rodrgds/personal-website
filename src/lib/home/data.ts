@@ -1,17 +1,17 @@
 // Server-side data for the home page. Everything comes from the content
 // collections and data files, so home stays in sync with /cv, /uses and
 // /faves.
-import { getCollection } from "astro:content";
+import { getPosts } from "../cms/content";
 import { getImage } from "astro:assets";
 import type { ImageMetadata } from "astro";
 import serra from "../../assets/home/life/serra-da-estrela.jpg";
 import hudsonYards from "../../assets/home/life/hudson-yards.webp";
-import arkPitch from "../../assets/cv/codespring-2026/pitching-2.jpg";
+import arkPitch from "../../assets/home/life/codespring-pitch.jpg";
 import washington from "../../assets/home/life/washington.jpg";
 import newYork from "../../assets/home/life/new-york.jpg";
 import suited from "../../assets/home/life/suited.jpg";
 import mountainRoad from "../../assets/home/life/mountain-road.webp";
-import tecla from "../../assets/cv/tecla-2024/3.jpg";
+import tecla from "../../assets/home/life/tecla-2024.jpg";
 import portrait from "../../assets/home/portrait.webp";
 import eduMap from "../../assets/home/edu.png";
 import { getCVCovers } from "../../cv/covers";
@@ -471,36 +471,28 @@ export async function getHomeData(now = new Date()): Promise<HomeData> {
       entry.category !== "honors" && entry.category !== "certifications",
   );
 
-  const posts = (await getCollection("blog", ({ data }) => !data.draft))
-    .sort(
-      (a, b) =>
-        new Date(b.data.pubDate).valueOf() - new Date(a.data.pubDate).valueOf(),
-    )
-    .map((post) => {
-      const date = new Date(post.data.pubDate);
-      const words = (post.body ?? "")
-        .replace(/^(import|export) .*$/gm, "")
-        .split(/\s+/)
-        .filter(Boolean).length;
-      const minutes = Math.max(1, Math.round(words / 220));
-      return {
-        id: post.id,
-        title: post.data.title,
-        href: `/posts/${post.id}`,
-        date,
-        isNew: isRecent(date, now),
-        description: post.data.description,
-        meta: [
-          date
-            .toLocaleDateString("en-GB", { month: "short", year: "numeric" })
-            .toLowerCase(),
-          `${minutes} min read`,
-          post.data.tags.slice(0, 3).join(", "),
-        ]
-          .filter(Boolean)
-          .join(" · "),
-      };
-    });
+  const posts = (await getPosts()).map((post) => {
+    const date = new Date(`${post.publishedAt}T12:00:00Z`);
+    const words = post.body.split(/\s+/).filter(Boolean).length;
+    const minutes = Math.max(1, Math.round(words / 220));
+    return {
+      id: post.id,
+      title: post.title,
+      href: `/posts/${post.id}`,
+      date,
+      isNew: isRecent(date, now),
+      description: post.description,
+      meta: [
+        date
+          .toLocaleDateString("en-GB", { month: "short", year: "numeric" })
+          .toLowerCase(),
+        `${minutes} min read`,
+        post.tags.slice(0, 3).join(", "),
+      ]
+        .filter(Boolean)
+        .join(" · "),
+    };
+  });
 
   const uses = await Promise.all(
     USES.map(async (group) => ({

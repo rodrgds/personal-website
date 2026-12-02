@@ -2,20 +2,29 @@
 import BaseHead from "../components/common/BaseHead.astro";
 import Footer from "../components/common/Footer.astro";
 import Header from "../components/common/Header.astro";
-import CVProcessTable from "../components/features/cv/CVProcessTable.astro";
-import { getCVCovers } from "../cv/covers";
 import { getCVCollectionsData } from "../cv/data";
 import { cvProfiles } from "../cv/profiles";
-import { getTimelineEntries } from "../cv/timeline";
+import { getTimelineEntries, type TimelineCategory } from "../cv/timeline";
 
-const cvData = await getCVCollectionsData();
-const timelineEntries = getTimelineEntries(cvData);
-const covers = await getCVCovers(cvData);
+const entries = getTimelineEntries(await getCVCollectionsData()).reverse();
+
+const SECTIONS: [TimelineCategory, string][] = [
+  ["experience", "Work"],
+  ["personal-projects", "Projects"],
+  ["university-projects", "University projects"],
+  ["education", "Education"],
+  ["honors", "Awards"],
+  ["certifications", "Courses and certifications"],
+];
+
+const dates = (entry: (typeof entries)[number]) =>
+  entry.kind === "point"
+    ? entry.startDate
+    : `${entry.startDate} to ${entry.endDate ?? "now"}`;
 
 const profileDownloads = Object.entries(cvProfiles).map(([slug, profile]) => ({
   slug,
-  file: slug === "default" ? "cv.pdf" : `cv-${slug}.pdf`,
-  label: `Download ${profile.label.replace("Rodrigo Dias - ", "")} as PDF`,
+  label: profile.label.replace("Rodrigo Dias - ", ""),
 }));
 ---
 
@@ -24,11 +33,10 @@ const profileDownloads = Object.entries(cvProfiles).map(([slug, profile]) => ({
   <head>
     <BaseHead
       title="CV | Rodrigo Dias"
-      description="A timeline of my work, projects, education, awards, and courses."
+      description="My work, projects, education, awards, and courses."
     />
     <script is:inline>
       // The old list view linked entries as /cv?view=list#project-openpost.
-      // Each entry now has its own page.
       (function () {
         var match =
           /^#(experience|project|education|honor|certification)-(.+)$/.exec(
@@ -41,93 +49,32 @@ const profileDownloads = Object.entries(cvProfiles).map(([slug, profile]) => ({
   <body>
     <Header />
     <main>
-      <div class="cv-toolbar">
-        <h1 class="cv-command">
-          <span class="cv-prompt">$</span> htop{" "}
-          <span class="cv-flag">--user</span> rodrigo
-        </h1>
-        <div class="downloads">
-          {profileDownloads.map((profile) => <a
-            href={`/cv/${profile.slug}.pdf`}
-            class="download"
-            title={profile.label}
-            aria-label={profile.label}
-            data-no-link-fx
-            >↓ {profile.file}</a
-          >)}
-        </div>
-      </div>
-      <p class="cv-lead">
-        Everything I have worked on, as a process list. Running things are what
-        I do now. Hover a row for a preview; open it for the full story.
+      <h1>CV</h1>
+      <p>
+        PDF:
+        {profileDownloads.map((profile, index) => (
+          <>
+            {index > 0 && " · "}<a href={`/cv/${profile.slug}.pdf`}
+              >{profile.label}</a
+            >
+          </>
+        ))}
       </p>
-      <CVProcessTable entries={timelineEntries} covers={covers} />
+      {SECTIONS.map(([category, heading]) => {
+        const rows = entries.filter((entry) => entry.category === category);
+        return (
+          rows.length > 0 && <section id={category}>
+            <h2>{heading}</h2>
+            <ul>
+              {rows.map((entry) => <li>
+                <a href={entry.href}>{entry.title}</a>, {entry.subtitle}
+                <small>({dates(entry)})</small>
+              </li>)}
+            </ul>
+          </section>
+        );
+      })}
     </main>
     <Footer />
   </body>
 </html>
-
-<style>
-  /* The timeline is a wide dashboard. */
-  :global(body:has(.ps) > main) {
-    width: min(100%, var(--wide-width));
-  }
-
-  .cv-toolbar {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem 1ch;
-    align-items: center;
-    margin-bottom: 0.8rem;
-  }
-
-  .cv-command {
-    margin: 0;
-    color: var(--heading-color);
-    font-family: var(--font-family);
-    font-size: 1.05rem;
-    font-weight: 700;
-  }
-
-  .cv-prompt {
-    color: var(--tc-host);
-  }
-
-  .cv-flag {
-    color: var(--tc-tag);
-    font-weight: 400;
-  }
-
-  .downloads {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.3rem;
-    margin-left: auto;
-    font-size: 0.82rem;
-  }
-
-  .download {
-    padding: 0.05rem 0.5rem;
-    border: 1px solid var(--border-color);
-    color: var(--link-color);
-    text-decoration: none;
-    text-shadow: none;
-  }
-
-  .download:hover {
-    border-color: var(--heading-color);
-    color: var(--heading-color);
-  }
-
-  .cv-lead {
-    margin: 0 0 1.2rem;
-    color: var(--gray-color);
-    font-size: 0.86rem;
-  }
-
-  @media (max-width: 640px) {
-    .downloads {
-      margin-left: 0;
-    }
-  }
-</style>

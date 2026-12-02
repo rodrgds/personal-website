@@ -3,10 +3,11 @@ import BaseHead from "../components/common/BaseHead.astro";
 import Header from "../components/common/Header.astro";
 import Footer from "../components/common/Footer.astro";
 import { SITE_TITLE, SITE_DESCRIPTION } from "../config";
-import { getHomeData } from "../lib/home/data";
-import TerminalHome from "../components/features/home/TerminalHome.astro";
+import { getPosts } from "../lib/cms/content";
+import { getHomepageContent } from "../lib/cms/homepage";
 
-const data = await getHomeData();
+// Everything here is edited in Directus: the `homepage` singleton and `posts`.
+const [homepage, posts] = await Promise.all([getHomepageContent(), getPosts()]);
 ---
 
 <!doctype html>
@@ -14,9 +15,23 @@ const data = await getHomeData();
   <head>
     <BaseHead title={SITE_TITLE} description={SITE_DESCRIPTION} />
   </head>
-  <body class="home-body">
-    <Header title={SITE_TITLE} />
-    <TerminalHome data={data} />
+  <body>
+    <Header />
+    <main>
+      <h1>{homepage.title}</h1>
+      {homepage.imageSrc && (
+        <img src={homepage.imageSrc} alt={homepage.imageAlt} width="160" />
+      )}
+      <Fragment set:html={homepage.bioHtml} />
+
+      <h2>{homepage.writingsHeading}</h2>
+      <ul>
+        {posts.map((post) => <li>
+          <a href={`/posts/${post.id}`}>{post.title}</a>
+          <small>{post.publishedAt}</small>
+        </li>)}
+      </ul>
+    </main>
     <Footer />
   </body>
 </html>

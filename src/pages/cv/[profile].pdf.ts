@@ -1,20 +1,28 @@
-import type { APIRoute, GetStaticPaths } from "astro";
+import type { APIRoute } from "astro";
 import { compileTypstToPDF } from "../../cv/compiler";
 import { getCVCollectionsData, resolveCVProfile } from "../../cv/data";
 import { cvProfiles, type CVProfileSlug } from "../../cv/profiles";
 import { generateTypst } from "../../cv/typst";
 
-export const prerender = true;
+// Rendered on request from Directus, so a CV edit shows without a deploy.
 
-export const getStaticPaths: GetStaticPaths = async () => {
-  return Object.keys(cvProfiles).map((profile) => ({
-    params: { profile },
-  }));
-};
+// The PDF only changes when its Typst source does; compiling takes a second.
+let last: { source: string; pdf: Promise<Buffer> } | undefined;
+
+function compileCached(source: string): Promise<Buffer> {
+  if (last?.source !== source) {
+    const pdf = compileTypstToPDF(source);
+    pdf.catch(() => {
+      if (last?.pdf === pdf) last = undefined;
+    });
+    last = { source, pdf };
+  }
+  return last.pdf;
+}
 
 export const GET: APIRoute = async ({ params }) => {
   const profileSlug = params.profile;
-  // SAFETY: getStaticPaths emits exactly one path per key of cvProfiles.
+  // SAFETY: checked with `in` against cvProfiles in the same expression.
   const profile =
     profileSlug !== undefined && profileSlug in cvProfiles
       ? cvProfiles[profileSlug as CVProfileSlug]
@@ -29,13 +37,14 @@ export const GET: APIRoute = async ({ params }) => {
   const collections = await getCVCollectionsData();
   const resolvedCV = resolveCVProfile(collections, profile);
   const typstSource = generateTypst(profile, resolvedCV);
-  const pdfBuffer = await compileTypstToPDF(typstSource);
+  const pdfBuffer = await compileCached(typstSource);
 
   return new Response(new Uint8Array(pdfBuffer), {
     status: 200,
     headers: {
       "Content-Type": "application/pdf",
       "Content-Disposition": `inline; filename="rodrigo-dias-cv-${profileSlug}.pdf"`,
+      "Cache-Control": "public, max-age=300",
     },
   });
 };

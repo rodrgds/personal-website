@@ -2,28 +2,41 @@
 import BaseHead from "../components/common/BaseHead.astro";
 import Header from "../components/common/Header.astro";
 import Footer from "../components/common/Footer.astro";
-import { SITE_TITLE } from "../config";
-import FavoritesPage from "../components/features/favorites/favorites-page.svelte";
-import { loadFavorites } from "../lib/favorites/load";
+import { FAVE_KINDS, getFaves } from "../lib/cms/content";
 
-export const prerender = true;
-
-const sections = await loadFavorites({ previews: true });
-
-const title = "Favorites";
-const description =
-  "My favorite movies, shows, podcasts, books, blogs, articles, videos, and other finds.";
+// Rows of the Directus `faves` collection, grouped by kind.
+const faves = await getFaves();
+const sections = FAVE_KINDS.map(([kind, title]) => ({
+  kind,
+  title,
+  items: faves.filter((fave) => fave.kind === kind),
+})).filter((section) => section.items.length > 0);
 ---
 
 <!doctype html>
 <html lang="en">
   <head>
-    <BaseHead {title} {description} />
+    <BaseHead
+      title="Favorites"
+      description="Movies, shows, podcasts, books, blogs and other things I like."
+    />
   </head>
   <body>
-    <Header title={SITE_TITLE} />
+    <Header />
     <main>
-      <FavoritesPage client:load {sections} />
+      <h1>Favorites</h1>
+      {sections.map((section) => <section id={section.kind}>
+        <h2>{section.title}</h2>
+        <ul>
+          {section.items.map((item) => <li>
+            {item.url ? <a href={item.url}>{item.title}</a> : item.title}
+            {(item.creator || item.year) && <small>
+              {[item.creator, item.year].filter(Boolean).join(", ")}
+            </small>}
+            {item.comment && <> - {item.comment}</>}
+          </li>)}
+        </ul>
+      </section>)}
     </main>
     <Footer />
   </body>

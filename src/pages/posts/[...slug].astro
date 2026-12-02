@@ -1,53 +1,21 @@
 ---
-import { getCollection, render } from "astro:content";
 import BaseHead from "../../components/common/BaseHead.astro";
 import Header from "../../components/common/Header.astro";
 import Footer from "../../components/common/Footer.astro";
+import { getPost } from "../../lib/cms/content";
+import { renderMarkdown } from "../../lib/cms/markdown";
 
-const { slug } = Astro.params;
-const blogEntries = await getCollection("blog", ({ data }) => !data.draft);
-const entry = blogEntries.find((e) => e.id === slug);
-
-if (!entry) {
-  return Astro.redirect("/404");
-}
-
-const { Content } = await render(entry);
+const post = await getPost(Astro.params.slug ?? "");
+if (!post) return Astro.rewrite("/404");
+const html = renderMarkdown(post.body);
 ---
 
+<!doctype html>
 <html lang="en">
   <head>
-    <BaseHead title={entry.data.title} description={entry.data.description} />
-
-    <style>
-      .title {
-        margin: 0.25em 0 0;
-        font-size: 1.6rem;
-      }
-
-      .title::before {
-        color: var(--tc-heading);
-        content: "# ";
-        font-weight: 400;
-      }
-
-      time {
-        color: var(--tc-date);
-        font-size: 0.82rem;
-      }
-      hr {
-        border-top: 1px solid var(--border-color);
-        margin: 1rem 0;
-      }
-    </style>
-    {entry.data.katex === true && (
+    <BaseHead title={post.title} description={post.description} />
+    {post.katex && (
       <>
-        <script
-          defer
-          src="https://cdn.jsdelivr.net/npm/katex@0.16.3/dist/katex.min.js"
-          integrity="sha384-97gW6UIJxnlKemYavrqDHSX3SiygeOwIZhwyOKRfSaf0JWKRVj9hLASHgFTzT+0O"
-          crossorigin="anonymous"
-        />
         <link
           rel="stylesheet"
           href="https://cdn.jsdelivr.net/npm/katex@0.16.3/dist/katex.min.css"
@@ -56,39 +24,32 @@ const { Content } = await render(entry);
         />
         <script
           defer
+          src="https://cdn.jsdelivr.net/npm/katex@0.16.3/dist/katex.min.js"
+          integrity="sha384-97gW6UIJxnlKemYavrqDHSX3SiygeOwIZhwyOKRfSaf0JWKRVj9hLASHgFTzT+0O"
+          crossorigin="anonymous"
+        ></script>
+        <script
+          defer
           src="https://cdn.jsdelivr.net/npm/katex@0.16.3/dist/contrib/auto-render.min.js"
           integrity="sha384-+VBxd3r6XgURycqtZ117nYw44OOcIax56Z4dCRWbxyPt0Koah1uHoK0o4+/RRE05"
           crossorigin="anonymous"
           onload='renderMathInElement(document.body,{delimiters: [{left: "$$", right: "$$", display: true},{left: "$", right: "$", display: false}]});'
-        /></>
+        ></script>
+      </>
     )}
-    <script is:inline>
-      document.addEventListener("astro:after-swap", () => {
-        if (window.renderMathInElement) {
-          window.renderMathInElement(document.body, {
-            delimiters: [
-              { left: "$$", right: "$$", display: true },
-              { left: "$", right: "$", display: false },
-            ],
-          });
-        }
-      });
-    </script>
   </head>
-
   <body>
     <Header />
     <main>
       <article>
-        <h1 class="title" transition:name={`blogpost-name-${entry.id}`}>
-          {entry.data.title}
-        </h1>
-        {entry.data.pubDate && <time
-          transition:name={`blogpost-pubdate-${entry.id}`}
-          >{entry.data.pubDate}</time
-        >}
-        <hr />
-        <Content />
+        <h1>{post.title}</h1>
+        <p>
+          <small
+            ><time datetime={post.publishedAt}>{post.publishedAt}</time
+            >{post.updatedAt && <>, updated {post.updatedAt}</>}</small
+          >
+        </p>
+        <Fragment set:html={html} />
       </article>
     </main>
     <Footer />

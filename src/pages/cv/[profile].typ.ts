@@ -1,19 +1,13 @@
-import type { APIRoute, GetStaticPaths } from "astro";
+import type { APIRoute } from "astro";
 import { getCVCollectionsData, resolveCVProfile } from "../../cv/data";
 import { cvProfiles, type CVProfileSlug } from "../../cv/profiles";
 import { generateTypst } from "../../cv/typst";
 
-export const prerender = true;
-
-export const getStaticPaths: GetStaticPaths = async () => {
-  return Object.keys(cvProfiles).map((profile) => ({
-    params: { profile },
-  }));
-};
+// Rendered on request from Directus, so a CV edit shows without a deploy.
 
 export const GET: APIRoute = async ({ params }) => {
   const profileSlug = params.profile;
-  // SAFETY: getStaticPaths emits exactly one path per key of cvProfiles.
+  // SAFETY: checked with `in` against cvProfiles in the same expression.
   const profile =
     profileSlug !== undefined && profileSlug in cvProfiles
       ? cvProfiles[profileSlug as CVProfileSlug]

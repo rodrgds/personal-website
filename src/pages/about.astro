@@ -1,76 +1,42 @@
 ---
-// About: Rodrigo in his own words. The text is src/data/about.md, which he
-// rewrites himself; this page only frames it like a post.
-import { Image } from "astro:assets";
+// About: Rodrigo in his own words, the `about` row of the Directus `pages`
+// collection, which he rewrites himself.
 import BaseHead from "../components/common/BaseHead.astro";
 import Header from "../components/common/Header.astro";
 import Footer from "../components/common/Footer.astro";
-import { Content as About } from "../data/about.md";
-import photo from "../assets/home/life/serra-da-estrela.jpg";
+import { getPage } from "../lib/cms/content";
+import { renderMarkdown } from "../lib/cms/markdown";
+import { mediaUrl } from "../lib/cms/media";
 
-export const prerender = true;
+const page = await getPage("about");
+if (!page) return Astro.rewrite("/404");
+const html = renderMarkdown(page.body);
 ---
 
+<!doctype html>
 <html lang="en">
   <head>
     <BaseHead
-      title="About · Rodrigo Dias"
-      description="Rodrigo Dias in his own words."
+      title={`${page.title} · Rodrigo Dias`}
+      description={page.description}
     />
   </head>
-
   <body>
     <Header />
     <main>
-      <article class="about">
-        <h1 class="title">about</h1>
-        <figure>
-          <Image
-            src={photo}
-            alt="Rodrigo smiling in front of snowy mountains"
-            widths={[480, 736, 1100]}
-            sizes="(max-width: 46rem) 100vw, 46rem"
-            loading="eager"
+      <article>
+        <h1>{page.title}</h1>
+        {page.image && <figure>
+          <img
+            src={mediaUrl(page.image, { width: 736 })}
+            alt={page.imageAlt}
+            width="736"
           />
-          <figcaption>serra da estrela, february 2026</figcaption>
-        </figure>
-        <About />
+          {page.imageCaption && <figcaption>{page.imageCaption}</figcaption>}
+        </figure>}
+        <Fragment set:html={html} />
       </article>
     </main>
     <Footer />
   </body>
 </html>
-
-<style>
-  .title {
-    margin: 0.25em 0 1rem;
-    font-size: 1.6rem;
-  }
-
-  .title::before {
-    color: var(--tc-heading);
-    content: "# ";
-    font-weight: 400;
-  }
-
-  figure {
-    margin: 0 0 1.5rem;
-  }
-
-  figure :global(img) {
-    display: block;
-    width: 100%;
-    height: auto;
-    border: 1px solid var(--term-line);
-  }
-
-  figcaption {
-    margin-top: 0.4rem;
-    color: var(--gray-color);
-    font-size: 0.78rem;
-  }
-
-  .about :global(p) {
-    margin: 0 0 1.1em;
-  }
-</style>

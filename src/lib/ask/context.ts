@@ -1,10 +1,8 @@
 // Builds the facts the `ask` command may answer from. Everything comes from the
 // site's own content, so the AI only knows what the site already says.
-import { getCollection } from "astro:content";
 import { getCVCollectionsData } from "../../cv/data";
+import { FAVE_KINDS, getFaves, getPosts, getSocials } from "../cms/content";
 import { getCurrentTimelineEntries } from "../../cv/timeline";
-import { FAVORITES } from "../../data/favorites";
-import { SOCIALS } from "../../data/socials";
 
 const BODY_LIMIT = 520;
 
@@ -37,10 +35,8 @@ function lines(items: Array<string | undefined>): string {
 
 async function build(): Promise<string> {
   const cv = await getCVCollectionsData();
-  const posts = (await getCollection("blog", ({ data }) => !data.draft)).sort(
-    (a, b) =>
-      new Date(b.data.pubDate).valueOf() - new Date(a.data.pubDate).valueOf(),
-  );
+  // Newest first, from Directus.
+  const posts = await getPosts();
 
   const current = getCurrentTimelineEntries(cv)
     .filter(
@@ -89,30 +85,13 @@ async function build(): Promise<string> {
     ({ data }) => `- ${data.name}, ${data.issuer}, ${data.issueDate}`,
   );
 
-  const faves = [
-    [
-      "movies",
-      FAVORITES.movies.map((item) => ({
-        title: item.label,
-        rating: item.rating,
-        comment: item.comment,
-      })),
-    ],
-    [
-      "shows",
-      FAVORITES.shows.map((item) => ({
-        title: item.label,
-        rating: item.rating,
-        comment: item.comment,
-      })),
-    ],
-    ["podcasts", FAVORITES.podcasts],
-    ["books", FAVORITES.books],
-    ["blogs", FAVORITES.blogs],
-  ] as const;
-  const faveLines = faves.map(
-    ([group, items]) =>
-      `${group}: ${[...items]
+  const [faves, socials] = await Promise.all([getFaves(), getSocials()]);
+  const faveLines = FAVE_KINDS.filter(([kind]) =>
+    ["movies", "shows", "podcasts", "books", "blogs"].includes(kind),
+  ).map(
+    ([kind]) =>
+      `${kind}: ${faves
+        .filter((item) => item.kind === kind)
         .sort((a, b) => b.rating - a.rating)
         .slice(0, 8)
         .map(
@@ -129,7 +108,7 @@ Studies Informatics and Computing Engineering at FEUP (Faculty of Engineering, U
 Cares about teaching, learning, web development, Linux, FOSS, self-hosting and minimalism.
 Away from computers: lifting, biking, table tennis, badminton, calisthenics, photography, space.
 Email: hey@rgo.pt. Website: https://rgo.pt (pages: /cv with one page per entry at /cv/<id>, /uses, /faves, /edu, /slides; the home page shows what he is doing now).
-Elsewhere: ${SOCIALS.map((social) => `${social.icon_name} ${social.url}`).join(", ")}.
+Elsewhere: ${socials.map((social) => `${social.label} ${social.url}`).join(", ")}.
 
 EXPERIENCE
 ${experience.join("\n")}
@@ -147,7 +126,7 @@ CERTIFICATIONS
 ${certifications.join("\n")}
 
 WRITING (rgo.pt/posts)
-${posts.map((post) => `- ${new Date(post.data.pubDate).toISOString().slice(0, 10)} ${post.data.title}`).join("\n")}
+${posts.map((post) => `- ${post.publishedAt} ${post.title}`).join("\n")}
 
 USES
 Desktop: NixOS with Hyprland and Quickshell; macOS laptop with nix-darwin and AeroSpace; Brave browser.

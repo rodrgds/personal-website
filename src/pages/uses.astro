@@ -1,0 +1,73 @@
+---
+import BaseHead from "../components/common/BaseHead.astro";
+import Header from "../components/common/Header.astro";
+import Footer from "../components/common/Footer.astro";
+import { getUses } from "../lib/cms/content";
+
+// The Directus `uses` collection: sections, subsections and nested rows.
+const groups = await getUses();
+const sections = [...new Set(groups.map((group) => group.section))].map(
+  (section) => ({
+    section,
+    groups: groups.filter((group) => group.section === section),
+  }),
+);
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <BaseHead title="Uses" description="The apps, services and tools I use." />
+  </head>
+  <body>
+    <Header />
+    <main>
+      <h1>Uses</h1>
+      <p>
+        <small
+          >Links marked <sup>ref</sup> are referral links. I may earn a
+          commission if you sign up through them, at no extra cost to
+          you.</small
+        >
+      </p>
+      {sections.map(({ section, groups }) => <section>
+        <h2>{section}</h2>
+        {groups.map((group) => (
+          <>
+            {group.subsection && <h3>{group.subsection}</h3>}
+            <ul>
+              {group.items.map((item) => <li>
+                {item.url ? <a href={item.url}>{item.name}</a> : item.name}
+                {item.referral && <sup>ref</sup>}
+                {item.description && <> - {item.description}</>}
+                {item.children.length > 0 && <ul>
+                  {item.children.map((child) => <li>
+                    {child.url ? (
+                      <a href={child.url}>{child.name}</a>
+                    ) : (
+                      child.name
+                    )}
+                    {child.referral && <sup>ref</sup>}
+                    {child.description && <> - {child.description}</>}
+                    {child.children.length > 0 && <ul>
+                      {child.children.map((leaf) => <li>
+                        {leaf.url ? (
+                          <a href={leaf.url}>{leaf.name}</a>
+                        ) : (
+                          leaf.name
+                        )}
+                        {leaf.referral && <sup>ref</sup>}
+                        {leaf.description && <> - {leaf.description}</>}
+                      </li>)}
+                    </ul>}
+                  </li>)}
+                </ul>}
+              </li>)}
+            </ul>
+          </>
+        ))}
+      </section>)}
+    </main>
+    <Footer />
+  </body>
+</html>

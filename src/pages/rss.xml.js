@@ -1,22 +1,25 @@
 import rss from "@astrojs/rss";
-import { getCollection } from "astro:content";
 import { SITE_TITLE, SITE_DESCRIPTION } from "../config";
-import sanitizeHtml from "sanitize-html";
-import MarkdownIt from "markdown-it";
-const parser = new MarkdownIt();
+import { getPosts } from "../lib/cms/content";
+import { renderMarkdown } from "../lib/cms/markdown";
 
 export async function GET(context) {
-  const blog = await getCollection("blog", ({ data }) => !data.draft);
+  const posts = await getPosts();
   return rss({
     title: SITE_TITLE,
     description: SITE_DESCRIPTION,
     site: context.site,
-    items: blog.map((post) => ({
-      title: post.data.title,
-      pubDate: post.data.pubDate,
+    items: posts.map((post) => ({
+      title: post.title,
+      description: post.description,
+      pubDate: new Date(`${post.publishedAt}T12:00:00Z`),
       link: `/posts/${post.id}/`,
-      content: sanitizeHtml(parser.render(post.body)),
-      ...post.data,
+      categories: post.tags,
+      // Media links are site-relative; feed readers need them absolute.
+      content: renderMarkdown(post.body).replaceAll(
+        'src="/media/',
+        `src="${new URL("/media/", context.site)}`,
+      ),
     })),
   });
 }

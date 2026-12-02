@@ -1,5 +1,5 @@
 import type { APIRoute } from "astro";
-import { getCollection } from "astro:content";
+import { getPosts } from "../../lib/cms/content";
 import { getCVCollectionsData } from "../../cv/data";
 import { cvProfiles } from "../../cv/profiles";
 import { getHomeData } from "../../lib/home/data";
@@ -47,12 +47,7 @@ function postText(source: string, href: string): string {
 export const GET: APIRoute = async () => {
   const home = await getHomeData();
   const cv = await getCVCollectionsData();
-  const bodies = new Map(
-    (await getCollection("blog", ({ data }) => !data.draft)).map((post) => [
-      post.id,
-      post,
-    ]),
-  );
+  const bodies = new Map((await getPosts()).map((post) => [post.id, post]));
 
   const projects = [...cv.projects]
     .sort((a, b) => b.data.startDate.localeCompare(a.data.startDate))
@@ -112,8 +107,8 @@ export const GET: APIRoute = async () => {
         slug: post.id,
         date: post.date.toISOString().slice(0, 10),
         isNew: post.isNew,
-        description: entry?.data.description ?? "",
-        tags: entry?.data.tags ?? [],
+        description: entry?.description ?? "",
+        tags: entry?.tags ?? [],
         body: postText(entry?.body ?? "", post.href),
       };
     }),

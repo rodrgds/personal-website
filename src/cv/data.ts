@@ -1,6 +1,5 @@
-import { getCollection } from "astro:content";
+import { getCVEntriesByKind } from "../lib/cms/cv";
 import type {
-  CertificationData,
   CVCollectionEntry,
   CVCollectionsData,
   CVCertification,
@@ -8,10 +7,6 @@ import type {
   CVExperience,
   CVHonor,
   CVProject,
-  EducationData,
-  ExperienceData,
-  HonorData,
-  ProjectData,
   RelatedItem,
   ResolvedCV,
 } from "./types";
@@ -114,23 +109,6 @@ export function getCVRelatedItems(
   return merged;
 }
 
-type CVCollectionDataMap = {
-  experience: ExperienceData;
-  projects: ProjectData;
-  education: EducationData;
-  certifications: CertificationData;
-  honors: HonorData;
-};
-
-async function getTypedCollection<K extends keyof CVCollectionDataMap>(
-  collection: K,
-): Promise<CVCollectionEntry<CVCollectionDataMap[K]>[]> {
-  const entries = await getCollection(collection);
-  // SAFETY: Astro types each registered collection from its content config
-  // schema, which mirrors CVCollectionEntry's shape (id, data, body).
-  return entries as CVCollectionEntry<CVCollectionDataMap[K]>[];
-}
-
 function monthOf(now: Date): string {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
 }
@@ -161,14 +139,9 @@ function withPlannedEnd<T extends { endDate?: string; status?: string }>(
 export async function getCVCollectionsData(
   now = new Date(),
 ): Promise<CVCollectionsData> {
-  const [experience, projects, education, certifications, honors] =
-    await Promise.all([
-      getTypedCollection("experience"),
-      getTypedCollection("projects"),
-      getTypedCollection("education"),
-      getTypedCollection("certifications"),
-      getTypedCollection("honors"),
-    ]);
+  // Every entry is a row of the Directus `cv_entries` collection.
+  const { experience, projects, education, certifications, honors } =
+    await getCVEntriesByKind();
 
   return {
     experience: sortByStartDateDesc(withPlannedEnd(experience, now)),
