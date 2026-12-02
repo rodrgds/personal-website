@@ -91,8 +91,11 @@ export function createEditor(options: EditorOptions): EditorView {
             color: "CanvasText",
             fontSize: "0.9rem",
           },
-          "&.cm-focused": { outline: "2px solid LinkText" },
+          // The box around it (.editor) shows focus; the content fills the
+          // box so a click anywhere in it starts typing.
+          "&.cm-focused": { outline: "none" },
           ".cm-content": {
+            minHeight: "6rem",
             fontFamily: "ui-monospace, monospace",
             caretColor: "CanvasText",
             padding: "0.5rem 0",

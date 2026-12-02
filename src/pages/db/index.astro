@@ -12,7 +12,7 @@ import Footer from "../../components/common/Footer.astro";
       description="My data as one SQLite file. Query it in the browser or download it."
     />
   </head>
-  <body class="wide">
+  <body>
     <Header />
     <main>
       <h1>Database</h1>
@@ -60,8 +60,21 @@ import Footer from "../../components/common/Footer.astro";
     </script>
 
     <style is:global>
-      body.wide {
-        max-width: 76rem;
+      /* The results table and the schema reach past the text column,
+         centred on it; everything else keeps the site's width. */
+      .erd {
+        margin-inline: calc(50% - min(48vw, 38rem));
+      }
+      /* As wide as its columns need, up to the wide width, centred on the
+         text column. */
+      .out .db-table,
+      .out .db-cal {
+        position: relative;
+        left: 50%;
+        translate: -50%;
+        width: max-content;
+        min-width: 100%;
+        max-width: min(96vw, 76rem);
       }
       .ask {
         display: flex;
@@ -77,6 +90,11 @@ import Footer from "../../components/common/Footer.astro";
       .editor {
         border: 1px solid GrayText;
         min-height: 6rem;
+      }
+      /* The ring goes round the whole box, not just the lines typed. */
+      .editor:focus-within {
+        outline: 2px solid LinkText;
+        outline-offset: -1px;
       }
       .editor > p {
         margin: 0.5rem;
@@ -141,7 +159,7 @@ import Footer from "../../components/common/Footer.astro";
         font-variant-numeric: tabular-nums;
       }
       .out td.null {
-        opacity: 0.35;
+        color: color-mix(in srgb, CanvasText 35%, transparent);
         font-size: 0.75rem;
       }
       .out td.long {
@@ -161,7 +179,7 @@ import Footer from "../../components/common/Footer.astro";
         border-radius: 3px;
         /* Mid grey, so both white and black logos show. */
         padding: 2px;
-        background: color-mix(in srgb, currentColor 45%, transparent);
+        background: light-dark(#a1a1aa, #71717a);
       }
       .db-bars {
         display: grid;
@@ -183,15 +201,120 @@ import Footer from "../../components/common/Footer.astro";
         height: 0.9rem;
         background: var(--accent);
       }
-      .db-chart svg,
       .db-muscles svg {
         width: 100%;
         height: auto;
         display: block;
       }
-      .db-line {
+      .db-bars .head {
+        font-size: 0.75rem;
+        opacity: 0.7;
+      }
+      /* Line and scatter: y labels | plot, then x labels under the plot. */
+      .db-plot {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        gap: 0 0.4rem;
+        font-size: 0.75rem;
+      }
+      .db-y {
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        text-align: right;
+        opacity: 0.75;
+        line-height: 1;
+      }
+      .db-area svg {
+        display: block;
+        width: 100%;
+        height: 14rem;
+        overflow: visible;
         border-left: 1px solid GrayText;
         border-bottom: 1px solid GrayText;
+      }
+      .db-x {
+        position: relative;
+        height: 1.4em;
+        opacity: 0.75;
+      }
+      .db-x span {
+        position: absolute;
+        top: 0.25em;
+        translate: -50%;
+        white-space: nowrap;
+      }
+      .db-x span.start {
+        translate: 0;
+      }
+      .db-x span.end {
+        translate: -100%;
+      }
+      .db-hit {
+        stroke: var(--accent);
+        stroke-width: 5;
+        stroke-linecap: round;
+        opacity: 0;
+      }
+      .db-hit:hover {
+        opacity: 1;
+      }
+      .db-dot {
+        stroke: var(--accent);
+        stroke-width: 7;
+        stroke-linecap: round;
+        opacity: 0.6;
+      }
+      .db-dot:hover {
+        opacity: 1;
+        stroke-width: 10;
+      }
+      .db-trend {
+        stroke: currentColor;
+        stroke-width: 1.5;
+        stroke-dasharray: 5 4;
+        opacity: 0.5;
+      }
+      /* Calendar: fixed-size days in a strip that scrolls sideways. */
+      .db-cal {
+        display: flex;
+        gap: 0.3rem;
+        font-size: 10px;
+      }
+      .db-cal-days {
+        display: grid;
+        grid-auto-rows: 13px;
+        line-height: 11px;
+        opacity: 0.7;
+      }
+      .db-cal-scroll {
+        overflow-x: auto;
+        flex: 1;
+        min-width: 0;
+      }
+      .db-calendar {
+        display: block;
+      }
+      .db-cal-label {
+        font-size: 10px;
+        fill: currentColor;
+        opacity: 0.7;
+      }
+      .db-cal-year {
+        font-weight: 600;
+        opacity: 0.85;
+      }
+      .db-legend {
+        display: inline-flex;
+        align-items: center;
+        gap: 3px;
+        white-space: nowrap;
+      }
+      .db-legend i {
+        display: inline-block;
+        width: 10px;
+        height: 10px;
+        border-radius: 2px;
       }
       .axis {
         margin: 0.2rem 0;
