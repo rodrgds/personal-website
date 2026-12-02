@@ -11,8 +11,10 @@ import { createEditor } from "./editor";
 import { columnHints, enumColumns } from "./hints";
 import { PRESET_GROUPS, PRESETS } from "./presets";
 import { render } from "./render";
-import { buildSchemaDiagram } from "./schema-view";
+import { buildSchemaDiagram, buildSchemaList } from "./schema-view";
 import { buildSyntax } from "./syntax-view";
+
+type RailTab = "examples" | "tables" | "syntax";
 
 function byId(id: string): HTMLElement {
   const node = document.getElementById(id);
@@ -52,9 +54,139 @@ async function requestQuery(body: QueryRequest): Promise<string> {
 }
 
 async function start(): Promise<void> {
+  const app = byId("db-app");
   const status = byId("status");
+  const viewTitle = byId("view-title");
   const output = byId("output");
   const errors = byId("errors");
+  const presetsHost = byId("presets");
+  const syntaxHost = byId("syntax");
+  const schemaHost = byId("schema");
+  const tablesListHost = byId("tables-list");
+  const railExamples = byId("rail-examples");
+  const railTables = byId("rail-tables");
+  const railSyntax = byId("rail-syntax");
+  const mobileExamplesDrawer = byId("mobile-examples");
+  const mobileExamplesToggle = byId("toggle-examples");
+  const mobileSyntaxDrawer = byId("mobile-syntax");
+  const sqlDrawer = byId("sql-drawer");
+  const toggleSqlButton = byId("toggle-sql");
+  const openSyntaxButton = byId("open-syntax");
+  const erdDialogNode = byId("erd-dialog");
+  const erdDialog =
+    erdDialogNode instanceof HTMLDialogElement ? erdDialogNode : null;
+
+  const desktopQuery = matchMedia("(min-width: 62rem)");
+  const railTabButtons = [
+    ...document.querySelectorAll<HTMLButtonElement>("[data-rail-tab]"),
+  ];
+
+  let sqlOpen = hashQuery() !== null;
+  let activeRailTab: RailTab = "examples";
+  let mobileExamplesOpen = false;
+  let mobileSyntaxOpen = false;
+  let fitSchema: () => void = () => {};
+
+  function applyRailTab(): void {
+    for (const button of railTabButtons) {
+      button.setAttribute(
+        "aria-selected",
+        String(button.dataset.railTab === activeRailTab),
+      );
+    }
+    railExamples.hidden = activeRailTab !== "examples";
+    railTables.hidden = activeRailTab !== "tables";
+    railSyntax.hidden = activeRailTab !== "syntax";
+  }
+
+  function syncPanels(): void {
+    app.dataset.sqlOpen = String(sqlOpen);
+    sqlDrawer.hidden = !sqlOpen;
+    toggleSqlButton.setAttribute("aria-expanded", String(sqlOpen));
+    toggleSqlButton.textContent = sqlOpen ? "Hide SQL" : "SQL";
+
+    const desktop = desktopQuery.matches;
+    if (desktop) {
+      if (presetsHost.parentElement !== railExamples) {
+        railExamples.append(presetsHost);
+      }
+      if (syntaxHost.parentElement !== railSyntax) {
+        railSyntax.append(syntaxHost);
+      }
+      mobileExamplesDrawer.hidden = true;
+      mobileSyntaxDrawer.hidden = true;
+      applyRailTab();
+    } else {
+      if (presetsHost.parentElement !== mobileExamplesDrawer) {
+        mobileExamplesDrawer.append(presetsHost);
+      }
+      if (syntaxHost.parentElement !== mobileSyntaxDrawer) {
+        mobileSyntaxDrawer.append(syntaxHost);
+      }
+      mobileExamplesDrawer.hidden = !mobileExamplesOpen;
+      mobileExamplesToggle.setAttribute(
+        "aria-expanded",
+        String(mobileExamplesOpen),
+      );
+      mobileSyntaxDrawer.hidden = !sqlOpen || !mobileSyntaxOpen;
+    }
+    openSyntaxButton.setAttribute(
+      "aria-expanded",
+      String(
+        desktop
+          ? sqlOpen && activeRailTab === "syntax"
+          : sqlOpen && mobileSyntaxOpen,
+      ),
+    );
+  }
+
+  function setSqlOpen(open: boolean): void {
+    sqlOpen = open;
+    if (!open) {
+      mobileSyntaxOpen = false;
+    }
+    syncPanels();
+  }
+
+  toggleSqlButton.addEventListener("click", () => setSqlOpen(!sqlOpen));
+  mobileExamplesToggle.addEventListener("click", () => {
+    mobileExamplesOpen = !mobileExamplesOpen;
+    syncPanels();
+  });
+  openSyntaxButton.addEventListener("click", () => {
+    if (desktopQuery.matches) {
+      activeRailTab = activeRailTab === "syntax" ? "examples" : "syntax";
+    } else {
+      mobileSyntaxOpen = !mobileSyntaxOpen;
+    }
+    syncPanels();
+  });
+
+  for (const button of railTabButtons) {
+    button.addEventListener("click", () => {
+      const tab = button.dataset.railTab;
+      if (tab === "examples" || tab === "tables" || tab === "syntax") {
+        activeRailTab = tab;
+        syncPanels();
+      }
+    });
+  }
+  desktopQuery.addEventListener("change", () => syncPanels());
+
+  function openSchemaCanvas(): void {
+    if (!erdDialog) return;
+    erdDialog.showModal();
+    requestAnimationFrame(() => fitSchema());
+  }
+  byId("open-erd").addEventListener("click", openSchemaCanvas);
+  byId("open-erd-bar").addEventListener("click", openSchemaCanvas);
+  byId("close-erd").addEventListener("click", () => erdDialog?.close());
+  erdDialog?.addEventListener("click", (event) => {
+    if (event.target === erdDialog) erdDialog.close();
+  });
+
+  syncPanels();
+
   let db: Database;
   let tables: TableInfo[];
   try {
@@ -73,11 +205,19 @@ async function start(): Promise<void> {
     last = analyze(db, text, tables);
     return last;
   };
+
+  const presetLabels = new Map<string, string>();
+  const presetButtons = new Map<string, HTMLButtonElement>();
+  for (const preset of PRESETS) {
+    presetLabels.set(preset.sql.trim(), preset.label);
+  }
+
   const editorHost = byId("editor");
   editorHost.textContent = "";
+  const initialSql = hashQuery() ?? PRESETS[0]?.sql ?? "";
   const view: EditorView = createEditor({
     parent: editorHost,
-    doc: hashQuery() ?? PRESETS[0]?.sql ?? "",
+    doc: initialSql,
     tables,
     check: (text) => check(text).problems,
     columns: () => last?.columns ?? [],
@@ -94,15 +234,29 @@ async function start(): Promise<void> {
     onRun: () => run(),
   });
 
+  function markActivePreset(sql: string): void {
+    const trimmed = sql.trim();
+    for (const [presetSql, button] of presetButtons) {
+      button.classList.toggle("is-active", presetSql === trimmed);
+    }
+  }
+
   function setQuery(sql: string): void {
     view.dispatch({
       changes: { from: 0, to: view.state.doc.length, insert: sql },
     });
+    markActivePreset(sql);
   }
 
-  function run(): void {
+  function run(options: { label?: string; updateHash?: boolean } = {}): void {
     const text = view.state.doc.toString();
-    history.replaceState(null, "", `#q=${encodeURIComponent(text)}`);
+    const trimmed = text.trim();
+    markActivePreset(text);
+    const label = options.label ?? presetLabels.get(trimmed) ?? "Custom query";
+    viewTitle.textContent = label;
+    if (options.updateHash !== false) {
+      history.replaceState(null, "", `#q=${encodeURIComponent(text)}`);
+    }
     const analysis = check(text);
     errors.textContent = "";
     output.textContent = "";
@@ -117,6 +271,7 @@ async function start(): Promise<void> {
         list.append(el("li", {}, problem.message));
       errors.append(list);
       status.textContent = "Not run.";
+      setSqlOpen(true);
       return;
     }
     try {
@@ -128,17 +283,18 @@ async function start(): Promise<void> {
         }),
       );
       for (const title of output.querySelectorAll("svg title")) {
-        const text = title.textContent ?? "";
-        title.parentElement?.setAttribute("data-tip", text);
-        title.parentElement?.setAttribute("aria-label", text);
+        const tipText = title.textContent ?? "";
+        title.parentElement?.setAttribute("data-tip", tipText);
+        title.parentElement?.setAttribute("aria-label", tipText);
         title.remove();
       }
-      status.textContent = `${result.rows.length} rows, ${result.ms.toFixed(0)} ms`;
+      status.textContent = `${result.rows.length.toLocaleString("en")} ${result.rows.length === 1 ? "row" : "rows"} · ${result.ms.toFixed(0)} ms`;
     } catch (error) {
       errors.append(
         el("p", {}, error instanceof Error ? error.message : String(error)),
       );
       status.textContent = "Failed.";
+      setSqlOpen(true);
     }
   }
 
@@ -170,51 +326,52 @@ async function start(): Promise<void> {
     tip.hidden = true;
   });
 
-  byId("run").addEventListener("click", run);
-  const presets = byId("presets");
+  byId("run").addEventListener("click", () => run());
+
   for (const group of PRESET_GROUPS) {
-    const row = el("p", {}, el("b", {}, group.title), " ");
+    const list = el("ul", { class: "preset-list" });
     for (const preset of group.presets) {
-      const button = el("button", { type: "button" }, preset.label);
+      const button = el(
+        "button",
+        { type: "button", class: "preset-btn" },
+        preset.label,
+      );
       button.addEventListener("click", () => {
         setQuery(preset.sql);
-        run();
+        mobileExamplesOpen = false;
+        syncPanels();
+        run({ label: preset.label });
       });
-      row.append(button, " ");
+      presetButtons.set(preset.sql.trim(), button);
+      list.append(el("li", {}, button));
     }
-    presets.append(row);
+    presetsHost.append(
+      el("section", { class: "preset-group" }, el("h3", {}, group.title), list),
+    );
   }
-  // Schema and syntax are long: each opens on its button, one at a time.
-  const toggles = [
-    ...document.querySelectorAll<HTMLButtonElement>("[data-panel]"),
-  ];
-  for (const toggle of toggles) {
-    toggle.addEventListener("click", () => {
-      for (const other of toggles) {
-        const open =
-          other === toggle && other.getAttribute("aria-expanded") !== "true";
-        other.setAttribute("aria-expanded", String(open));
-        byId(other.dataset.panel ?? "").hidden = !open;
-      }
-    });
-  }
-  buildSchemaDiagram(byId("schema"), db, tables, (sql) => {
+
+  const runFromSchema = (sql: string): void => {
+    if (erdDialog?.open) erdDialog.close();
     setQuery(sql);
     run();
-    byId("editor").scrollIntoView({ behavior: "smooth", block: "start" });
-  });
+  };
+
+  fitSchema = buildSchemaDiagram(schemaHost, db, tables, runFromSchema);
+  buildSchemaList(tablesListHost, db, tables, runFromSchema);
+
   // Syntax entries go on a new line at the end, where the next clause or
   // chart goes, with the cursor after them.
-  buildSyntax(byId("syntax"), (text) => {
+  buildSyntax(syntaxHost, (text) => {
+    if (!sqlOpen) setSqlOpen(true);
     const end = view.state.doc.length;
     const insert = end === 0 ? text : `\n${text}`;
     view.dispatch({
-      changes: { from: end, insert },
+      changes: { from: end, to: end, insert },
       selection: { anchor: end + insert.length },
     });
     view.focus();
-    byId("editor").scrollIntoView({ behavior: "smooth", block: "start" });
   });
+
   const ask = byId("ask");
   const question = byId("question");
   if (ask instanceof HTMLFormElement && question instanceof HTMLInputElement) {
@@ -231,7 +388,8 @@ async function start(): Promise<void> {
     const button = ask.querySelector("button");
     if (button) button.disabled = true;
     errors.textContent = "";
-    status.textContent = "Writing the query...";
+    viewTitle.textContent = text;
+    status.textContent = "Thinking...";
     try {
       let sql = await requestQuery({
         question: text,
@@ -239,14 +397,14 @@ async function start(): Promise<void> {
       });
       const first = check(sql).problems[0];
       if (first) {
-        status.textContent = "Fixing the query...";
+        status.textContent = "Refining query...";
         sql = await requestQuery({ question: text, sql, error: first.message });
       }
       setQuery(sql);
-      run();
+      run({ label: text });
     } catch (error) {
       status.textContent =
-        error instanceof Error ? error.message : "Could not write a query.";
+        error instanceof Error ? error.message : "Could not answer that.";
     } finally {
       if (button) button.disabled = false;
     }
@@ -256,10 +414,12 @@ async function start(): Promise<void> {
     const query = hashQuery();
     if (query !== null && query !== view.state.doc.toString()) {
       setQuery(query);
-      run();
+      run({ updateHash: false });
     }
   });
-  if (hashQuery() !== null) run();
+
+  // Always run the initial view so visitors land straight on real data.
+  run({ updateHash: hashQuery() !== null });
 }
 
 void start();
