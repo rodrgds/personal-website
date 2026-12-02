@@ -111,9 +111,9 @@
     width: 100%;
     padding: 0.5rem;
     border-radius: 0;
-    border: 1px solid var(--border-color);
-    background-color: var(--bg-secondary);
-    color: var(--text-color);
+    border: 1px solid color-mix(in srgb, CanvasText 25%, transparent);
+    background-color: color-mix(in srgb, CanvasText 6%, Canvas);
+    color: CanvasText;
     font-size: 0.875rem;
     display: flex;
     justify-content: space-between;
@@ -125,7 +125,7 @@
   .trigger.disabled {
     opacity: 0.6;
     cursor: not-allowed;
-    background-color: var(--surface-hover);
+    background-color: color-mix(in srgb, CanvasText 10%, Canvas);
   }
 
   :global(.chevron) {
@@ -140,8 +140,8 @@
     left: 0;
     right: 0;
     margin-top: 4px;
-    background: var(--background-color);
-    border: 1px solid var(--border-color);
+    background: Canvas;
+    border: 1px solid color-mix(in srgb, CanvasText 25%, transparent);
     border-radius: 0;
     z-index: 50;
     overflow: hidden;
@@ -149,22 +149,22 @@
 
   .search-box {
     padding: 0.5rem;
-    border-bottom: 1px solid var(--border-color);
+    border-bottom: 1px solid color-mix(in srgb, CanvasText 25%, transparent);
   }
 
   .search-box input {
     width: 100%;
     padding: 0.25rem 0.5rem;
-    border: 1px solid var(--border-color);
+    border: 1px solid color-mix(in srgb, CanvasText 25%, transparent);
     border-radius: 0;
     font-size: 0.875rem;
     background: transparent;
-    color: var(--text-color);
+    color: CanvasText;
   }
 
   .search-box input:focus {
     outline: none;
-    border-color: var(--link-color);
+    border-color: LinkText;
   }
 
   .options-list {
@@ -176,23 +176,23 @@
     padding: 0.5rem;
     font-size: 0.875rem;
     cursor: pointer;
-    color: var(--text-color);
+    color: CanvasText;
   }
 
   .option:hover {
-    background-color: var(--bg-secondary);
+    background-color: color-mix(in srgb, CanvasText 6%, Canvas);
   }
 
   .option.selected {
-    background-color: var(--bg-secondary);
-    color: var(--link-color);
+    background-color: color-mix(in srgb, CanvasText 6%, Canvas);
+    color: LinkText;
     font-weight: 500;
   }
 
   .no-results {
     padding: 0.75rem;
     text-align: center;
-    color: var(--gray-color);
+    color: GrayText;
     font-size: 0.875rem;
   }
 

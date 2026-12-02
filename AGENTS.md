@@ -58,9 +58,11 @@ The production build prerenders CV PDFs and therefore genuinely requires Typst.
 
 ## UI direction and browser QA
 
-The site is plain HTML (Dec 2026): the system font, a 42rem column and about
-30 lines of global CSS in `BaseHead.astro` (layout, light and dark through
-`color-scheme`, logo inversion). No client router, no global scripts beyond
+The site is plain HTML (Dec 2026): the system font, a 44rem column and about
+35 lines of global CSS in `BaseHead.astro` (layout, light and dark through
+`color-scheme`, logo inversion). Old pages (/csfloat, /donate, the
+services page) use system colours (`CanvasText`, `GrayText`, `LinkText`,
+`light-dark()`); there are no theme variables. No client router, no global scripts beyond
 analytics. Write pages as semantic HTML with the browser's defaults; add CSS
 only for layout a page cannot do without (the /db tools are the exception).
 Keep it useful: real content, real photos, no decoration for its own sake.
@@ -119,11 +121,12 @@ Directus returns booleans as `0`/`1`: read them with `isTrue()` from
   too, never outside links. Every `img.logo` fits a 1em square.
 - The blog and CV MDX files, `src/assets/cv`, `src/data/about.md` and
   `uses.mdx` were migrated into Directus (Dec 2026) and deleted, and the
-  old terminal UI, 3D boot scene and home windows were removed.
+  old terminal UI, 3D boot scene, home windows, `/activity` and `/20` were
+  removed.
 - Synced data: `contributions` (GitHub, LeetCode), `watch_history` (every
   WeTrakr play, `is_backfill` for days with more than 24) and `thoughts`
-  (Bluesky). There are no stored daily totals: `/activity` queries the
-  public database's `daily_activity` view (`src/lib/db/server.ts`).
+  (Bluesky). There are no stored daily totals; the public database's
+  `daily_activity` view sums them.
 - `/db` queries `rgo.sqlite`, built from Directus by `src/lib/db/export.ts`
   (served at `/db/rgo.sqlite`, rebuilt at most every ten minutes). Only the
   tables and columns in `src/lib/db/schema.ts` are public; add new public
@@ -194,7 +197,6 @@ with Typst from the same data.
   episode on the public profile by its latest play date, needing only the
   app key `WETRAKR_CLIENT_ID` (days with more than 24 plays are backfills).
   `thoughts` are Bluesky posts, synced from the public feed with no key.
-- `/activity` reads them through the `getActivityData` action.
 - `OPENROUTER_API_KEY` (for `/api/db-query`) is read at runtime through
   `astro:env/server` so it is never inlined into a build; production gets it
   from the sops secret `website_openrouter_api_key` in
@@ -304,14 +306,11 @@ verify                # oxlint + format-check + astro check
 
 ```
 src/
-  actions/                  # getActivityData for /activity
   components/
     common/                 # Head, header, footer, logos, page heading
-    features/activity/      # /activity explorer
-    features/donate/        # /donate wallets
     features/slides/        # Slide deck components and runtime
-    tools/                  # /20 and /csfloat tools
-    ui/                     # Form controls the tools use
+    tools/                  # /csfloat monitor
+    ui/                     # Form controls the monitor uses
   content/slides/           # Slide decks (the only content collection)
   cv/                       # CV data, timeline and Typst/PDF generation
   layouts/                  # Default (MDX pages) and ToolLayout

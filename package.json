@@ -39,7 +39,6 @@
     "@rehype-pretty/transformers": "^0.13.2",
     "astro": "7.4.1",
     "body-muscles": "1.0.0",
-    "cuelume": "0.2.8",
     "heroicons-svelte": "2.0.2",
     "lucide-astro": "^0.556.0",
     "markdown-it": "^15.0.3",

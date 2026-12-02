@@ -247,8 +247,8 @@ const emailHref = `mailto:me@rgo.pt?subject=${encodeURIComponent(emailSubject)}&
 
   .eyebrow {
     margin: 0 0 0.45rem;
-    color: var(--gray-color);
-    font-family: var(--font-family-mono);
+    color: GrayText;
+    font-family: ui-monospace, monospace;
     font-size: 0.78rem;
     letter-spacing: 0;
     text-transform: uppercase;
@@ -264,16 +264,16 @@ const emailHref = `mailto:me@rgo.pt?subject=${encodeURIComponent(emailSubject)}&
   .lede {
     max-width: 36rem;
     margin-top: 1rem;
-    color: var(--text-color);
+    color: CanvasText;
     font-size: 1.12rem;
     line-height: 1.55;
   }
 
   .order-panel,
   .compact-box {
-    border: 1px solid var(--border-color);
+    border: 1px solid color-mix(in srgb, CanvasText 25%, transparent);
     border-radius: 0;
-    background: var(--surface-color);
+    background: Canvas;
   }
 
   .order-panel {
@@ -282,8 +282,8 @@ const emailHref = `mailto:me@rgo.pt?subject=${encodeURIComponent(emailSubject)}&
 
   .price {
     margin: 0;
-    color: var(--heading-color);
-    font-family: var(--font-family-mono);
+    color: CanvasText;
+    font-family: ui-monospace, monospace;
     font-size: 2.4rem;
     font-weight: 700;
     line-height: 1;
@@ -291,7 +291,7 @@ const emailHref = `mailto:me@rgo.pt?subject=${encodeURIComponent(emailSubject)}&
 
   .price-note {
     margin: 0.25rem 0 1rem;
-    color: var(--gray-color);
+    color: GrayText;
     font-size: 0.92rem;
   }
 
@@ -302,7 +302,7 @@ const emailHref = `mailto:me@rgo.pt?subject=${encodeURIComponent(emailSubject)}&
     width: 100%;
     min-height: 2.55rem;
     padding: 0.55rem 0.8rem;
-    border: 1px solid var(--link-color);
+    border: 1px solid LinkText;
     border-radius: 0;
     font-size: 0.98rem;
     line-height: 1.2;
@@ -323,30 +323,30 @@ const emailHref = `mailto:me@rgo.pt?subject=${encodeURIComponent(emailSubject)}&
   }
 
   .primary {
-    background: var(--link-color);
+    background: LinkText;
     color: #fff;
   }
 
   .primary:hover,
   .primary:focus-visible {
-    border-color: var(--visited-color);
-    background: var(--visited-color);
+    border-color: VisitedText;
+    background: VisitedText;
     color: #fff;
   }
 
   .secondary {
     background: transparent;
-    color: var(--link-color);
+    color: LinkText;
   }
 
   .secondary:hover,
   .secondary:focus-visible {
-    background: var(--bg-secondary);
+    background: color-mix(in srgb, CanvasText 6%, Canvas);
   }
 
   .microcopy,
   .privacy-note {
-    color: var(--gray-color);
+    color: GrayText;
     font-size: 0.9rem;
     line-height: 1.45;
   }
@@ -358,12 +358,12 @@ const emailHref = `mailto:me@rgo.pt?subject=${encodeURIComponent(emailSubject)}&
   .privacy-note {
     margin: -1.2rem 0 0;
     padding-top: 0.9rem;
-    border-top: 1px dashed var(--border-color);
+    border-top: 1px dashed color-mix(in srgb, CanvasText 25%, transparent);
   }
 
   .section {
     padding-top: 1.5rem;
-    border-top: 1px dashed var(--border-color);
+    border-top: 1px dashed color-mix(in srgb, CanvasText 25%, transparent);
   }
 
   .section h2 {
@@ -398,7 +398,7 @@ const emailHref = `mailto:me@rgo.pt?subject=${encodeURIComponent(emailSubject)}&
     width: 0.42rem;
     height: 0.42rem;
     border-radius: 50%;
-    background: var(--link-color);
+    background: LinkText;
   }
 
   .compact-box {
@@ -417,15 +417,15 @@ const emailHref = `mailto:me@rgo.pt?subject=${encodeURIComponent(emailSubject)}&
   }
 
   dt {
-    color: var(--gray-color);
-    font-family: var(--font-family-mono);
+    color: GrayText;
+    font-family: ui-monospace, monospace;
     font-size: 0.75rem;
     text-transform: uppercase;
   }
 
   dd {
     margin: 0;
-    color: var(--heading-color);
+    color: CanvasText;
     line-height: 1.35;
   }
 
@@ -441,15 +441,15 @@ const emailHref = `mailto:me@rgo.pt?subject=${encodeURIComponent(emailSubject)}&
 
   .sample-card {
     padding: 1rem;
-    border: 1px solid var(--border-color);
+    border: 1px solid color-mix(in srgb, CanvasText 25%, transparent);
     border-radius: 0;
-    background: var(--surface-color);
+    background: Canvas;
   }
 
   .sample-meta {
     margin: 0 0 0.45rem;
-    color: var(--gray-color);
-    font-family: var(--font-family-mono);
+    color: GrayText;
+    font-family: ui-monospace, monospace;
     font-size: 0.75rem;
     text-transform: uppercase;
   }
@@ -468,7 +468,7 @@ const emailHref = `mailto:me@rgo.pt?subject=${encodeURIComponent(emailSubject)}&
 
   .proof-note {
     margin: 1rem 0 0;
-    color: var(--gray-color);
+    color: GrayText;
     font-size: 0.92rem;
     line-height: 1.5;
   }
@@ -483,16 +483,16 @@ const emailHref = `mailto:me@rgo.pt?subject=${encodeURIComponent(emailSubject)}&
   }
 
   details {
-    border-top: 1px solid var(--border-color);
+    border-top: 1px solid color-mix(in srgb, CanvasText 25%, transparent);
   }
 
   details:last-child {
-    border-bottom: 1px solid var(--border-color);
+    border-bottom: 1px solid color-mix(in srgb, CanvasText 25%, transparent);
   }
 
   summary {
     padding: 0.75rem 0;
-    color: var(--heading-color);
+    color: CanvasText;
     cursor: pointer;
     font-weight: 600;
     line-height: 1.35;
@@ -500,7 +500,7 @@ const emailHref = `mailto:me@rgo.pt?subject=${encodeURIComponent(emailSubject)}&
 
   details p {
     margin: 0 0 0.9rem;
-    color: var(--text-color);
+    color: CanvasText;
   }
 
   @media (min-width: 760px) {

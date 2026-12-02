@@ -30,13 +30,18 @@ const { title, description, image = "" } = Astro.props;
 ></script>
 
 <style is:global>
+  *,
+  ::before,
+  ::after {
+    box-sizing: border-box;
+  }
   :root {
     color-scheme: light dark;
     font-family: system-ui, sans-serif;
     line-height: 1.55;
   }
   body {
-    max-width: 42rem;
+    max-width: 44rem;
     margin: 0 auto;
     padding: 1rem;
   }
