@@ -1,8 +1,6 @@
 ---
-import { highlightSql } from "../../lib/db/highlight";
-
-// The query a page is built from, shown above it, with a link that opens it
-// in the /db editor.
+// The page is built from one query over the public database; this links to
+// it in the /db editor instead of printing it.
 export interface Props {
   sql: string;
 }
@@ -10,45 +8,12 @@ export interface Props {
 const { sql } = Astro.props;
 ---
 
-<figure class="query">
-  <pre><code set:html={highlightSql(sql)} /></pre>
-  <figcaption>
-    <a href={`/db#q=${encodeURIComponent(sql)}`}>Run it in /db</a>
-  </figcaption>
-</figure>
+<p class="query">
+  <small><a href={`/db#q=${encodeURIComponent(sql)}`}>Run it in /db</a></small>
+</p>
 
 <style>
   .query {
-    margin: 1rem 0 1.5rem;
-  }
-  pre {
-    margin: 0;
-    padding: 0.6rem 0.8rem;
-    border: 1px solid color-mix(in srgb, currentColor 20%, transparent);
-    font-size: 0.85rem;
-    line-height: 1.45;
-    max-height: 13.5em;
-    overflow: auto;
-  }
-  figcaption {
-    font-size: 0.85rem;
-    text-align: right;
-    margin-top: 0.25rem;
-  }
-  pre :global(.sql-keyword) {
-    color: light-dark(#7c3aed, #c4b5fd);
-  }
-  pre :global(.sql-string) {
-    color: light-dark(#047857, #6ee7b7);
-  }
-  pre :global(.sql-number) {
-    color: light-dark(#b45309, #fbbf24);
-  }
-  pre :global(.sql-function) {
-    color: light-dark(#0369a1, #7dd3fc);
-  }
-  pre :global(.sql-comment) {
-    color: GrayText;
-    font-style: italic;
+    margin: 0.5rem 0 1.5rem;
   }
 </style>
