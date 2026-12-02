@@ -177,8 +177,11 @@ export const PUBLIC_TABLES: PublicTable[] = [
     columns: [
       ["date", "TEXT PRIMARY KEY", "YYYY-MM-DD"],
       ["steps", "INTEGER"],
-      ["sleep_minutes", "INTEGER"],
-      ["active_minutes", "INTEGER"],
+      [
+        "sleep_minutes",
+        "INTEGER",
+        "Time covered by that day's sleep_sessions (overlaps counted once)",
+      ],
     ],
   },
   {

@@ -85,17 +85,46 @@ async function loadRows(): Promise<Record<string, Row[]>> {
     readAll("workouts", ["*"], { deleted_at: { _null: true } }),
     readAll("exercise_templates", ["*"]),
     readAll("routines", ["id", "title", "folder_title"]),
-    readAll("health_days", [
-      "date",
-      "steps",
-      "sleep_minutes",
-      "active_minutes",
-    ]),
+    readAll("health_days", ["date", "steps", "sleep_minutes"]),
     readAll("sleep_sessions", ["date", "session_end_time", "duration_seconds"]),
     readAll("watch_history", ["*"]),
     readAll("contributions", ["source", "date", "count"]),
     readAll("thoughts", ["*"]),
   ]);
+
+  // Two sleep apps can log the same night, so sessions overlap or repeat.
+  // Keep one copy of each, and count a day's sleep as the time they cover.
+  const sessions = [
+    ...new Map(
+      sleep.map((row) => {
+        const session = {
+          date: text(row.date),
+          ended_at: text(row.session_end_time),
+          minutes: Math.round((num(row.duration_seconds) ?? 0) / 60),
+        };
+        return [`${session.ended_at}|${session.minutes}`, session] as const;
+      }),
+    ).values(),
+  ];
+  const nights = new Map<string, [number, number][]>();
+  for (const session of sessions) {
+    const end = Date.parse(session.ended_at ?? "");
+    if (!session.date || !Number.isFinite(end)) continue;
+    const spans = nights.get(session.date) ?? [];
+    spans.push([end - session.minutes * 60_000, end]);
+    nights.set(session.date, spans);
+  }
+  const sleptOn = new Map<string, number>();
+  for (const [date, spans] of nights) {
+    spans.sort((a, b) => a[0] - b[0]);
+    let covered = 0;
+    let reach = -Infinity;
+    for (const [start, end] of spans) {
+      covered += Math.max(0, end - Math.max(start, reach));
+      reach = Math.max(reach, end);
+    }
+    sleptOn.set(date, Math.round(covered / 60_000));
+  }
 
   const muscles = new Map(
     templates.map((template) => [
@@ -233,17 +262,17 @@ async function loadRows(): Promise<Record<string, Row[]>> {
       secondary_muscles: json(row.secondary_muscle_groups),
       is_custom: bool(row.is_custom),
     })),
-    health_days: health.map((row) => ({
-      date: text(row.date),
-      steps: num(row.steps),
-      sleep_minutes: num(row.sleep_minutes),
-      active_minutes: num(row.active_minutes),
-    })),
-    sleep_sessions: sleep.map((row) => ({
-      date: text(row.date),
-      ended_at: text(row.session_end_time),
-      minutes: Math.round((num(row.duration_seconds) ?? 0) / 60),
-    })),
+    health_days: health.map((row) => {
+      const date = text(row.date);
+      return {
+        date,
+        steps: num(row.steps),
+        // The phone sends sleep as sessions; a day's total is their sum.
+        sleep_minutes:
+          num(row.sleep_minutes) ?? (date ? sleptOn.get(date) : null) ?? null,
+      };
+    }),
+    sleep_sessions: sessions,
     watch_history: watched.map((row) => ({
       id: String(row.id),
       kind: text(row.kind),
