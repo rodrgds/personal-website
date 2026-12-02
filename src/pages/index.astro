@@ -56,15 +56,58 @@ const [homepage, about, posts] = await Promise.all([
     <Footer />
     <script is:inline>
       // /about now lives here; its old links land on #about.
-      if (location.hash === "#about") {
-        var about = document.getElementById("about");
-        if (about) about.open = true;
+      var about = document.getElementById("about");
+      if (about && location.hash === "#about") about.open = true;
+
+      // The age in the about text (<span id="age">) counts up live while
+      // it is open. Same birth date and year length as the old home.
+      var age = document.getElementById("age");
+      if (about && age) {
+        var born = Date.UTC(2006, 11, 2);
+        var year = 31556952000;
+        var still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+        var tick = function () {
+          age.textContent = ((Date.now() - born) / year).toFixed(still ? 2 : 9);
+          if (about.open && !still) requestAnimationFrame(tick);
+        };
+        tick();
+        about.addEventListener("toggle", tick);
       }
     </script>
     <style>
+      :global(#age) {
+        font-variant-numeric: tabular-nums;
+      }
       .about > summary {
         cursor: pointer;
         margin: 0.5rem 0;
+      }
+      /* A block of figures in the about text is a photo grid. */
+      .about :global(div:has(> figure)) {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 0.75rem;
+        margin: 1rem 0;
+      }
+      @media (max-width: 30rem) {
+        .about :global(div:has(> figure)) {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
+      .about :global(div > figure) {
+        margin: 0;
+      }
+      .about :global(div > figure img) {
+        display: block;
+        width: 100%;
+        aspect-ratio: 1;
+        object-fit: cover;
+        object-position: 50% 35%;
+      }
+      .about :global(div > figure figcaption) {
+        font-size: 0.8rem;
+        line-height: 1.3;
+        margin-top: 0.25rem;
       }
     </style>
   </body>
