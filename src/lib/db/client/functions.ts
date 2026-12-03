@@ -2,7 +2,6 @@
 // No browser APIs here: the server reads this list and validates /api/db-query.
 
 import type { Database, SqlValue } from "sql.js";
-import { clockNow } from "../clock";
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
@@ -40,7 +39,7 @@ export function registerFunctions(db: Database): void {
   db.create_function("days_ago", (n: SqlValue) => {
     const days = Number(n);
     if (!Number.isFinite(days)) return null;
-    return new Date(clockNow() - days * 86400000).toISOString().slice(0, 10);
+    return new Date(Date.now() - days * 86400000).toISOString().slice(0, 10);
   });
 }
 
@@ -55,7 +54,7 @@ export const FUNCTIONS = [
   {
     name: "days_ago",
     usage: "days_ago(n)",
-    info: "'YYYY-MM-DD' of today (the database's date) minus n days.",
+    info: "'YYYY-MM-DD' of today minus n days.",
   },
   { name: "weekday", usage: "weekday(d)", info: "'Mon' to 'Sun'." },
 ];

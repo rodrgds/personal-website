@@ -2,7 +2,6 @@ import type { Database } from "sql.js";
 import type { EditorView } from "@codemirror/view";
 import { forceLinting } from "@codemirror/lint";
 
-import { setClock } from "../clock";
 import { analyze, openDatabase, readSchema, runQuery } from "./database";
 import type { Analysis, TableInfo } from "./database";
 import { isJsonObject, isJsonString } from "../../json";
@@ -23,20 +22,6 @@ function byId(id: string): HTMLElement {
   const node = document.getElementById(id);
   if (!node) throw new Error(`Missing #${id}`);
   return node;
-}
-
-/** The date queries run on, and why. */
-function showAsOf(asOf: string | null): void {
-  const note = document.getElementById("as-of");
-  const time = asOf ? Date.parse(asOf) : Number.NaN;
-  if (!note || !Number.isFinite(time)) return;
-  const day = new Date(time).toLocaleDateString("en-GB", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
-  note.textContent = `# today is ${day} in here: music, health, workouts, TV and code stop 30 days back, for privacy.`;
-  note.hidden = false;
 }
 
 function hashQuery(): string | null {
@@ -209,10 +194,7 @@ async function start(): Promise<void> {
   let tables: TableInfo[];
   try {
     db = await openDatabase("/db/rgo.sqlite");
-    const schema = readSchema(db);
-    tables = schema.tables;
-    setClock(schema.asOf);
-    showAsOf(schema.asOf);
+    tables = readSchema(db).tables;
   } catch (error) {
     status.textContent =
       error instanceof Error ? error.message : "Could not open the database.";

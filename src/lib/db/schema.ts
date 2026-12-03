@@ -7,19 +7,7 @@ export interface PublicTable {
   description: string;
   columns: Array<[string, string, string?]>;
   indexes?: string[][];
-  /**
-   * For synced data: the column that dates a row, holding a date or a
-   * timestamp. Rows from the last DELAY_DAYS are left out of the export.
-   */
-  delayed?: [string, "date" | "time"];
 }
-
-/**
- * For privacy, the public database ends this many days ago for synced data
- * (music, health, workouts, TV, code). Content (posts, CV, uses, faves,
- * thoughts) is current. /db runs every query on a clock set back to match.
- */
-export const DELAY_DAYS = 30;
 
 export const PUBLIC_TABLES: PublicTable[] = [
   {
@@ -147,7 +135,6 @@ export const PUBLIC_TABLES: PublicTable[] = [
       ],
     ],
     indexes: [["played_at"], ["song_id"]],
-    delayed: ["played_at", "time"],
   },
   {
     name: "songs",
@@ -200,7 +187,6 @@ export const PUBLIC_TABLES: PublicTable[] = [
       ["duration_minutes", "INTEGER"],
     ],
     indexes: [["started_at"]],
-    delayed: ["started_at", "time"],
   },
   {
     name: "workout_sets",
@@ -220,7 +206,6 @@ export const PUBLIC_TABLES: PublicTable[] = [
       ["duration_s", "INTEGER"],
       ["rpe", "REAL"],
     ],
-    delayed: ["started_at", "time"],
   },
   {
     name: "exercises",
@@ -274,7 +259,6 @@ export const PUBLIC_TABLES: PublicTable[] = [
       ["body_fat_pct", "REAL", "Body fat (%)"],
       ["vo2_max", "REAL", "Estimated VO2 max (mL/kg/min)"],
     ],
-    delayed: ["date", "date"],
   },
   {
     name: "sleep_sessions",
@@ -292,7 +276,6 @@ export const PUBLIC_TABLES: PublicTable[] = [
       ["data_origin", "TEXT", "App package that recorded this session"],
     ],
     indexes: [["date"]],
-    delayed: ["started_at", "time"],
   },
   {
     name: "watch_history",
@@ -317,7 +300,6 @@ export const PUBLIC_TABLES: PublicTable[] = [
       ["runtime_minutes", "INTEGER", "Length of this film or episode"],
     ],
     indexes: [["watched_at"], ["show_title"], ["title_id"]],
-    delayed: ["watched_at", "time"],
   },
   {
     name: "titles",
@@ -357,7 +339,6 @@ export const PUBLIC_TABLES: PublicTable[] = [
       ["sunrise", "TEXT", "Local time, YYYY-MM-DDTHH:MM"],
       ["sunset", "TEXT", "Local time, YYYY-MM-DDTHH:MM"],
     ],
-    delayed: ["date", "date"],
   },
   {
     name: "heart_rate",
@@ -375,7 +356,6 @@ export const PUBLIC_TABLES: PublicTable[] = [
       ["max_bpm", "INTEGER"],
     ],
     indexes: [["local_time"]],
-    delayed: ["time", "time"],
   },
   {
     name: "contributions",
@@ -386,7 +366,6 @@ export const PUBLIC_TABLES: PublicTable[] = [
       ["count", "INTEGER"],
     ],
     indexes: [["date"]],
-    delayed: ["date", "date"],
   },
   {
     name: "repos",
@@ -435,7 +414,6 @@ export const PUBLIC_TABLES: PublicTable[] = [
       ["language", "TEXT", "Repository primary language"],
     ],
     indexes: [["committed_at"], ["repo"]],
-    delayed: ["committed_at", "time"],
   },
   {
     name: "thoughts",

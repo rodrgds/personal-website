@@ -28,7 +28,6 @@ export interface QueryResult {
   ms: number;
 }
 
-import { onClock } from "../clock";
 import { FUNCTIONS, registerFunctions } from "./functions";
 
 export { FUNCTIONS };
@@ -53,8 +52,6 @@ function text(value: SqlValue | undefined): string {
 export interface SchemaInfo {
   tables: TableInfo[];
   generatedAt: string;
-  /** Where synced data stops: the clock queries run on. */
-  asOf: string | null;
 }
 
 export function readSchema(db: Database): SchemaInfo {
@@ -98,16 +95,10 @@ export function readSchema(db: Database): SchemaInfo {
       })),
     };
   });
-  const meta = new Map(
-    (db.exec("SELECT key, value FROM _meta")[0]?.values ?? []).map(
-      ([key, value]) => [text(key), text(value)],
-    ),
-  );
-  return {
-    tables,
-    generatedAt: meta.get("generated_at") ?? "",
-    asOf: meta.get("as_of") ?? null,
-  };
+  const generated = db.exec(
+    "SELECT value FROM _meta WHERE key = 'generated_at'",
+  )[0]?.values[0]?.[0];
+  return { tables, generatedAt: text(generated) };
 }
 
 const READ_ONLY_START = /^(select|with|values|explain)\b/i;
@@ -209,15 +200,13 @@ function sqliteProblem(
 
 export function runQuery(db: Database, sql: string): QueryResult {
   const started = performance.now();
-  return onClock(() => {
-    const statement = db.prepare(sql);
-    try {
-      const columns = statement.getColumnNames();
-      const rows: SqlValue[][] = [];
-      while (statement.step()) rows.push(statement.get());
-      return { columns, rows, ms: performance.now() - started };
-    } finally {
-      statement.free();
-    }
-  });
+  const statement = db.prepare(sql);
+  try {
+    const columns = statement.getColumnNames();
+    const rows: SqlValue[][] = [];
+    while (statement.step()) rows.push(statement.get());
+    return { columns, rows, ms: performance.now() - started };
+  } finally {
+    statement.free();
+  }
 }

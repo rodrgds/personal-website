@@ -5,7 +5,6 @@ import type { Database } from "sql.js";
 
 import { checkStageColumns, parsePipeline } from "../../lib/db/client/pipeline";
 import { describePublicDatabase } from "../../lib/db/prompt";
-import { DELAY_DAYS } from "../../lib/db/schema";
 import { getPublicDatabase } from "../../lib/db/server";
 import { clientOf, createRateLimiter } from "../../lib/rate-limit";
 
@@ -146,11 +145,7 @@ function coolDown(model: string): void {
 }
 
 function systemPrompt(schema: string): string {
-  // The database's date: synced data stops DELAY_DAYS back and /db runs
-  // queries on that clock.
-  const today = new Date(Date.now() - DELAY_DAYS * 86_400_000)
-    .toISOString()
-    .slice(0, 10);
+  const today = new Date().toISOString().slice(0, 10);
   return `You write SQLite queries for the database on rgo.pt/db: Rodrigo Dias's personal data (posts, CV, favourites, music, workouts, sleep, health, TV, contributions and more). Visitors ask in plain words and you reply with the query.
 
 Rules:
