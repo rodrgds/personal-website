@@ -52,7 +52,7 @@ const until = new Date(asOf).toLocaleDateString("en-GB", {
         <div class="bento">
           {group.charts.map((chart) => <figure
             id={slug(chart.label)}
-            class={`tile ${chart.size}`}
+            class={`tile ${chart.size}${chart.fill ? " fill" : ""}`}
             style={chart.span > 1 ? `grid-row: span ${chart.span}` : undefined}
           >
             <h3><a href={`#${slug(chart.label)}`}>{chart.label}</a></h3>
@@ -156,6 +156,14 @@ const until = new Date(asOf).toLocaleDateString("en-GB", {
         aspect-ratio: auto;
         min-height: 9rem;
       }
+      /* A fill tile takes its height from the row, not its bars; the
+         script hides the bars that don't fit. */
+      .tile.fill .out {
+        flex: 1 1 0;
+        min-height: 0;
+        contain: size;
+        overflow: hidden;
+      }
       /* Calendars a little larger, to fill their row. */
       .tile :global(.db-cal) {
         zoom: 1.2;
@@ -163,6 +171,10 @@ const until = new Date(asOf).toLocaleDateString("en-GB", {
       .tile :global(.out th),
       .tile :global(.out td) {
         padding: 0.3rem 0.5rem;
+      }
+      /* Long titles wrap in a narrow tile instead of running out of it. */
+      .tile :global(.out td) {
+        white-space: normal;
       }
       /* The captions repeat column names; the title and note say enough. */
       .tile :global(p.axis) {
@@ -190,6 +202,10 @@ const until = new Date(asOf).toLocaleDateString("en-GB", {
         .tile.m,
         .tile.l {
           grid-column: 1 / -1;
+        }
+        .tile.fill .out {
+          flex: 1 1 auto;
+          contain: none;
         }
         .tile {
           grid-row: auto !important;

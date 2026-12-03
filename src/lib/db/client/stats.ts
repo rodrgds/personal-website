@@ -36,6 +36,42 @@ try {
 for (const head of document.querySelectorAll(".out th, .out .db-bars .head")) {
   head.textContent = (head.textContent ?? "").replaceAll("_", " ");
 }
+// Cells wrap in a narrow tile, but short ones (dates, names) stay whole.
+for (const cell of document.querySelectorAll<HTMLElement>(".out td")) {
+  if ((cell.textContent ?? "").length <= 12) cell.style.whiteSpace = "nowrap";
+}
+
+// A fill tile shows as many bars as fit the height its row gives it, or eight
+// where tiles stack and nothing sets that height.
+const fill = (host: HTMLElement): void => {
+  const cells = [...host.querySelectorAll<HTMLElement>(".db-bars > *")].slice(
+    3,
+  );
+  for (const cell of cells) cell.style.display = "";
+  const fixed = getComputedStyle(host).contain.includes("size");
+  const bottom = host.getBoundingClientRect().bottom + 0.5;
+  // Each bar is three cells: label, track and value.
+  let shown = 0;
+  while (
+    shown * 3 < cells.length &&
+    (fixed
+      ? cells
+          .slice(shown * 3, shown * 3 + 3)
+          .every((cell) => cell.getBoundingClientRect().bottom <= bottom)
+      : shown < 8)
+  ) {
+    shown += 1;
+  }
+  for (const cell of cells.slice(shown * 3)) cell.style.display = "none";
+};
+const filling = new ResizeObserver((entries) => {
+  for (const entry of entries) {
+    if (entry.target instanceof HTMLElement) fill(entry.target);
+  }
+});
+for (const host of document.querySelectorAll<HTMLElement>(".tile.fill .out")) {
+  filling.observe(host);
+}
 
 // SVG <title> tooltips come late or not at all in some browsers, so their
 // text moves to data-tip and shows at once.

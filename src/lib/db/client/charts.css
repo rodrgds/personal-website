@@ -105,13 +105,14 @@
 }
 .db-bars {
   display: grid;
-  grid-template-columns: minmax(6rem, 14rem) 1fr auto;
+  /* The bar keeps some room when the labels are long and the list narrow. */
+  grid-template-columns: minmax(6rem, 14rem) minmax(4rem, 1fr) auto;
   gap: 0.25rem 0.65rem;
   align-items: center;
   font-size: 0.9rem;
 }
 .db-bars.has-img {
-  grid-template-columns: minmax(9rem, 18rem) 1fr auto;
+  grid-template-columns: minmax(9rem, 18rem) minmax(4rem, 1fr) auto;
   gap: 0.4rem 0.75rem;
 }
 .db-bars .label-wrap {

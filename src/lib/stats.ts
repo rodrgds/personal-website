@@ -25,6 +25,8 @@ interface StatTile {
   note?: string;
   /** Rows the tile spans, beside that many stacked tiles. */
   span?: number;
+  /** A bar list beside a taller tile shows as many bars as fit beside it. */
+  fill?: boolean;
 }
 
 // Laid out on six tracks. Each row pairs charts of a set height (bars,
@@ -85,6 +87,7 @@ export const STAT_GROUPS: Array<{ title: string; charts: StatTile[] }> = [
         label: "2-week song obsessions",
         size: "m",
         note: "Most plays inside any two weeks.",
+        fill: true,
       },
     ],
   },
@@ -239,9 +242,10 @@ const SYNCED: Array<[table: string, column: string]> = [
 const DAY_MS = 86_400_000;
 
 /** Tables and bar lists show their top rows only, so tiles stay short. */
-function rowsShown(chart: string | undefined): number {
+function rowsShown(chart: string | undefined, fill: boolean): number {
   if (chart === undefined) return 7;
-  if (chart === "BAR") return 8;
+  // Enough for the tallest tile beside it; the page hides what won't fit.
+  if (chart === "BAR") return fill ? 20 : 8;
   return Number.POSITIVE_INFINITY;
 }
 
@@ -271,6 +275,7 @@ export interface StatChart {
   note: string | null;
   size: TileSize;
   span: number;
+  fill: boolean;
   columns: string[];
   rows: StatValue[][];
   stages: Stage[];
@@ -317,7 +322,7 @@ export async function getStats(): Promise<Stats> {
     const groups = STAT_GROUPS.map((group) => ({
       title: group.title,
       charts: group.charts.flatMap(
-        ({ label, size, note, span }): StatChart[] => {
+        ({ label, size, note, span, fill }): StatChart[] => {
           const preset = PRESETS.find((item) => item.label === label);
           if (!preset) {
             console.error(`[stats] no example called "${label}"`);
@@ -330,13 +335,17 @@ export async function getStats(): Promise<Stats> {
             const shown = pipeline.stages.find(
               (stage) => COMMANDS.get(stage.name)?.renders,
             );
-            const values = result.values.slice(0, rowsShown(shown?.name));
+            const values = result.values.slice(
+              0,
+              rowsShown(shown?.name, fill ?? false),
+            );
             return [
               {
                 label,
                 note: note ?? null,
                 size,
                 span: span ?? 1,
+                fill: fill ?? false,
                 columns: result.columns,
                 rows: values.map((row) => row.map(valueOf)),
                 stages: pipeline.stages,
