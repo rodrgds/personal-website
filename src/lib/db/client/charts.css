@@ -213,6 +213,17 @@
   opacity: 1;
   stroke-width: 10;
 }
+/* Scatter dots: a canvas over the plot (render.ts dotCanvas). */
+.db-area {
+  position: relative;
+}
+.db-dots {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  color: var(--accent);
+}
 .db-trend {
   stroke: currentColor;
   stroke-width: 1.5;

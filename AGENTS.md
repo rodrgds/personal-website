@@ -133,15 +133,20 @@ Directus returns booleans as `0`/`1`: read them with `isTrue()` from
   public; add new public data there, never by exposing Directus' own
   database.
 - `/stats` shows charts from the /db presets: `STAT_GROUPS` in
-  `src/lib/stats.ts` names each by label with a tile size on a 12-track
-  bento grid (`xs` quarter to `w` full, `true` for a two-row tile). Rows
-  hold tiles of about the same height; check the layout at 1440px, a
-  tablet and 390px after changing it. The server runs the presets and
-  sends only result rows (tables 7, bar lists 8), never the tables behind
-  them. Synced data is cut at Monday 00:00 UTC and the charts are worked
-  out once a week, with SQL `'now'` and the client clock set to the cut,
-  so the page cannot show what happened this week. Directus keeps
-  everything.
+  `src/lib/stats.ts` names each by label with a tile size on a six-track
+  grid (`s` a third to `w` all, `span` for a tile beside stacked ones) and
+  a short `note` only where the title needs one; chart captions are
+  hidden. Charts on axes and treemaps stretch to fill their tile, so pair
+  each fixed-height chart (bars, tables, venns, calendars) with ones that
+  stretch, or with others of its height, and leave no gaps. Check 1440px,
+  820px and 390px after changing it (`bunx playwright screenshot` with
+  `--channel chrome --full-page`; the preview snapshot times out on it).
+  The server runs the presets and sends only result rows (tables 7, bar
+  lists 8), never the tables behind them. Synced data is cut at Monday
+  00:00 UTC and the charts are worked out once a week, with SQL `'now'`
+  and the client clock set to the cut, so the page cannot show what
+  happened this week. Directus keeps everything. Scatter dots are drawn on
+  a canvas (`dotCanvas` in `render.ts`); a thousand SVG nodes lagged.
 - `/cv`, `/uses` and `/faves` are each one query over `rgo.sqlite`. Change
   what a page shows by changing its SQL; add any column it needs to
   `src/lib/db/schema.ts` first. Entry pages (`/cv/<id>`) still read

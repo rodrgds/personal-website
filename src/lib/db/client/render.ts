@@ -564,27 +564,108 @@ function renderScatter(result: QueryResult, stage: Stage): HTMLElement {
         : `${Math.abs(r) < 0.3 ? "weak" : Math.abs(r) < 0.6 ? "moderate" : "strong"} ${r > 0 ? "rise" : "fall"}`;
     note += `; trend: ${strength} (r = ${r.toFixed(2)})`;
   }
-  for (const p of points) {
-    const point = dot(px(p.x), py(p.y), "db-dot");
-    point.append(
-      svg(
-        "title",
-        {},
-        `${p.label ? `${p.label}: ` : ""}${stage.args[0]} ${p.x}, ${stage.args[1]} ${p.y}`,
-      ),
-    );
-    plot.append(point);
-  }
   const ticks = evenly(5, 5).map((i) => {
     const value = x.min + ((x.max - x.min) * i) / 4;
     return { at: px(value), text: shortNumber(value) };
   });
-  return chartFrame(
+  const frame = chartFrame(
     plot,
     y,
     ticks,
     `${stage.args[1]} (up) by ${stage.args[0]} (across). ${note}.`,
   );
+  frame.querySelector(".db-area")?.append(
+    dotCanvas(
+      points.map((p) => ({
+        x: px(p.x),
+        y: py(p.y),
+        tip: `${p.label ? `${p.label}: ` : ""}${stage.args[0]} ${p.x}, ${stage.args[1]} ${p.y}`,
+      })),
+      note,
+    ),
+  );
+  return frame;
+}
+
+/**
+ * A scatter's dots, drawn on a canvas laid over the plot: a thousand SVG
+ * nodes made hovering crawl. Points are on the plot's 0-100 square; the
+ * one under the pointer is drawn larger and its text goes in data-tip.
+ */
+function dotCanvas(
+  dots: Array<{ x: number; y: number; tip: string }>,
+  label: string,
+): HTMLCanvasElement {
+  const canvas = document.createElement("canvas");
+  canvas.className = "db-dots";
+  canvas.setAttribute("role", "img");
+  canvas.setAttribute("aria-label", label);
+  let hover = -1;
+  let pending = 0;
+  const draw = (): void => {
+    pending = 0;
+    const { width, height } = canvas.getBoundingClientRect();
+    const context = canvas.getContext("2d");
+    if (!context || width === 0 || height === 0) return;
+    const ratio = devicePixelRatio || 1;
+    canvas.width = Math.round(width * ratio);
+    canvas.height = Math.round(height * ratio);
+    context.setTransform(ratio, 0, 0, ratio, 0, 0);
+    context.fillStyle = getComputedStyle(canvas).color;
+    const disc = (index: number, radius: number, alpha: number): void => {
+      const point = dots[index];
+      if (!point) return;
+      context.globalAlpha = alpha;
+      context.beginPath();
+      context.arc(
+        (point.x / 100) * width,
+        (point.y / 100) * height,
+        radius,
+        0,
+        Math.PI * 2,
+      );
+      context.fill();
+    };
+    for (let index = 0; index < dots.length; index += 1) disc(index, 3.5, 0.6);
+    if (hover >= 0) disc(hover, 5.5, 1);
+  };
+  const redraw = (): void => {
+    pending ||= requestAnimationFrame(draw);
+  };
+  new ResizeObserver(redraw).observe(canvas);
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", redraw);
+  canvas.addEventListener("pointermove", (event) => {
+    const box = canvas.getBoundingClientRect();
+    const mx = event.clientX - box.left;
+    const my = event.clientY - box.top;
+    // The nearest dot within 8px.
+    let nearest = -1;
+    let best = 64;
+    for (let index = 0; index < dots.length; index += 1) {
+      const point = dots[index];
+      if (!point) continue;
+      const dx = (point.x / 100) * box.width - mx;
+      const dy = (point.y / 100) * box.height - my;
+      const distance = dx * dx + dy * dy;
+      if (distance < best) {
+        best = distance;
+        nearest = index;
+      }
+    }
+    const tip = dots[nearest]?.tip;
+    if (tip) canvas.dataset.tip = tip;
+    else delete canvas.dataset.tip;
+    if (nearest !== hover) {
+      hover = nearest;
+      redraw();
+    }
+  });
+  canvas.addEventListener("pointerleave", () => {
+    hover = -1;
+    delete canvas.dataset.tip;
+    redraw();
+  });
+  return canvas;
 }
 
 const DAY_MS = 86_400_000;

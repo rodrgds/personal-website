@@ -52,10 +52,11 @@ const until = new Date(asOf).toLocaleDateString("en-GB", {
         <div class="bento">
           {group.charts.map((chart) => <figure
             id={slug(chart.label)}
-            class={`tile ${chart.size}${chart.tall ? " tall" : ""}`}
+            class={`tile ${chart.size}`}
+            style={chart.span > 1 ? `grid-row: span ${chart.span}` : undefined}
           >
             <h3><a href={`#${slug(chart.label)}`}>{chart.label}</a></h3>
-            <p>{chart.description}</p>
+            {chart.note && <p>{chart.note}</p>}
             <div class="out" data-chart={charts.indexOf(chart)}></div>
           </figure>)}
         </div>
@@ -72,92 +73,134 @@ const until = new Date(asOf).toLocaleDateString("en-GB", {
       import "../lib/db/client/stats";
     </script>
     <style>
-      /* The grid reaches past the text column: twelve tracks on a wide
-         screen, so a tile can take a quarter, a third, a half, two thirds
-         or the whole row; six on a tablet and one on a phone. */
+      /* The grid reaches past the text column: six tracks on a wide
+         screen (a tile takes a third, half, two thirds or all of a row),
+         two on a tablet and one on a phone. */
       section {
         position: relative;
         left: 50%;
         translate: -50%;
-        width: min(100vw - 2rem, 90rem);
+        width: min(100vw - 2rem, 80rem);
       }
       .bento {
         display: grid;
-        grid-template-columns: repeat(12, minmax(0, 1fr));
+        grid-template-columns: repeat(6, minmax(0, 1fr));
         grid-auto-flow: dense;
-        gap: 0.75rem;
+        gap: 0.875rem;
         margin-bottom: 2rem;
       }
       .tile {
         margin: 0;
-        padding: 0.75rem 0.875rem;
+        padding: 0.875rem 1rem 1rem;
         border: 1px solid color-mix(in srgb, currentColor 15%, transparent);
         border-radius: 12px;
         background: color-mix(in srgb, currentColor 3%, Canvas);
         min-width: 0;
-      }
-      .tile.xs {
-        grid-column: span 3;
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
       }
       .tile.s {
-        grid-column: span 4;
+        grid-column: span 2;
       }
       .tile.m {
-        grid-column: span 6;
+        grid-column: span 3;
       }
       .tile.l {
-        grid-column: span 8;
+        grid-column: span 4;
       }
       .tile.w {
         grid-column: 1 / -1;
       }
-      .tile.tall {
-        grid-row: span 2;
-      }
       .tile h3 {
         margin: 0;
-        font-size: 0.95rem;
+        font-size: 1rem;
       }
       .tile h3 a {
         color: inherit;
         text-decoration: none;
       }
       .tile > p {
-        margin: 0.1rem 0 0.5rem;
+        margin: -0.35rem 0 0;
         color: GrayText;
         font-size: 0.8rem;
         line-height: 1.4;
       }
-      .tile .out {
+      /* Charts on axes and treemaps grow to fill the tile, so a row is as
+         tall as its tallest fixed chart and nothing leaves a gap. */
+      .tile .out,
+      .tile .out > :global(div),
+      .tile :global(.db-chart),
+      .tile :global(.db-plot) {
+        flex: 1 1 auto;
         min-width: 0;
+        display: flex;
+        flex-direction: column;
+      }
+      .tile :global(.db-plot) {
+        display: grid;
+        grid-template-rows: 1fr auto;
+      }
+      .tile :global(.db-area) {
+        position: relative;
+        min-height: 8rem;
+      }
+      .tile :global(.db-area svg),
+      .tile :global(.db-area canvas) {
+        position: absolute;
+        inset: 0;
+        height: 100%;
+      }
+      .tile :global(.db-treemap) {
+        flex: 1 1 auto;
+        aspect-ratio: auto;
+        min-height: 9rem;
+      }
+      /* Calendars a little larger, to fill their row. */
+      .tile :global(.db-cal) {
+        zoom: 1.2;
+      }
+      .tile :global(.out th),
+      .tile :global(.out td) {
+        padding: 0.3rem 0.5rem;
+      }
+      /* The captions repeat column names; the title and note say enough. */
+      .tile :global(p.axis) {
+        display: none;
       }
       @media (max-width: 64rem) {
         .bento {
-          grid-template-columns: repeat(6, minmax(0, 1fr));
-        }
-        .tile.xs {
-          grid-column: span 3;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
         }
         .tile.s,
-        .tile.m {
-          grid-column: span 3;
-        }
+        .tile.m,
         .tile.l {
-          grid-column: 1 / -1;
+          grid-column: span 1;
+        }
+        /* Six posters fill a half-width tile. */
+        .tile :global(.db-gallery figure:nth-child(n + 7)) {
+          display: none;
         }
       }
       @media (max-width: 40rem) {
-        .tile.tall {
-          grid-row: auto;
-        }
         .bento {
           grid-template-columns: minmax(0, 1fr);
         }
-        .tile.xs,
         .tile.s,
         .tile.m,
         .tile.l {
           grid-column: 1 / -1;
+        }
+        .tile {
+          grid-row: auto !important;
+          padding: 0.75rem 0.625rem;
+        }
+        .tile :global(.db-gallery) {
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+          gap: 0.5rem;
+        }
+        .tile :global(.db-gallery figure:nth-child(n + 7)) {
+          display: revert;
         }
       }
     </style>

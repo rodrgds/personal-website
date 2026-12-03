@@ -32,6 +32,11 @@ try {
   setChartWidth();
 }
 
+// Column names read as words in table and bar headers.
+for (const head of document.querySelectorAll(".out th, .out .db-bars .head")) {
+  head.textContent = (head.textContent ?? "").replaceAll("_", " ");
+}
+
 // SVG <title> tooltips come late or not at all in some browsers, so their
 // text moves to data-tip and shows at once.
 for (const title of document.querySelectorAll(".out svg title")) {
@@ -43,7 +48,13 @@ for (const title of document.querySelectorAll(".out svg title")) {
 const tip = el("div", { class: "db-tip", role: "tooltip" });
 tip.hidden = true;
 document.body.append(tip);
-document.addEventListener("pointermove", (event) => {
+// One tooltip update a frame, however fast the pointer moves.
+let last: PointerEvent | undefined;
+let frame = 0;
+const place = (): void => {
+  frame = 0;
+  const event = last;
+  if (!event) return;
   const node =
     event.target instanceof Element ? event.target.closest("[data-tip]") : null;
   const text = node?.getAttribute("data-tip");
@@ -51,7 +62,7 @@ document.addEventListener("pointermove", (event) => {
     tip.hidden = true;
     return;
   }
-  tip.textContent = text;
+  if (tip.textContent !== text) tip.textContent = text;
   tip.hidden = false;
   const x = Math.min(event.clientX + 14, innerWidth - tip.offsetWidth - 8);
   const y =
@@ -59,4 +70,8 @@ document.addEventListener("pointermove", (event) => {
       ? event.clientY - tip.offsetHeight - 10
       : event.clientY + 18;
   tip.style.translate = `${x}px ${y}px`;
+};
+document.addEventListener("pointermove", (event) => {
+  last = event;
+  frame ||= requestAnimationFrame(place);
 });

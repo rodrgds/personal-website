@@ -35,20 +35,20 @@ ORDER BY start_date
     CAST(julianday((strftime('%Y', 'now') + 1) || '-01-01')
       - julianday(strftime('%Y', 'now') || '-01-01') AS INTEGER) AS length
 )
-SELECT 'Days of the year gone' AS measure, days AS done, length AS out_of FROM year
+SELECT 'Year gone' AS measure, days AS done, length AS out_of FROM year
 UNION ALL
-SELECT 'Days I trained', count(DISTINCT date(started_at)), (SELECT days FROM year)
+SELECT 'Trained', count(DISTINCT date(started_at)), (SELECT days FROM year)
 FROM workouts WHERE started_at >= (SELECT start FROM year)
 UNION ALL
-SELECT 'Days I pushed code', count(*), (SELECT days FROM year)
+SELECT 'Pushed code', count(*), (SELECT days FROM year)
 FROM contributions
 WHERE source = 'github' AND count > 0 AND date >= (SELECT start FROM year)
 UNION ALL
-SELECT 'Days with 8,000+ steps (of days tracked)',
+SELECT '8,000+ steps',
   count(*) FILTER (WHERE steps >= 8000), count(*)
 FROM health_days WHERE steps IS NOT NULL AND date >= (SELECT start FROM year)
 UNION ALL
-SELECT 'Nights with 7+ hours of sleep (of nights tracked)',
+SELECT '7+ hours of sleep',
   count(*) FILTER (WHERE sleep_minutes >= 420), count(*)
 FROM health_days WHERE sleep_minutes IS NOT NULL AND date >= (SELECT start FROM year)
 |> PROGRESS(measure, done, out_of)`,
@@ -62,8 +62,8 @@ FROM health_days WHERE sleep_minutes IS NOT NULL AND date >= (SELECT start FROM 
         label: "Most intense days",
         description:
           "Days with the highest combined activity across code, gym, steps, and music.",
-        sql: `SELECT date, github AS commits, gym_minutes, steps, songs,
-  round(sleep_minutes / 60.0, 1) AS sleep_hrs
+        sql: `SELECT date, github AS commits, gym_minutes AS "gym min", steps, songs,
+  round(sleep_minutes / 60.0, 1) AS "sleep h"
 FROM daily_activity
 WHERE github > 0 AND gym_minutes > 0 AND steps > 0
 ORDER BY (github * 2 + gym_minutes + steps / 200 + songs) DESC`,
@@ -246,11 +246,10 @@ ranked AS (
     row_number() OVER (PARTITION BY artist ORDER BY plays DESC) AS rn
   FROM per_track
 )
-SELECT cover, artist, track AS top_song, plays AS song_plays, artist_plays,
-  round(100.0 * plays / artist_plays, 1) AS share_pct
+SELECT cover, artist, track AS song, plays
 FROM ranked
 WHERE rn = 1 AND artist_plays >= 50
-ORDER BY share_pct DESC, artist_plays DESC`,
+ORDER BY 1.0 * plays / artist_plays DESC, artist_plays DESC`,
       },
       {
         label: "When I listen",
@@ -509,11 +508,11 @@ grouped AS (
   SELECT day, date(day, '-' || row_number() OVER (ORDER BY day) || ' days') AS grp
   FROM days
 )
-SELECT min(day) AS started, max(day) AS ended, count(*) AS days_in_a_row
+SELECT min(day) AS started, max(day) AS ended, count(*) AS days
 FROM grouped
 GROUP BY grp
-HAVING days_in_a_row >= 3
-ORDER BY days_in_a_row DESC, started DESC`,
+HAVING days >= 3
+ORDER BY days DESC, started DESC`,
       },
       {
         label: "Monthly weight lifted",
@@ -553,14 +552,14 @@ ORDER BY day
         label: "Strongest lifts",
         description:
           "Heaviest weight and estimated 1RM across exercises with 20+ sets.",
-        sql: `SELECT exercise, max(weight_kg) AS max_kg,
-  round(max(weight_kg * (1 + reps / 30.0)), 1) AS est_1rm_kg,
+        sql: `SELECT exercise, max(weight_kg) AS "max kg",
+  round(max(weight_kg * (1 + reps / 30.0)), 1) AS "1RM kg",
   count(*) AS sets
 FROM workout_sets
 WHERE set_type IN ('normal', 'failure') AND weight_kg > 0
 GROUP BY exercise
 HAVING sets >= 20
-ORDER BY est_1rm_kg DESC`,
+ORDER BY 3 DESC`,
       },
       {
         label: "Gym calendar",
@@ -639,13 +638,13 @@ ORDER BY exercise_index, set_index`,
       {
         label: "Gym days vs rest days",
         description: "Average steps and sleep on workout days vs rest days.",
-        sql: `SELECT CASE WHEN gym_minutes > 0 THEN 'Gym day' ELSE 'Rest day' END AS day_type,
+        sql: `SELECT CASE WHEN gym_minutes > 0 THEN 'Gym day' ELSE 'Rest day' END AS day,
   count(*) AS days,
-  round(avg(steps)) AS avg_steps,
-  round(avg(sleep_minutes) / 60.0, 2) AS avg_sleep_hrs
+  round(avg(steps)) AS "avg steps",
+  round(avg(sleep_minutes) / 60.0, 2) AS "avg sleep h"
 FROM daily_activity
 WHERE steps IS NOT NULL AND sleep_minutes IS NOT NULL
-GROUP BY day_type`,
+GROUP BY 1`,
       },
       {
         label: "Steps calendar",
@@ -814,13 +813,13 @@ WHERE date >= '2025-12-19'
     presets: [
       {
         label: "Recently watched posters",
-        description: "The last ten movies and shows I watched.",
+        description: "The last twelve movies and shows I watched.",
         sql: `SELECT coalesce(show_title, title) AS title, max(poster_url) AS poster_url
 FROM watch_history
 WHERE poster_url IS NOT NULL AND watched_at IS NOT NULL
 GROUP BY 1
 ORDER BY max(watched_at) DESC
-LIMIT 10
+LIMIT 12
 |> GALLERY(poster_url, title)`,
       },
       {
@@ -958,11 +957,11 @@ grouped AS (
   SELECT day, date(day, '-' || row_number() OVER (ORDER BY day) || ' days') AS grp
   FROM days
 )
-SELECT min(day) AS started, max(day) AS ended, count(*) AS days_in_a_row
+SELECT min(day) AS started, max(day) AS ended, count(*) AS days
 FROM grouped
 GROUP BY grp
-HAVING days_in_a_row >= 5
-ORDER BY days_in_a_row DESC, started DESC`,
+HAVING days >= 5
+ORDER BY days DESC, started DESC`,
       },
       {
         label: "GitHub commits calendar",
