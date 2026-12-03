@@ -199,6 +199,14 @@ const COMMAND_TABLE = {
     usage: "VENN(set, item)",
     info: "Venn diagram of two or three sets: each row puts an item in a set, and each region counts the items in exactly those sets.",
   },
+  CORRELATE: {
+    columns: 0,
+    numbers: 0,
+    optionalNumbers: 0,
+    renders: true,
+    usage: "CORRELATE()",
+    info: "A grid of how every pair of number columns moves together (Pearson r, -1 to 1), each pair over the rows where both have a value. Orange cells rise together, blue ones move opposite.",
+  },
   GALLERY: {
     columns: 2,
     numbers: 0,

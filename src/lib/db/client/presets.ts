@@ -286,6 +286,96 @@ ORDER BY month
 |> LINE(month, songs, years)`,
       },
       {
+        label: "Genres I play",
+        description:
+          "Plays of each song's strongest MusicBrainz genre, grouped into broad families. Songs MusicBrainz has no genre for are left out.",
+        sql: `SELECT s.genre, count(*) AS plays, s.genre_family AS family
+FROM scrobbles c
+JOIN songs s ON s.id = c.song_id
+WHERE s.genre IS NOT NULL
+GROUP BY s.genre, s.genre_family
+ORDER BY plays DESC
+LIMIT 30
+|> TREEMAP(genre, plays, family)`,
+      },
+      {
+        label: "Genres over the years",
+        description:
+          "Plays a month of the six biggest genre families, among songs with a genre.",
+        sql: `WITH plays AS (
+  SELECT month(c.played_at) AS month, s.genre_family AS family
+  FROM scrobbles c
+  JOIN songs s ON s.id = c.song_id
+  WHERE s.genre_family IS NOT NULL AND s.genre_family <> 'other'
+),
+top AS (
+  SELECT family FROM plays GROUP BY family ORDER BY count(*) DESC LIMIT 6
+),
+months AS (SELECT DISTINCT month FROM plays)
+-- Every month for every family, so a quiet month thins the band to nothing.
+SELECT m.month, t.family,
+  (SELECT count(*) FROM plays p WHERE p.month = m.month AND p.family = t.family) AS plays
+FROM months m
+CROSS JOIN top t
+ORDER BY m.month
+|> STREAM(month, family, plays, years)`,
+      },
+      {
+        label: "What I lift to",
+        description:
+          "Each genre family's share of songs played during a workout and at any other time, since I started logging workouts. Families under 5% are left out.",
+        sql: `WITH plays AS (
+  SELECT s.genre_family AS family,
+    CASE WHEN EXISTS (
+      SELECT 1 FROM workouts w
+      WHERE c.played_at BETWEEN w.started_at AND w.ended_at
+    ) THEN 'at the gym' ELSE 'other times' END AS time
+  FROM scrobbles c
+  JOIN songs s ON s.id = c.song_id
+  WHERE s.genre_family IS NOT NULL
+    AND c.played_at >= (SELECT min(started_at) FROM workouts)
+)
+SELECT * FROM (
+  SELECT family, time,
+    round(100.0 * count(*) / sum(count(*)) OVER (PARTITION BY time), 1) AS share_pct
+  FROM plays
+  GROUP BY family, time
+)
+WHERE share_pct >= 5
+ORDER BY family, time
+|> COLUMNS(family, time, share_pct)`,
+      },
+      {
+        label: "When my songs came out",
+        description:
+          "Plays by the decade each song was first released, for songs MusicBrainz knows.",
+        sql: `SELECT (s.release_year / 10 * 10) || 's' AS decade, count(*) AS plays
+FROM scrobbles c
+JOIN songs s ON s.id = c.song_id
+WHERE s.release_year IS NOT NULL
+GROUP BY decade
+ORDER BY decade
+|> BAR(decade, plays)`,
+      },
+      {
+        label: "Where the artists are from",
+        description:
+          "Plays by the country of each song's artist, for songs MusicBrainz knows.",
+        sql: `SELECT CASE
+    WHEN s.artist_area IN ('England', 'Scotland', 'Wales', 'Northern Ireland')
+      THEN 'United Kingdom'
+    ELSE s.artist_area
+  END AS country,
+  count(*) AS plays
+FROM scrobbles c
+JOIN songs s ON s.id = c.song_id
+WHERE s.artist_area IS NOT NULL
+GROUP BY country
+ORDER BY plays DESC
+LIMIT 12
+|> BAR(country, plays)`,
+      },
+      {
         label: "Recently played",
         description: "Latest songs played, with cover art.",
         sql: `SELECT image_url AS cover, played_at, track, artist, album
@@ -297,6 +387,75 @@ ORDER BY played_at DESC`,
   {
     title: "Gym",
     presets: [
+      {
+        label: "Stronger since I started",
+        description:
+          "Estimated 1-rep max (weight × (1 + reps / 30)) in each lift's last month against its first, for lifts done on 15 days or more.",
+        sql: `WITH sets AS (
+  SELECT exercise, started_at, weight_kg * (1 + reps / 30.0) AS one_rep_max
+  FROM workout_sets
+  WHERE set_type <> 'warmup' AND weight_kg > 0 AND reps BETWEEN 1 AND 12
+),
+span AS (
+  SELECT exercise, min(started_at) AS first, max(started_at) AS last,
+    count(DISTINCT date(started_at)) AS days
+  FROM sets GROUP BY exercise
+),
+early AS (
+  SELECT exercise, max(one_rep_max) AS kg FROM sets JOIN span USING (exercise)
+  WHERE started_at < datetime(first, '+30 days') GROUP BY exercise
+),
+late AS (
+  SELECT exercise, max(one_rep_max) AS kg FROM sets JOIN span USING (exercise)
+  WHERE started_at > datetime(last, '-30 days') GROUP BY exercise
+)
+SELECT exercise, round(100.0 * (late.kg - early.kg) / early.kg) AS stronger_pct
+FROM early JOIN late USING (exercise) JOIN span USING (exercise)
+WHERE days >= 15 AND last > date('now', '-120 days') AND late.kg > early.kg
+ORDER BY stronger_pct DESC
+|> BAR(exercise, stronger_pct)`,
+      },
+      {
+        label: "Records each month",
+        description:
+          "Days a lift beat its best estimated 1-rep max so far, by body part. Still climbing?",
+        sql: `WITH best AS (
+  SELECT exercise, primary_muscle, date(started_at) AS day,
+    max(weight_kg * (1 + reps / 30.0)) AS kg
+  FROM workout_sets
+  WHERE set_type <> 'warmup' AND weight_kg > 0 AND reps BETWEEN 1 AND 12
+  GROUP BY exercise, day
+),
+records AS (
+  SELECT b.primary_muscle, b.day
+  FROM best b
+  WHERE b.kg > (SELECT max(kg) FROM best p WHERE p.exercise = b.exercise AND p.day < b.day)
+)
+SELECT month(day) AS month,
+  CASE
+    WHEN primary_muscle IN ('quadriceps', 'hamstrings', 'glutes', 'calves', 'adductors', 'abductors') THEN 'legs'
+    WHEN primary_muscle IN ('abdominals', 'lower_back') THEN 'core'
+    ELSE 'upper body'
+  END AS body_part,
+  count(*) AS records
+FROM records
+GROUP BY month, body_part
+ORDER BY month
+|> COLUMNS(month, body_part, records, stacked)`,
+      },
+      {
+        label: "Sets per muscle a week",
+        description:
+          "Working sets a week per muscle over the last four weeks, against the usual 10 for growth.",
+        sql: `SELECT replace(primary_muscle, '_', ' ') AS muscle,
+  round(count(*) / 4.0, 1) AS sets_per_week, 10 AS target
+FROM workout_sets
+WHERE set_type <> 'warmup' AND started_at >= date('now', '-28 days')
+  AND primary_muscle NOT IN ('cardio', 'full_body', 'other')
+GROUP BY muscle
+ORDER BY sets_per_week DESC
+|> PROGRESS(muscle, sets_per_week, target)`,
+      },
       {
         label: "Muscles trained (30 days)",
         description: "Working sets per primary muscle over the last 30 days.",
@@ -581,6 +740,53 @@ WHERE sleep_minutes IS NOT NULL
     ],
   },
   {
+    title: "Weather",
+    presets: [
+      {
+        label: "What rain changes",
+        description:
+          "An average day with some rain (0.5 to 5 mm) or a rainy one (5 mm or more) in Porto, as a share of a dry day, since March 2025.",
+        sql: `WITH days AS (
+  SELECT CASE WHEN rain_mm < 0.5 THEN '1 dry' WHEN rain_mm < 5 THEN '2 some rain' ELSE '3 rainy' END AS weather,
+    steps, songs, github, plays, gym_minutes
+  FROM daily_activity
+  WHERE date >= '2025-03-01' AND rain_mm IS NOT NULL
+),
+measures AS (
+  SELECT weather, 'steps' AS measure, avg(steps) AS value FROM days GROUP BY weather
+  UNION ALL SELECT weather, 'songs', avg(songs) FROM days GROUP BY weather
+  UNION ALL SELECT weather, 'commits', avg(github) FROM days GROUP BY weather
+  UNION ALL SELECT weather, 'TV plays', avg(plays) FROM days GROUP BY weather
+  UNION ALL SELECT weather, 'gym', avg(gym_minutes) FROM days GROUP BY weather
+)
+SELECT m.measure, substr(m.weather, 3) AS weather,
+  round(100.0 * m.value / d.value) AS pct_of_a_dry_day
+FROM measures m
+JOIN measures d ON d.measure = m.measure AND d.weather = '1 dry'
+ORDER BY m.measure, m.weather
+|> COLUMNS(measure, weather, pct_of_a_dry_day)`,
+      },
+      {
+        label: "Warmer days, more walking",
+        description: "Steps against the day's highest temperature in Porto.",
+        sql: `SELECT temp_max_c, steps, date
+FROM daily_activity
+WHERE steps IS NOT NULL AND temp_max_c IS NOT NULL
+|> SCATTER(temp_max_c, steps, date)`,
+      },
+      {
+        label: "What goes with what",
+        description:
+          "How each daily measure moves with the others since the phone started counting (December 2025).",
+        sql: `SELECT steps, sleep_minutes, resting_hr, gym_minutes, songs,
+  github AS commits, plays AS tv_plays, temp_max_c, rain_mm
+FROM daily_activity
+WHERE date >= '2025-12-19'
+|> CORRELATE()`,
+      },
+    ],
+  },
+  {
     title: "Movies & TV",
     presets: [
       {
@@ -608,13 +814,28 @@ LIMIT 15
       {
         label: "What I watch each month",
         description:
-          "Films and episodes watched per month since 2023, stacked (days logged in bulk left out).",
-        sql: `SELECT month(watched_at) AS month, kind, count(*) AS plays
+          "Hours of films and shows watched per month since 2023, from TMDB runtimes (days logged in bulk left out).",
+        sql: `SELECT month(watched_at) AS month,
+  CASE kind WHEN 'movie' THEN 'films' ELSE 'shows' END AS kind,
+  round(sum(runtime_minutes) / 60.0, 1) AS hours
 FROM watch_history
 WHERE is_backfill = 0 AND watched_at >= '2023'
 GROUP BY month, kind
 ORDER BY month
-|> COLUMNS(month, kind, plays, stacked)`,
+|> COLUMNS(month, kind, hours, stacked)`,
+      },
+      {
+        label: "Hours by genre",
+        description:
+          "Every hour watched, under each film or show's main TMDB genre.",
+        sql: `SELECT t.genre, round(sum(w.runtime_minutes * w.plays) / 60.0) AS hours,
+  CASE t.kind WHEN 'movie' THEN 'films' ELSE 'shows' END AS kind
+FROM watch_history w
+JOIN titles t ON t.id = w.title_id
+WHERE t.genre IS NOT NULL
+GROUP BY t.genre, t.kind
+ORDER BY hours DESC
+|> TREEMAP(genre, hours, kind)`,
       },
       {
         label: "Movies by decade",

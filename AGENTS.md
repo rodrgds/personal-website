@@ -172,7 +172,8 @@ Directus returns booleans as `0`/`1`: read them with `isTrue()` from
   selected completion.
 - Charts beyond BAR/LINE/PIE live in `src/lib/db/client/charts.ts`:
   COLUMNS (grouped, stacked, percent), STREAM, RADIAL, BOX, TREEMAP,
-  BUBBLES, WORDS, PROGRESS and VENN, each with at least one preset.
+  BUBBLES, WORDS, PROGRESS, VENN and CORRELATE (a grid of Pearson r
+  between every pair of number columns), each with at least one preset.
   Category labels are spaced for the viewer's width so phones stay legible.
 - `scrobbles` leaves out YouTube videos the scrobblers logged that are not music
   (esports matches, podcasts, vlogs): `src/lib/db/music.ts`, applied in

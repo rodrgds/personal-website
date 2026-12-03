@@ -17,6 +17,7 @@ const NOT_MUSIC_ARTISTS = new Set([
   "mymind",
   "naval",
   "ohnepixel raw",
+  "paper2audio",
   "pmfordie",
   "red bull bc one",
   "reysu",

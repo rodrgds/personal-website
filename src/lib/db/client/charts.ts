@@ -1,6 +1,6 @@
 // The charts that split values by a second column or lay shapes out
 // themselves: columns, streams, radial bars, box plots, treemaps, bubbles,
-// word clouds, progress bars and Venn diagrams.
+// word clouds, progress bars, Venn diagrams and correlation grids.
 
 import { el, svg } from "./dom";
 import {
@@ -985,6 +985,103 @@ export function renderVenn(result: QueryResult, stage: Stage): HTMLElement {
     plot,
     caption(
       `${membership.size.toLocaleString("en")} ${stage.args[1]} values in ${sets.length} sets; ${everywhere.toLocaleString("en")} in all of them. Each number counts the values in exactly that overlap.${dropped}`,
+    ),
+  );
+}
+
+/** Fewer rows than this per pair and r is left blank. */
+const MIN_PAIRS = 10;
+
+/** Pearson's r over the rows where both columns hold a number. */
+function pearson(xs: Array<number | null>, ys: Array<number | null>) {
+  let n = 0;
+  let sx = 0;
+  let sy = 0;
+  let sxx = 0;
+  let syy = 0;
+  let sxy = 0;
+  xs.forEach((x, index) => {
+    const y = ys[index];
+    if (x === null || y === null || y === undefined) return;
+    n += 1;
+    sx += x;
+    sy += y;
+    sxx += x * x;
+    syy += y * y;
+    sxy += x * y;
+  });
+  const spread = Math.sqrt((n * sxx - sx * sx) * (n * syy - sy * sy));
+  return {
+    n,
+    r: n >= MIN_PAIRS && spread > 0 ? (n * sxy - sx * sy) / spread : null,
+  };
+}
+
+export function renderCorrelate(result: QueryResult): HTMLElement {
+  // Number columns: most of their values are numbers.
+  const columns = result.columns
+    .map((name, index) => {
+      const values = result.rows.map((row) => {
+        const text = cellText(row[index]);
+        const value = Number(text);
+        return text !== "" && Number.isFinite(value) ? value : null;
+      });
+      const filled = result.rows.filter(
+        (row) => row[index] !== null && row[index] !== undefined,
+      ).length;
+      const numbers = values.filter((value) => value !== null).length;
+      return { name, values, numeric: numbers > 0 && numbers >= filled * 0.8 };
+    })
+    .filter((column) => column.numeric);
+  if (columns.length < 2)
+    return chart(caption("CORRELATE needs at least two number columns."));
+
+  const pairs: Array<{ a: string; b: string; r: number; n: number }> = [];
+  const narrow = window.innerWidth < 600 && columns.length > 5;
+  const grid = el("div", { class: "db-corr" });
+  // Cells shrink to fit a phone but stop growing at a readable size.
+  grid.style.gridTemplateColumns = `auto repeat(${columns.length}, minmax(0, 3rem))`;
+  grid.append(el("span"));
+  for (const column of columns)
+    grid.append(el("span", { class: "db-corr-x" }, column.name));
+  columns.forEach((row, i) => {
+    grid.append(el("span", { class: "db-corr-y" }, row.name));
+    columns.forEach((column, j) => {
+      if (i === j) {
+        grid.append(el("span", { class: "db-corr-cell self" }));
+        return;
+      }
+      const { r, n } = pearson(row.values, column.values);
+      const shown = r === null ? "" : r.toFixed(2).replace(/^(-?)0\./, "$1.");
+      const cell = el(
+        "span",
+        {
+          class: "db-corr-cell",
+          "data-tip":
+            r === null
+              ? `${row.name} and ${column.name}: too few rows together (${n})`
+              : `${row.name} and ${column.name}: r = ${r.toFixed(2)} over ${n.toLocaleString("en")} rows`,
+        },
+        narrow ? "" : shown,
+      );
+      if (r !== null) {
+        cell.style.setProperty("--h", r >= 0 ? "28" : "215");
+        cell.style.setProperty("--v", Math.abs(r).toFixed(3));
+        if (i < j) pairs.push({ a: row.name, b: column.name, r, n });
+      }
+      grid.append(cell);
+    });
+  });
+  const strongest = pairs
+    .sort((left, right) => Math.abs(right.r) - Math.abs(left.r))
+    .slice(0, 3)
+    .map((pair) => `${pair.a} and ${pair.b} (${pair.r.toFixed(2)})`);
+  return chart(
+    grid,
+    caption(
+      `Orange: the two rise together. Blue: one falls as the other rises. r runs from -1 to 1, over the rows where both have a value (blank below ${MIN_PAIRS}).${
+        strongest.length > 0 ? ` Strongest: ${strongest.join(", ")}.` : ""
+      }`,
     ),
   );
 }

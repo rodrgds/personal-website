@@ -125,6 +125,22 @@ const ICON_TABLE = {
     ["rect", { x: 1.5, y: 10, width: 13, height: 3, rx: 1.5 }],
     ["rect", { x: 1.5, y: 10, width: 5, height: 3, rx: 1.5, ...FILL }],
   ],
+  CORRELATE: [0, 1, 2].flatMap((row): Mark[] =>
+    [0, 1, 2].map((col): Mark => [
+      "rect",
+      {
+        x: 2 + col * 4.2,
+        y: 2 + row * 4.2,
+        width: 3.4,
+        height: 3.4,
+        rx: 0.6,
+        // The diagonal is an empty box, as in the chart.
+        fill: row === col ? "none" : "currentColor",
+        stroke: row === col ? "currentColor" : "none",
+        opacity: row === col ? 1 : ([0.9, 0.3, 0.5][(row + col) % 3] ?? 1),
+      },
+    ]),
+  ),
   VENN: [
     ["circle", { cx: 6, cy: 8, r: 4.3 }],
     ["circle", { cx: 10, cy: 8, r: 4.3 }],

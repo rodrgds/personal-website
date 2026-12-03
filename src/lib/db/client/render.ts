@@ -25,6 +25,7 @@ import {
   renderStream,
   renderTreemap,
   renderVenn,
+  renderCorrelate,
   renderWords,
 } from "./charts";
 import { renderMuscles } from "./muscles";
@@ -1148,6 +1149,7 @@ export function render(
   else if (name === "PROGRESS" && display)
     out.append(renderProgress(capped, display));
   else if (name === "VENN" && display) out.append(renderVenn(capped, display));
+  else if (name === "CORRELATE") out.append(renderCorrelate(capped));
   else out.append(renderTable(capped, options.hints, size));
   return out;
 }

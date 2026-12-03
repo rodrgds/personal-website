@@ -1019,6 +1019,46 @@ import Header from "../../components/common/Header.astro";
           color-mix(in srgb, currentColor 7%, transparent)
         );
       }
+      /* Correlation grid: orange for together, blue for opposite. */
+      .db-corr {
+        display: grid;
+        justify-content: start;
+        gap: 2px;
+        font-size: 0.72rem;
+        align-items: end;
+      }
+      .db-corr-x {
+        writing-mode: vertical-rl;
+        transform: rotate(180deg);
+        justify-self: center;
+        padding-bottom: 0.3rem;
+        opacity: 0.7;
+        white-space: nowrap;
+      }
+      .db-corr-y {
+        align-self: center;
+        padding-right: 0.4rem;
+        text-align: right;
+        opacity: 0.7;
+        white-space: nowrap;
+      }
+      .db-corr-cell {
+        display: grid;
+        place-items: center;
+        aspect-ratio: 1;
+        min-height: 0.9rem;
+        border-radius: 2px;
+        font-variant-numeric: tabular-nums;
+        background: color-mix(
+          in srgb,
+          light-dark(hsl(var(--h, 0) 85% 45%), hsl(var(--h, 0) 85% 60%))
+            calc(var(--v, 0) * 100%),
+          color-mix(in srgb, currentColor 7%, transparent)
+        );
+      }
+      .db-corr-cell.self {
+        background: none;
+      }
       /* Timeline: name | track, one row per span, years under it. */
       .db-timeline {
         display: grid;
@@ -1235,6 +1275,21 @@ import Header from "../../components/common/Header.astro";
       .db-tile .share {
         font-size: 0.72rem;
         opacity: 0.75;
+      }
+      /* A tile too small for its name at this width shows only its colour
+         (the hover still names it). */
+      .db-tile {
+        container-type: size;
+      }
+      @container (height < 3.2em) {
+        .db-tile > .share {
+          display: none;
+        }
+      }
+      @container (width < 3.5em) or (height < 1.9em) {
+        .db-tile > span {
+          display: none;
+        }
       }
       .db-bubbles {
         display: block;
