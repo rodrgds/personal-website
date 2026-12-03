@@ -141,7 +141,9 @@ Directus returns booleans as `0`/`1`: read them with `isTrue()` from
   a short `note` only where the title needs one; chart captions are
   hidden. Charts on axes and treemaps stretch to fill their tile, so pair
   each fixed-height chart (bars, tables, venns, calendars) with ones that
-  stretch, or with others of its height, and leave no gaps. Check 1440px,
+  stretch, or with others of its height, and leave no gaps. A bar list
+  beside a taller fixed tile takes `fill`: the server sends 20 bars and
+  the page shows as many as fit (8 on phones). Check 1440px,
   820px and 390px after changing it (`bunx playwright screenshot` with
   `--channel chrome --full-page`; the preview snapshot times out on it).
   The server runs the presets and sends only result rows (tables 7, bar
