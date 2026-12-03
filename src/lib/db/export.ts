@@ -15,7 +15,7 @@ import {
 } from "../json";
 import { getPersonalDataDirectus } from "../personal-data/directus";
 import { isMusic } from "./music";
-import { PUBLIC_TABLES, VIEWS, type PublicTable } from "./schema";
+import { DELAY_DAYS, PUBLIC_TABLES, VIEWS, type PublicTable } from "./schema";
 
 type Row = Record<string, SqlValue>;
 
@@ -664,14 +664,21 @@ const SELF_DOCS: Array<[string, string | null, string]> = [
   ["_docs", "column_name", "Column; NULL for the table itself"],
   ["_docs", "description", "What it holds"],
   ["_meta", null, "Facts about this copy of the database."],
-  ["_meta", "key", "generated_at or source"],
-  ["_meta", "value", "When it was built, and where it comes from"],
+  ["_meta", "key", "generated_at, as_of or source"],
+  [
+    "_meta",
+    "value",
+    "When it was built, the moment synced data stops (the clock /db runs on), and where it comes from",
+  ],
 ];
 
 /** Build the whole database in memory and return its bytes. */
 export async function buildPublicDatabase(): Promise<Uint8Array> {
   const [SQL, rows] = await Promise.all([sql(), loadRows()]);
   const db = new SQL.Database();
+  // Synced rows from the last DELAY_DAYS stay out (see DELAY_DAYS).
+  const asOf = new Date(Date.now() - DELAY_DAYS * 86_400_000).toISOString();
+  const cutoff = { time: asOf, date: asOf.slice(0, 10) };
   try {
     db.run("BEGIN");
     for (const definition of PUBLIC_TABLES) {
@@ -682,12 +689,23 @@ export async function buildPublicDatabase(): Promise<Uint8Array> {
           .join(", ")})`,
       );
       insert(db, definition, rows[table] ?? []);
+      if (definition.delayed) {
+        const [column, kind] = definition.delayed;
+        db.run(`DELETE FROM ${table} WHERE ${column} >= ?`, [cutoff[kind]]);
+      }
       for (const index of definition.indexes ?? []) {
         db.run(
           `CREATE INDEX ${table}_${index.join("_")} ON ${table} (${index.join(", ")})`,
         );
       }
     }
+    // Songs and titles only heard or watched since then would give it away.
+    db.run(
+      "DELETE FROM songs WHERE id NOT IN (SELECT song_id FROM scrobbles WHERE song_id IS NOT NULL)",
+    );
+    db.run(
+      "DELETE FROM titles WHERE id NOT IN (SELECT title_id FROM watch_history WHERE title_id IS NOT NULL)",
+    );
     for (const view of VIEWS) db.run(`CREATE VIEW ${view.name} AS ${view.sql}`);
 
     // What each table and column means, for the /db sidebar and completion.
@@ -707,10 +725,10 @@ export async function buildPublicDatabase(): Promise<Uint8Array> {
       doc.run([name, column, description]);
     doc.free();
     db.run("CREATE TABLE _meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)");
-    db.run("INSERT INTO _meta VALUES ('generated_at', ?), ('source', ?)", [
-      new Date().toISOString(),
-      "https://rgo.pt/db",
-    ]);
+    db.run(
+      "INSERT INTO _meta VALUES ('generated_at', ?), ('as_of', ?), ('source', ?)",
+      [new Date().toISOString(), asOf, "https://rgo.pt/db"],
+    );
     db.run("COMMIT");
     db.run("VACUUM");
     return db.export();

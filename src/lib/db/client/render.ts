@@ -36,6 +36,7 @@ import { colourOf, linkQuery, paint } from "./hints";
 import type { ColumnHint, Link } from "./hints";
 import { isJsonNumber, isJsonObject, isJsonString } from "../../json";
 import type { JsonValue } from "../../json";
+import { clockNow } from "../clock";
 
 /** Rows on one page of the results table. */
 const PAGE = 25;
@@ -598,7 +599,7 @@ function renderCalendar(result: QueryResult, stage: Stage): HTMLElement {
       byDay.set(key, (byDay.get(key) ?? 0) + num(row[vi]));
   }
   const keys = [...byDay.keys()].sort();
-  const today = new Date();
+  const today = new Date(clockNow());
   today.setUTCHours(0, 0, 0, 0);
   const last = new Date(
     Math.max(today.getTime(), Date.parse(keys[keys.length - 1] ?? "")) ||
@@ -961,7 +962,7 @@ function renderTimeline(result: QueryResult, stage: Stage): HTMLElement {
   const si = columnIndex(result, stage.args[1] ?? "");
   const ei = columnIndex(result, stage.args[2] ?? "");
   const ci = stage.args[3] ? columnIndex(result, stage.args[3]) : li;
-  const now = Date.now();
+  const now = clockNow();
   const spans = result.rows
     .map((row) => {
       const start = timeOf(row[si]);
