@@ -814,13 +814,13 @@ WHERE date >= '2025-12-19'
     presets: [
       {
         label: "Recently watched posters",
-        description: "Latest 24 movies and shows watched.",
+        description: "The last ten movies and shows I watched.",
         sql: `SELECT coalesce(show_title, title) AS title, max(poster_url) AS poster_url
 FROM watch_history
 WHERE poster_url IS NOT NULL AND watched_at IS NOT NULL
 GROUP BY 1
 ORDER BY max(watched_at) DESC
-LIMIT 24
+LIMIT 10
 |> GALLERY(poster_url, title)`,
       },
       {

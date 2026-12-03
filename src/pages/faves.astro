@@ -2,11 +2,10 @@
 import BaseHead from "../components/common/BaseHead.astro";
 import Header from "../components/common/Header.astro";
 import Footer from "../components/common/Footer.astro";
-import QueryBlock from "../components/common/QueryBlock.astro";
 import { imageSrc } from "../lib/cms/media";
 import { queryPublicDatabase, textOf } from "../lib/db/server";
 
-// The page is this query over the public database (/db), grouped by kind.
+// The page is this query over the public database (src/lib/db), grouped by kind.
 const SQL = `SELECT
   CASE kind
     WHEN 'movies' THEN 'Movies'
@@ -57,7 +56,7 @@ const sections = [...new Set(rows.map((row) => row.section))].map(
   <body>
     <Header />
     <main>
-      <QueryBlock title="Favorites" sql={SQL} />
+      <h1>Favorites</h1>
       {sections.map((section) => <section id={section.id}>
         <h2>{section.section}</h2>
         <ul>

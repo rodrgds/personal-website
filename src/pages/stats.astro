@@ -1,0 +1,165 @@
+---
+import BaseHead from "../components/common/BaseHead.astro";
+import Header from "../components/common/Header.astro";
+import Footer from "../components/common/Footer.astro";
+import { getStats } from "../lib/stats";
+import "../lib/db/client/charts.css";
+
+// Charts of my music, gym, walking, TV and code, drawn in the browser from
+// result rows the server works out once a week (src/lib/stats.ts).
+const { asOf, groups } = await getStats();
+const charts = groups.flatMap((group) => group.charts);
+const slug = (text: string): string =>
+  text
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+const until = new Date(asOf).toLocaleDateString("en-GB", {
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+  timeZone: "UTC",
+});
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <BaseHead
+      title="Stats"
+      description="Charts of the music I play, my training, walking, sleep, what I watch and the code I write."
+    />
+  </head>
+  <body>
+    <Header />
+    <main>
+      <h1>Stats</h1>
+      <p>
+        Patterns from the music I play, my training, my walks and sleep, what I
+        watch and the code I write. They come from apps that log these for me
+        (ListenBrainz, Hevy, Health Connect, WeTrakr and GitHub) and move on
+        once a week: these run until {until}.
+      </p>
+      <nav aria-label="Sections">
+        {groups.map((group, index) => (
+          <>{index > 0 && " · "}<a href={`#${slug(group.title)}`}
+              >{group.title}</a
+            ></>
+        ))}
+      </nav>
+      {groups.map((group) => <section id={slug(group.title)}>
+        <h2>{group.title}</h2>
+        <div class="bento">
+          {group.charts.map((chart) => <figure
+            id={slug(chart.label)}
+            class={`tile ${chart.size}${chart.tall ? " tall" : ""}`}
+          >
+            <h3><a href={`#${slug(chart.label)}`}>{chart.label}</a></h3>
+            <p>{chart.description}</p>
+            <div class="out" data-chart={charts.indexOf(chart)}></div>
+          </figure>)}
+        </div>
+      </section>)}
+    </main>
+    <Footer />
+    <script
+      type="application/json"
+      id="stats-data"
+      data-as-of={asOf}
+      set:html={JSON.stringify(charts).replaceAll("<", "\\u003c")}
+    />
+    <script>
+      import "../lib/db/client/stats";
+    </script>
+    <style>
+      /* The grid reaches past the text column: twelve tracks on a wide
+         screen, so a tile can take a quarter, a third, a half, two thirds
+         or the whole row; six on a tablet and one on a phone. */
+      section {
+        position: relative;
+        left: 50%;
+        translate: -50%;
+        width: min(100vw - 2rem, 90rem);
+      }
+      .bento {
+        display: grid;
+        grid-template-columns: repeat(12, minmax(0, 1fr));
+        grid-auto-flow: dense;
+        gap: 0.75rem;
+        margin-bottom: 2rem;
+      }
+      .tile {
+        margin: 0;
+        padding: 0.75rem 0.875rem;
+        border: 1px solid color-mix(in srgb, currentColor 15%, transparent);
+        border-radius: 12px;
+        background: color-mix(in srgb, currentColor 3%, Canvas);
+        min-width: 0;
+      }
+      .tile.xs {
+        grid-column: span 3;
+      }
+      .tile.s {
+        grid-column: span 4;
+      }
+      .tile.m {
+        grid-column: span 6;
+      }
+      .tile.l {
+        grid-column: span 8;
+      }
+      .tile.w {
+        grid-column: 1 / -1;
+      }
+      .tile.tall {
+        grid-row: span 2;
+      }
+      .tile h3 {
+        margin: 0;
+        font-size: 0.95rem;
+      }
+      .tile h3 a {
+        color: inherit;
+        text-decoration: none;
+      }
+      .tile > p {
+        margin: 0.1rem 0 0.5rem;
+        color: GrayText;
+        font-size: 0.8rem;
+        line-height: 1.4;
+      }
+      .tile .out {
+        min-width: 0;
+      }
+      @media (max-width: 64rem) {
+        .bento {
+          grid-template-columns: repeat(6, minmax(0, 1fr));
+        }
+        .tile.xs {
+          grid-column: span 3;
+        }
+        .tile.s,
+        .tile.m {
+          grid-column: span 3;
+        }
+        .tile.l {
+          grid-column: 1 / -1;
+        }
+      }
+      @media (max-width: 40rem) {
+        .tile.tall {
+          grid-row: auto;
+        }
+        .bento {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .tile.xs,
+        .tile.s,
+        .tile.m,
+        .tile.l {
+          grid-column: 1 / -1;
+        }
+      }
+    </style>
+  </body>
+</html>

@@ -2,12 +2,11 @@
 import BaseHead from "../components/common/BaseHead.astro";
 import Header from "../components/common/Header.astro";
 import Footer from "../components/common/Footer.astro";
-import QueryBlock from "../components/common/QueryBlock.astro";
 import UsesTree from "../components/common/UsesTree.astro";
 import type { UsesNode } from "../components/common/UsesTree.astro";
 import { queryPublicDatabase, textOf } from "../lib/db/server";
 
-// The page is this query over the public database (/db): the rows walked
+// The page is this query over the public database (src/lib/db): the rows walked
 // from each top-level item down through its children, in their saved order.
 const SQL = `WITH RECURSIVE tree AS (
   SELECT id, section, subsection, name, url, description, logo_url, referral,
@@ -73,7 +72,7 @@ for (const row of await queryPublicDatabase(SQL)) {
   <body>
     <Header />
     <main>
-      <QueryBlock title="Uses" sql={SQL} />
+      <h1>Uses</h1>
       {sections.map(({ section, groups }) => <section>
         <h2>{section}</h2>
         {groups.map((group) => (

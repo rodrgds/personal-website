@@ -35,6 +35,8 @@ export default defineConfig({
     "/cv/compact.pdf": "/cv/default.pdf",
     // About is the home's "Read more" now.
     "/about": "/#about",
+    // The SQL explorer became a page of fixed charts.
+    "/db": "/stats",
   },
   compressHTML: false,
   // The node build serves images through a cached wrapper of Astro's default

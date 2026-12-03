@@ -9,6 +9,26 @@ import type { Colour } from "./hints";
 
 // Helpers every chart shares: reading cells, numbers, axes and colours.
 
+let boxWidth: number | undefined;
+
+/** The width charts lay out for: the window's, unless setChartWidth says. */
+export function viewWidth(): number {
+  return boxWidth ?? innerWidth;
+}
+
+/**
+ * Lay charts out as if the window were `width` wide (for charts drawn into
+ * a box narrower than the page, such as a /stats tile), or the window again.
+ */
+export function setChartWidth(width?: number): void {
+  boxWidth = width;
+}
+
+/** About one axis label per 80px of plot, so labels never touch. */
+export function labelRoom(): number {
+  return Math.max(3, Math.floor(Math.min(viewWidth() - 60, 900) / 80));
+}
+
 export function columnIndex(result: QueryResult, name: string): number {
   const bare = name.replace(/^"|"$/g, "").toLowerCase();
   return result.columns.findIndex((column) => column.toLowerCase() === bare);

@@ -10,6 +10,7 @@ import {
   dot,
   evenly,
   labelChoice,
+  labelRoom,
   monthLabel,
   num,
   ordered,
@@ -470,9 +471,10 @@ function renderLine(result: QueryResult, stage: Stage): HTMLElement {
   const xText = rows.map((row) => cellText(row[xi]));
   const dates = xText.every((text) => /^\d{4}-\d{2}/.test(text));
   let indexes: number[] = [];
-  if (labels === "values") indexes = evenly(rows.length, 6);
-  else if (labels === "years") indexes = changes(xText, 4, 10);
-  else if (labels === "months") indexes = changes(xText, 7, 12);
+  const room = labelRoom();
+  if (labels === "values") indexes = evenly(rows.length, Math.min(6, room));
+  else if (labels === "years") indexes = changes(xText, 4, Math.min(10, room));
+  else if (labels === "months") indexes = changes(xText, 7, Math.min(12, room));
   const ticks = indexes.map((index, n) => {
     const text = xText[index] ?? "";
     return {
@@ -598,7 +600,7 @@ function renderCalendar(result: QueryResult, stage: Stage): HTMLElement {
       byDay.set(key, (byDay.get(key) ?? 0) + num(row[vi]));
   }
   const keys = [...byDay.keys()].sort();
-  const today = new Date();
+  const today = new Date(Date.now());
   today.setUTCHours(0, 0, 0, 0);
   const last = new Date(
     Math.max(today.getTime(), Date.parse(keys[keys.length - 1] ?? "")) ||

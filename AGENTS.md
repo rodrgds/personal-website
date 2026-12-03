@@ -64,7 +64,7 @@ The site is plain HTML (Dec 2026): the system font, a 44rem column and about
 services page) use system colours (`CanvasText`, `GrayText`, `LinkText`,
 `light-dark()`); there are no theme variables. No client router, no global scripts beyond
 analytics. Write pages as semantic HTML with the browser's defaults; add CSS
-only for layout a page cannot do without (the /db tools are the exception).
+only for layout a page cannot do without (the /stats charts are the exception).
 Keep it useful: real content, real photos, no decoration for its own sake.
 Show only counts that are true: a partial feed is not a total.
 
@@ -127,16 +127,28 @@ Directus returns booleans as `0`/`1`: read them with `isTrue()` from
   WeTrakr play, `is_backfill` for days with more than 24) and `thoughts`
   (Bluesky). There are no stored daily totals; the public database's
   `daily_activity` view sums them.
-- `/db` queries `rgo.sqlite`, built from Directus by `src/lib/db/export.ts`
-  (served at `/db/rgo.sqlite`, rebuilt at most every ten minutes). Only the
-  tables and columns in `src/lib/db/schema.ts` are public; add new public
-  data there, never by exposing Directus' own database.
-- `/cv`, `/uses` and `/faves` are each one query over `rgo.sqlite`, not
-  printed on the page but linked ("Run it in /db", `QueryBlock.astro`), so
-  the page and /db never disagree (/cv's link wraps its SQL in a `TREE`, one
-  node per section). Change what a page shows by changing its SQL;
-  add any column it needs to `src/lib/db/schema.ts` first. Entry pages
-  (`/cv/<id>`) still read Directus.
+- `rgo.sqlite` is the public database, built in memory from Directus by
+  `src/lib/db/export.ts` (rebuilt at most every ten minutes, no longer
+  served). Only the tables and columns in `src/lib/db/schema.ts` are
+  public; add new public data there, never by exposing Directus' own
+  database.
+- `/stats` shows charts from the /db presets: `STAT_GROUPS` in
+  `src/lib/stats.ts` names each by label with a tile size on a 12-track
+  bento grid (`xs` quarter to `w` full, `true` for a two-row tile). Rows
+  hold tiles of about the same height; check the layout at 1440px, a
+  tablet and 390px after changing it. The server runs the presets and
+  sends only result rows (tables 7, bar lists 8), never the tables behind
+  them. Synced data is cut at Monday 00:00 UTC and the charts are worked
+  out once a week, with SQL `'now'` and the client clock set to the cut,
+  so the page cannot show what happened this week. Directus keeps
+  everything.
+- `/cv`, `/uses` and `/faves` are each one query over `rgo.sqlite`. Change
+  what a page shows by changing its SQL; add any column it needs to
+  `src/lib/db/schema.ts` first. Entry pages (`/cv/<id>`) still read
+  Directus.
+- The /db SQL explorer is parked, unrouted, in `src/pages/_db/` and
+  `src/pages/api/_db-query.ts`; `/db` redirects to `/stats`. The notes
+  below describe it and the chart renderer it shares with /stats.
 - /db draws the schema from `rgo.sqlite` itself: `REFERENCES` in
   `schema.ts` become the diagram's lines, and `_docs` (which also describes
   itself and `_meta`) gives the notes.
@@ -175,20 +187,22 @@ Directus returns booleans as `0`/`1`: read them with `isTrue()` from
   COLUMNS (grouped, stacked, percent), STREAM, RADIAL, BOX, TREEMAP,
   BUBBLES, WORDS, PROGRESS, VENN and CORRELATE (a grid of Pearson r
   between every pair of number columns), each with at least one preset.
-  Category labels are spaced for the viewer's width so phones stay legible.
+  Category labels are spaced for the viewer's width so phones stay legible
+  (`setChartWidth()` in `chart-kit.ts` sets that width to a /stats tile's).
 - `scrobbles` leaves out YouTube videos the scrobblers logged that are not music
   (esports matches, podcasts, vlogs): `src/lib/db/music.ts`, applied in
   the export. Add new channels there.
 - Health Connect Webhook refuses a manual sync over about 25,000 records;
   heart rate at its coarsest (15 min) is ~96 a day, so backfill a year in
-  ranges of about five months. OHealth writes sleep sessions with no
+  ranges of about five months (Home, Manual Sync, Custom selection). The
+  phone's Health Connect history starts on 26 Dec 2025. OHealth writes sleep sessions with no
   stages, so the stage columns stay empty, and its total calories cover
   only part of the day; keep both out of presets.
 - `health_days.sleep_minutes` is built from `sleep_sessions` in the export:
   two sleep apps log the same nights, so duplicates are dropped and
   overlapping sessions count once.
 - The footer shows `socials` marked `primary` (YouTube, LinkedIn, X,
-  GitHub); the rest sit under "more" and in /db's `socials` table.
+  GitHub); the rest sit under "more".
 
 ## CV and content workflow
 
@@ -351,7 +365,8 @@ src/
   cv/                       # CV data, timeline and Typst/PDF generation
   layouts/                  # Default (MDX pages) and ToolLayout
   lib/cms/                  # Directus reads for pages
-  lib/db/                   # Public SQLite export and the /db client
+  lib/db/                   # Public SQLite export and the chart client
+  lib/stats.ts              # The /stats charts and their weekly cut
   lib/personal-data/        # Directus schema and sync jobs
   logos/                    # The few logos Logo.astro still shows
   pages/                    # Astro pages (.astro, .mdx) + API routes

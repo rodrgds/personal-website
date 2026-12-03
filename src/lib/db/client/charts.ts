@@ -12,10 +12,12 @@ import {
   columnIndex,
   evenly,
   labelChoice,
+  labelRoom,
   monthLabel,
   num,
   palette,
   shortNumber,
+  viewWidth,
 } from "./chart-kit";
 import type { Tick } from "./chart-kit";
 import type { QueryResult } from "./database";
@@ -74,8 +76,7 @@ function categoryTicks(
   const byYear =
     choice === "years" || (dates && choice === "values" && xs.length > 40);
   const byMonth = !byYear && dates && (choice === "months" || xs.length > 12);
-  // About one label per 80px the plot will have, so they never touch.
-  const room = Math.max(3, Math.floor(Math.min(innerWidth - 60, 900) / 80));
+  const room = labelRoom();
   const indexes = byYear
     ? changes(xs, 4, Math.min(10, room))
     : byMonth
@@ -761,7 +762,7 @@ export function renderWords(result: QueryResult, stage: Stage): HTMLElement {
     .sort((a, b) => b.weight - a.weight)
     .slice(0, 80);
   // Laid out at the width it will show at, so small words stay readable.
-  const width = Math.max(300, Math.min(760, innerWidth - 32));
+  const width = Math.max(300, Math.min(760, viewWidth() - 32));
   const height = Math.round(width * (width < 500 ? 0.9 : 0.56));
   const biggest = Math.max(26, Math.min(58, width / 11));
   const lo = Math.sqrt(words[words.length - 1]?.weight ?? 1);
@@ -1037,7 +1038,7 @@ export function renderCorrelate(result: QueryResult): HTMLElement {
     return chart(caption("CORRELATE needs at least two number columns."));
 
   const pairs: Array<{ a: string; b: string; r: number; n: number }> = [];
-  const narrow = window.innerWidth < 600 && columns.length > 5;
+  const narrow = viewWidth() < 600 && columns.length > 5;
   const grid = el("div", { class: "db-corr" });
   // Cells shrink to fit a phone but stop growing at a readable size.
   grid.style.gridTemplateColumns = `auto repeat(${columns.length}, minmax(0, 3rem))`;

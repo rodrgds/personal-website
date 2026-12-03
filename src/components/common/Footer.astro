@@ -1,7 +1,7 @@
 ---
 import { getSocials } from "../../lib/cms/content";
 
-// The main accounts show; the rest sit behind "more" (and in /db's socials).
+// The main accounts show; the rest sit behind "more".
 const socials = await getSocials();
 const main = socials.filter((social) => social.primary);
 const rest = socials.filter((social) => !social.primary);
