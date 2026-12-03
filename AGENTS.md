@@ -58,17 +58,13 @@ The production build prerenders CV PDFs and therefore genuinely requires Typst.
 
 ## UI direction and browser QA
 
-The site looks like a terminal (restored Dec 2026 after a short plain-HTML
-spell): JetBrains Mono, Flexoki colours as tokens in `src/styles/global.css`
-(`--accent`, `--tc-*`, `--border-color`, `--surface-color`, ...), light and
-dark through `data-theme` with the footer toggle, scanlines, windows
-(`TermWindow.astro`, `.term-win`) and page headings that read as a prompt
-(`QueryBlock` with `command`, e.g. `$ htop --user rodrigo`) or Markdown
-(`# Uses`). The home is a desk of windows (`Home.astro`) behind a short boot
-with the three.js scene (`src/lib/home/`); pinching out leaves the screen
-(desk mode). There is no interactive shell, vim keys, link hints or peek
-cards any more; do not bring them back. No client router: page changes use
-cross-document view transitions (`@view-transition` in global.css).
+The site is plain HTML (Dec 2026): the system font, a 44rem column and about
+35 lines of global CSS in `BaseHead.astro` (layout, light and dark through
+`color-scheme`, logo inversion). Old pages (/csfloat, /donate, the
+services page) use system colours (`CanvasText`, `GrayText`, `LinkText`,
+`light-dark()`); there are no theme variables. No client router, no global scripts beyond
+analytics. Write pages as semantic HTML with the browser's defaults; add CSS
+only for layout a page cannot do without (the /db tools are the exception).
 Keep it useful: real content, real photos, no decoration for its own sake.
 Show only counts that are true: a partial feed is not a total.
 
@@ -124,24 +120,13 @@ Directus returns booleans as `0`/`1`: read them with `isTrue()` from
   footer stay text only. Fave covers, posters included, are Directus files
   too, never outside links. Every `img.logo` fits a 1em square.
 - The blog and CV MDX files, `src/assets/cv`, `src/data/about.md` and
-  `uses.mdx` were migrated into Directus (Dec 2026) and deleted;
-  `/activity` and `/20` were removed. The home windows read Directus (the
-  portrait, posts, the about page, whose photos play in life.exe) and
-  `rgo.sqlite` (now.log, thoughts, uses, faves, the activity graph from
-  `daily_activity`) in `src/pages/index.astro`.
+  `uses.mdx` were migrated into Directus (Dec 2026) and deleted, and the
+  old terminal UI, 3D boot scene, home windows, `/activity` and `/20` were
+  removed.
 - Synced data: `contributions` (GitHub, LeetCode), `watch_history` (every
   WeTrakr play, `is_backfill` for days with more than 24) and `thoughts`
   (Bluesky). There are no stored daily totals; the public database's
   `daily_activity` view sums them.
-- For privacy, synced tables (those with `delayed` in `schema.ts`: music,
-  health, workouts, TV, weather, code) leave out the last `DELAY_DAYS` (30);
-  songs and titles only seen since then go too. Content (posts, CV, uses,
-  faves, thoughts) is current. `_meta.as_of` holds the cut, and /db runs
-  every query on that clock (`src/lib/db/clock.ts`: SQLite's 'now',
-  `days_ago()`, calendars and timelines), so "last 30 days" means the 30
-  days before it. Use `clockNow()`, never `Date.now()`, for dates in /db
-  code. The question box is told the same date. New synced tables need
-  `delayed` too.
 - `/db` queries `rgo.sqlite`, built from Directus by `src/lib/db/export.ts`
   (served at `/db/rgo.sqlite`, rebuilt at most every ten minutes). Only the
   tables and columns in `src/lib/db/schema.ts` are public; add new public
@@ -358,10 +343,7 @@ verify                # oxlint + format-check + astro check
 ```
 src/
   components/
-    common/                 # Head, header, footer, logos, page heading, windows
-    features/home/          # The home's windows, activity graph, globe
-    features/cv/            # The /cv process table
-    features/favorites/     # The /faves grep window
+    common/                 # Head, header, footer, logos, page heading
     features/slides/        # Slide deck components and runtime
     tools/                  # /csfloat monitor
     ui/                     # Form controls the monitor uses
@@ -369,13 +351,10 @@ src/
   cv/                       # CV data, timeline and Typst/PDF generation
   layouts/                  # Default (MDX pages) and ToolLayout
   lib/cms/                  # Directus reads for pages
-  lib/home/                 # Boot, 3D desk scene and desk mode
-  lib/now/                  # The ASCII globe
   lib/db/                   # Public SQLite export and the /db client
   lib/personal-data/        # Directus schema and sync jobs
   logos/                    # The few logos Logo.astro still shows
   pages/                    # Astro pages (.astro, .mdx) + API routes
-  styles/global.css         # Theme tokens and shared terminal styles
   config.ts                 # Site-level constants (SITE_TITLE, SITE_DESCRIPTION)
 ```
 
@@ -430,9 +409,9 @@ When modifying existing components, **follow their existing pattern**. For new c
 
 ### CSS
 
-- Global CSS is `src/styles/global.css` (imported by `BaseHead.astro`). Use
-  its tokens (`var(--accent)`, `var(--gray-color)`, `var(--tc-date)`, ...)
-  so pages follow the theme toggle; never hard-code colours.
+- Global CSS is the short block in `BaseHead.astro`; there is no global
+  stylesheet or theme variables. Use system colours (`CanvasText`,
+  `GrayText`, `LinkText`) and `light-dark()` for anything a page adds.
 - Scope page and component styles (`<style>` in the component).
 
 ### Astro Server Actions
@@ -455,9 +434,8 @@ spend the turn repeatedly searching for unavailable helper names.
 
 ### Global scripts and production hydration
 
-`src/components/common/BaseHead.astro` loads global.css, the theme toggle,
-the sound cues (`src/lib/sound.ts`) and the analytics script; keep page
-behaviour in the page.
+`src/components/common/BaseHead.astro` holds the global CSS and the
+analytics script; keep page behaviour in the page.
 
 Do not place a `client:*` Astro/Svelte island inside content passed to another
 hydrated island such as an expandable CV card. In production, Astro can emit

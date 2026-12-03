@@ -3,10 +3,7 @@ import BaseHead from "../components/common/BaseHead.astro";
 import Header from "../components/common/Header.astro";
 import Footer from "../components/common/Footer.astro";
 import QueryBlock from "../components/common/QueryBlock.astro";
-import FavoritesPage from "../components/features/favorites/FavoritesPage.svelte";
-import type { Fave } from "../components/features/favorites/types";
 import { imageSrc } from "../lib/cms/media";
-import { isJsonString, parseJson } from "../lib/json";
 import { queryPublicDatabase, textOf } from "../lib/db/server";
 
 // The page is this query over the public database (/db), grouped by kind.
@@ -21,7 +18,7 @@ const SQL = `SELECT
     WHEN 'videos' THEN 'Videos'
     ELSE 'Cool stuff'
   END AS section,
-  kind, title, creator, year, rating, categories, url, image_url, icon, comment
+  title, creator, year, url, image_url, icon, comment
 FROM faves
 ORDER BY
   CASE kind
@@ -31,37 +28,22 @@ ORDER BY
   END,
   sort, title`;
 
-const SECTION_IDS = [
-  "movies",
-  "shows",
-  "podcasts",
-  "books",
-  "blogs",
-  "articles",
-  "videos",
-  "cool",
-];
-
-function tagsOf(value: string | null): string[] {
-  const parsed = value ? parseJson(value) : null;
-  return Array.isArray(parsed) ? parsed.filter(isJsonString) : [];
-}
-
-const rows = await queryPublicDatabase(SQL);
-const faves: Fave[] = rows.map((row, index) => ({
-  id: index,
-  kind: textOf(row.kind) ?? "cool",
+const rows = (await queryPublicDatabase(SQL)).map((row) => ({
   section: textOf(row.section) ?? "",
   title: textOf(row.title) ?? "",
-  author: textOf(row.creator),
-  year: textOf(row.year),
-  rating: Math.min(5, Math.max(0, Number(row.rating) || 0)),
-  categories: tagsOf(textOf(row.categories)),
+  byline: [textOf(row.creator), textOf(row.year)].filter(Boolean).join(", "),
   url: textOf(row.url),
-  image: imageSrc(textOf(row.image_url), 48) ?? null,
+  image: imageSrc(textOf(row.image_url), 96),
   icon: textOf(row.icon),
   comment: textOf(row.comment),
 }));
+const sections = [...new Set(rows.map((row) => row.section))].map(
+  (section) => ({
+    section,
+    id: section.toLowerCase().replace(/\W+/g, "-"),
+    rows: rows.filter((row) => row.section === section),
+  }),
+);
 ---
 
 <!doctype html>
@@ -75,12 +57,30 @@ const faves: Fave[] = rows.map((row, index) => ({
   <body>
     <Header />
     <main>
-      <QueryBlock
-        title="Favorites"
-        sql={SQL}
-        command="cat faves | sort -k rating"
-      />
-      <FavoritesPage client:load faves={faves} order={SECTION_IDS} />
+      <QueryBlock title="Favorites" sql={SQL} />
+      {sections.map((section) => <section id={section.id}>
+        <h2>{section.section}</h2>
+        <ul>
+          {section.rows.map((item) => <li>
+            {item.image && (
+              <img
+                class="cover"
+                src={item.image}
+                alt=""
+                width="32"
+                height="48"
+                loading="lazy"
+                decoding="async"
+              />
+            )}
+            {!item.image && item.icon && <span aria-hidden="true">{item.icon}
+            </span>}
+            {item.url ? <a href={item.url}>{item.title}</a> : item.title}
+            {item.byline && <small>{item.byline}</small>}
+            {item.comment && <> - {item.comment}</>}
+          </li>)}
+        </ul>
+      </section>)}
     </main>
     <Footer />
   </body>

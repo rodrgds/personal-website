@@ -2,15 +2,12 @@
 import BaseHead from "../components/common/BaseHead.astro";
 import Footer from "../components/common/Footer.astro";
 import Header from "../components/common/Header.astro";
+import MediaLogo from "../components/common/MediaLogo.astro";
 import QueryBlock from "../components/common/QueryBlock.astro";
-import CVProcessTable, {
-  type CVRow,
-} from "../components/features/cv/CVProcessTable.astro";
 import { cvProfiles } from "../cv/profiles";
 import { queryPublicDatabase, textOf } from "../lib/db/server";
 
 // The page is this query over the public database (/db), grouped by section.
-// `type`, `name` and `context` are the short forms the process table shows.
 const SQL = `SELECT
   CASE kind
     WHEN 'experience' THEN 'Work'
@@ -29,25 +26,7 @@ const SQL = `SELECT
   END AS subtitle,
   start_date,
   iif(kind IN ('honor', 'certification'), NULL, coalesce(end_date, 'now')) AS end_date,
-  logo_url,
-  CASE kind
-    WHEN 'experience' THEN 'work'
-    WHEN 'project' THEN iif(category = 'university', 'uni', 'build')
-    WHEN 'education' THEN 'study'
-    WHEN 'honor' THEN 'award'
-    ELSE 'course'
-  END AS type,
-  coalesce(short, iif(kind = 'experience', role, name)) AS name,
-  CASE kind
-    WHEN 'experience' THEN coalesce(org_short, name)
-    WHEN 'project' THEN coalesce(tagline, iif(category = 'university', 'University project', 'Personal project'))
-    WHEN 'education' THEN role || ', ' || area
-    ELSE coalesce(org_short, org)
-  END AS context,
-  kind IN ('honor', 'certification') AS point,
-  end_date IS NULL AS open,
-  status,
-  coalesce(tagline, json_extract(bullets, '$[0]')) AS summary
+  logo_url
 FROM cv
 ORDER BY
   CASE kind
@@ -79,36 +58,25 @@ FROM page
 ORDER BY n
 |> TREE(id, parent, title, note, link)`;
 
-const rows: CVRow[] = (await queryPublicDatabase(SQL)).map((row) => {
-  const type = textOf(row.type);
-  return {
-    id: textOf(row.id) ?? "",
-    type:
-      type === "work" ||
-      type === "build" ||
-      type === "uni" ||
-      type === "study" ||
-      type === "award"
-        ? type
-        : "course",
-    name: textOf(row.name) ?? "",
-    context: textOf(row.context) ?? "",
-    title: textOf(row.title) ?? "",
-    subtitle: textOf(row.subtitle),
-    startDate: textOf(row.start_date) ?? "",
-    // "now" stands for a missing end date in the SQL; the table wants null.
-    endDate: row.open ? null : textOf(row.end_date),
-    point: Boolean(row.point),
-    status: textOf(row.status),
-    summary: textOf(row.summary),
-    logo: textOf(row.logo_url),
-  };
-});
+const rows = (await queryPublicDatabase(SQL)).map((row) => ({
+  section: textOf(row.section) ?? "",
+  id: textOf(row.id) ?? "",
+  title: textOf(row.title) ?? "",
+  subtitle: textOf(row.subtitle),
+  startDate: textOf(row.start_date) ?? "",
+  endDate: textOf(row.end_date),
+  logo: textOf(row.logo_url),
+}));
+const sections = [...new Set(rows.map((row) => row.section))].map(
+  (section) => ({
+    section,
+    rows: rows.filter((row) => row.section === section),
+  }),
+);
 
 const profileDownloads = Object.entries(cvProfiles).map(([slug, profile]) => ({
   slug,
   label: profile.label.replace("Rodrigo Dias - ", ""),
-  file: slug === "default" ? "cv.pdf" : `cv-${slug}.pdf`,
 }));
 ---
 
@@ -133,70 +101,34 @@ const profileDownloads = Object.entries(cvProfiles).map(([slug, profile]) => ({
   <body>
     <Header />
     <main>
-      <div class="cv-toolbar">
-        <QueryBlock title="CV" sql={TREE_SQL} command="htop --user rodrigo" />
-        <div class="downloads">
-          {profileDownloads.map((profile) => <a
-            href={`/cv/${profile.slug}.pdf`}
-            class="download"
-            title={`Download ${profile.label} as PDF`}
-            data-no-link-fx
-            >↓ {profile.file}</a
-          >)}
-        </div>
-      </div>
-      <p class="cv-lead">
-        Everything I have worked on, as a process list. Running things are what
-        I do now. Open a row for the full story.
+      <QueryBlock title="CV" sql={TREE_SQL} />
+      <p>
+        PDF:
+        {profileDownloads.map((profile, index) => (
+          <>
+            {index > 0 && " · "}<a href={`/cv/${profile.slug}.pdf`}
+              >{profile.label}</a
+            >
+          </>
+        ))}
       </p>
-      <CVProcessTable rows={rows} />
+      {sections.map(({ section, rows }) => <section
+        id={section.toLowerCase().replace(/\W+/g, "-")}
+      >
+        <h2>{section}</h2>
+        <ul>
+          {rows.map((row) => <li>
+            <MediaLogo id={row.logo} /><a href={`/cv/${row.id}`}>{row.title}</a
+            >{row.subtitle && <>, {row.subtitle}</>}
+            <small
+              >({row.endDate
+                ? `${row.startDate} to ${row.endDate}`
+                : row.startDate})</small
+            >
+          </li>)}
+        </ul>
+      </section>)}
     </main>
     <Footer />
   </body>
 </html>
-
-<style>
-  /* The process list is a wide dashboard. */
-  :global(body:has(.ps) > main) {
-    width: min(100%, var(--wide-width));
-  }
-
-  .cv-toolbar {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem 1.5ch;
-    align-items: baseline;
-    justify-content: space-between;
-    margin-bottom: 0.8rem;
-  }
-
-  .cv-toolbar :global(.page-head) {
-    margin: 0;
-  }
-
-  .downloads {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.3rem;
-    font-size: 0.82rem;
-  }
-
-  .download {
-    padding: 0.05rem 0.5rem;
-    border: 1px solid var(--border-color);
-    color: var(--link-color);
-    text-decoration: none;
-    text-shadow: none;
-  }
-
-  .download:hover {
-    border-color: var(--heading-color);
-    color: var(--heading-color);
-  }
-
-  .cv-lead {
-    margin: 0 0 1.2rem;
-    color: var(--gray-color);
-    font-size: 0.86rem;
-  }
-</style>

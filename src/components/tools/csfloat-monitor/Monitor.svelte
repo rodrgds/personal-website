@@ -1164,8 +1164,8 @@ onMount(() => {
 
 <style>
   :global(.panel) {
-    background-color: var(--surface-color);
-    border: 1px solid var(--border-color);
+    background-color: Canvas;
+    border: 1px solid color-mix(in srgb, CanvasText 25%, transparent);
     border-radius: 0;
     padding: 16px;
   }
@@ -1177,7 +1177,7 @@ onMount(() => {
     display: flex;
     align-items: center;
     gap: 0.5rem;
-    color: var(--heading-color);
+    color: CanvasText;
   }
 
   /* Logs */
@@ -1191,45 +1191,45 @@ onMount(() => {
     display: flex;
     flex-direction: column;
     padding: 0.6rem 0.75rem;
-    background: var(--bg-secondary);
+    background: color-mix(in srgb, CanvasText 6%, Canvas);
     border-radius: 0;
-    border: 1px solid var(--border-color);
+    border: 1px solid color-mix(in srgb, CanvasText 25%, transparent);
   }
 
   .log-info {
-    background-color: var(--bg-secondary);
-    border-color: var(--border-color);
-    border-left-color: var(--gray-color);
-    color: var(--text-color);
+    background-color: color-mix(in srgb, CanvasText 6%, Canvas);
+    border-color: color-mix(in srgb, CanvasText 25%, transparent);
+    border-left-color: GrayText;
+    color: CanvasText;
   }
 
   .log-check {
-    background-color: var(--surface-color);
-    border-color: var(--border-color);
-    border-left-color: var(--border-color);
-    color: var(--gray-color);
+    background-color: Canvas;
+    border-color: color-mix(in srgb, CanvasText 25%, transparent);
+    border-left-color: color-mix(in srgb, CanvasText 25%, transparent);
+    color: GrayText;
     opacity: 0.9;
   }
 
   .log-success {
-    background-color: color-mix(in srgb, var(--flexoki-green) 12%, transparent);
-    border-color: color-mix(in srgb, var(--flexoki-green) 24%, transparent);
-    border-left-color: var(--flexoki-green);
-    color: var(--flexoki-green);
+    background-color: color-mix(in srgb, light-dark(#1a7f37, #3fb950) 12%, transparent);
+    border-color: color-mix(in srgb, light-dark(#1a7f37, #3fb950) 24%, transparent);
+    border-left-color: light-dark(#1a7f37, #3fb950);
+    color: light-dark(#1a7f37, #3fb950);
   }
 
   .log-warning {
-    background-color: color-mix(in srgb, var(--flexoki-yellow) 12%, transparent);
-    border-color: color-mix(in srgb, var(--flexoki-yellow) 24%, transparent);
-    border-left-color: var(--flexoki-yellow);
-    color: var(--flexoki-yellow);
+    background-color: color-mix(in srgb, light-dark(#9a6700, #d29922) 12%, transparent);
+    border-color: color-mix(in srgb, light-dark(#9a6700, #d29922) 24%, transparent);
+    border-left-color: light-dark(#9a6700, #d29922);
+    color: light-dark(#9a6700, #d29922);
   }
 
   .log-error {
-    background-color: color-mix(in srgb, var(--error) 12%, transparent);
-    border-color: color-mix(in srgb, var(--error) 24%, transparent);
-    border-left-color: var(--error);
-    color: var(--error);
+    background-color: color-mix(in srgb, light-dark(#cf222e, #f85149) 12%, transparent);
+    border-color: color-mix(in srgb, light-dark(#cf222e, #f85149) 24%, transparent);
+    border-left-color: light-dark(#cf222e, #f85149);
+    color: light-dark(#cf222e, #f85149);
   }
 
   .link-btn {
@@ -1237,8 +1237,8 @@ onMount(() => {
     font-weight: bold;
     padding: 0.1rem 0.4rem;
     border-radius: 0;
-    background-color: var(--link-color);
-    color: var(--background-color);
+    background-color: LinkText;
+    color: Canvas;
     align-self: flex-start;
     margin-top: 0.1rem;
     text-decoration: none;
@@ -1259,24 +1259,24 @@ onMount(() => {
   }
 
   .stat--requests {
-    border-left: 4px solid color-mix(in srgb, var(--link-color) 45%, transparent);
+    border-left: 4px solid color-mix(in srgb, LinkText 45%, transparent);
   }
   .stat--deals {
     border-left: 4px solid
-      color-mix(in srgb, var(--flexoki-green) 48%, transparent);
+      color-mix(in srgb, light-dark(#1a7f37, #3fb950) 48%, transparent);
   }
   .stat--seen {
-    border-left: 4px solid color-mix(in srgb, var(--gray-color) 38%, transparent);
+    border-left: 4px solid color-mix(in srgb, GrayText 38%, transparent);
   }
   .stat--lastcheck {
-    border-left: 4px solid color-mix(in srgb, var(--gray-color) 38%, transparent);
+    border-left: 4px solid color-mix(in srgb, GrayText 38%, transparent);
   }
 
   .stat-label-mini {
     font-size: 8px;
     text-transform: uppercase;
     font-weight: 800;
-    color: var(--gray-color);
+    color: GrayText;
     opacity: 0.7;
     letter-spacing: 0.1em;
     margin-bottom: 2px;
@@ -1286,7 +1286,7 @@ onMount(() => {
     font-family: "JetBrains Mono", "Courier New", monospace;
     font-size: 1rem;
     font-weight: 800;
-    color: var(--heading-color);
+    color: CanvasText;
   }
 
   :global(.dark) .stat-value-mini {
@@ -1315,11 +1315,11 @@ onMount(() => {
       opacity: 0.5 !important;
     }
     .section-title {
-      color: var(--heading-color) !important;
+      color: CanvasText !important;
     }
     .form-section {
       background: transparent !important;
-      border-color: var(--border-color) !important;
+      border-color: color-mix(in srgb, CanvasText 25%, transparent) !important;
     }
     .log-container {
       background: transparent !important;
@@ -1387,16 +1387,16 @@ onMount(() => {
     background: #9ca3af;
   }
   .status-dot.active {
-    background: var(--flexoki-green);
+    background: light-dark(#1a7f37, #3fb950);
     animation: pulse 1.5s infinite ease-in-out;
   }
   .status-label {
     font-size: 12px;
     font-weight: 600;
-    color: var(--gray-color);
+    color: GrayText;
   }
   :global(.dark) .status-label.active {
-    color: var(--flexoki-green);
+    color: light-dark(#1a7f37, #3fb950);
   }
 
   @keyframes pulse {
@@ -1414,14 +1414,14 @@ onMount(() => {
   .countdown-card {
     margin-bottom: 20px;
     padding: 12px;
-    border: 1px solid color-mix(in srgb, var(--link-color) 24%, transparent);
+    border: 1px solid color-mix(in srgb, LinkText 24%, transparent);
     border-radius: 0;
     position: relative;
-    background: color-mix(in srgb, var(--link-color) 8%, transparent);
+    background: color-mix(in srgb, LinkText 8%, transparent);
   }
   :global(.dark) .countdown-card {
-    background: color-mix(in srgb, var(--link-color) 10%, transparent);
-    border-color: color-mix(in srgb, var(--link-color) 28%, transparent);
+    background: color-mix(in srgb, LinkText 10%, transparent);
+    border-color: color-mix(in srgb, LinkText 28%, transparent);
   }
   .countdown-header {
     margin-bottom: 8px;
@@ -1431,11 +1431,11 @@ onMount(() => {
     font-weight: 800;
     text-transform: uppercase;
     letter-spacing: 0.12em;
-    color: var(--link-color);
+    color: LinkText;
     margin-bottom: 4px;
   }
   :global(.dark) .countdown-title {
-    color: var(--link-color);
+    color: LinkText;
   }
   .countdown-row {
     display: flex;
@@ -1446,29 +1446,29 @@ onMount(() => {
     font-size: 32px;
     font-weight: 900;
     font-family: "JetBrains Mono", monospace;
-    color: var(--link-color);
+    color: LinkText;
   }
   :global(.dark) .countdown-number {
-    color: var(--link-color);
+    color: LinkText;
   }
   .countdown-subtext {
     font-size: 10px;
     font-weight: 700;
-    color: var(--link-color);
+    color: LinkText;
     text-transform: uppercase;
   }
   .countdown-hint {
     font-size: 10px;
-    color: var(--gray-color);
+    color: GrayText;
     opacity: 0.7;
   }
   .syncing {
     font-size: 18px;
     font-weight: 700;
-    color: var(--link-color);
+    color: LinkText;
   }
   :global(.dark) .syncing {
-    color: var(--link-color);
+    color: LinkText;
     animation: pulse 1.2s infinite;
   }
   .proxy-header-row {
@@ -1480,7 +1480,7 @@ onMount(() => {
 
   .help-text-header {
     font-size: 0.75rem;
-    color: var(--gray-color);
+    color: GrayText;
   }
 
   .checkbox-wrapper {
@@ -1495,6 +1495,7 @@ onMount(() => {
     min-width: 0 !important;
   }
 
+  :global(.ui-icon),
   :global(.narrow-btn svg) {
     width: 1rem;
     height: 1rem;
@@ -1503,15 +1504,15 @@ onMount(() => {
   .tip-box {
     margin-top: 0.75rem;
     padding: 0.75rem;
-    background: color-mix(in srgb, var(--link-color) 6%, transparent);
-    border: 1px solid color-mix(in srgb, var(--link-color) 14%, transparent);
+    background: color-mix(in srgb, LinkText 6%, transparent);
+    border: 1px solid color-mix(in srgb, LinkText 14%, transparent);
     border-radius: 0;
     font-size: 0.8rem;
-    color: var(--text-color);
+    color: CanvasText;
   }
   :global(.dark) .tip-box {
-    background: color-mix(in srgb, var(--link-color) 10%, transparent);
-    border-color: color-mix(in srgb, var(--link-color) 20%, transparent);
+    background: color-mix(in srgb, LinkText 10%, transparent);
+    border-color: color-mix(in srgb, LinkText 20%, transparent);
   }
   .tip-box ol {
     margin: 0.5rem 0 0 1.2rem;
@@ -1522,7 +1523,7 @@ onMount(() => {
   }
   .tip-divider {
     border: none;
-    border-top: 1px solid var(--border-color);
+    border-top: 1px solid color-mix(in srgb, CanvasText 25%, transparent);
     margin: 0.75rem 0;
     opacity: 0.5;
   }
@@ -1535,19 +1536,19 @@ onMount(() => {
     height: 4px;
     border-radius: 0;
     overflow: hidden;
-    background: color-mix(in srgb, var(--link-color) 20%, transparent);
+    background: color-mix(in srgb, LinkText 20%, transparent);
   }
   :global(.dark) .progress {
-    background: var(--bg-secondary);
+    background: color-mix(in srgb, CanvasText 6%, Canvas);
   }
   .progress-fill {
     height: 100%;
     border-radius: 0;
-    background: var(--link-color);
+    background: LinkText;
     transition: width 100ms linear;
   }
   :global(.dark) .progress-fill {
-    background: var(--link-color);
+    background: LinkText;
   }
   .proxies-list {
     display: flex;
@@ -1589,7 +1590,7 @@ onMount(() => {
   .visualization-container {
     margin-top: 1.5rem;
     padding-top: 1rem;
-    border-top: 1px solid var(--border-color);
+    border-top: 1px solid color-mix(in srgb, CanvasText 25%, transparent);
   }
 
   .examples-list {
@@ -1607,7 +1608,7 @@ onMount(() => {
     background: rgba(0, 0, 0, 0.03);
     border-radius: 0;
     font-size: 0.8rem;
-    font-family: var(--font-family-mono);
+    font-family: ui-monospace, monospace;
   }
 
   :global(.dark) .example-row {
@@ -1620,10 +1621,10 @@ onMount(() => {
   :global(.ex-arrow) {
     width: 0.8rem;
     height: 0.8rem;
-    color: var(--gray-color);
+    color: GrayText;
   }
   .ex-disc {
-    color: var(--primary-color);
+    color: LinkText;
     font-weight: 700;
   }
 
@@ -1639,12 +1640,12 @@ onMount(() => {
   }
   .help-text {
     font-size: 10px;
-    color: var(--gray-color);
+    color: GrayText;
     margin-top: 4px;
     display: block;
   }
   :global(.dark) .help-text {
-    color: var(--gray-color);
+    color: GrayText;
   }
   .two-col-grid {
     display: grid;
@@ -1653,7 +1654,7 @@ onMount(() => {
   }
   .divider {
     border: 0;
-    border-top: 1px solid var(--border-color);
+    border-top: 1px solid color-mix(in srgb, CanvasText 25%, transparent);
     margin: 12px 0;
   }
   .nested-config {
@@ -1661,10 +1662,10 @@ onMount(() => {
     flex-direction: column;
     gap: 12px;
     padding-left: 12px;
-    border-left: 2px solid var(--border-color);
+    border-left: 2px solid color-mix(in srgb, CanvasText 25%, transparent);
   }
   :global(.dark) .nested-config {
-    border-left-color: var(--border-color);
+    border-left-color: color-mix(in srgb, CanvasText 25%, transparent);
   }
   .nested-actions {
     padding-top: 8px;
@@ -1672,7 +1673,7 @@ onMount(() => {
   .settings-footer {
     margin-top: 16px;
     padding-top: 16px;
-    border-top: 1px solid var(--border-color);
+    border-top: 1px solid color-mix(in srgb, CanvasText 25%, transparent);
   }
 
   .logs-panel {
@@ -1688,7 +1689,7 @@ onMount(() => {
     align-items: center;
     margin-bottom: 0.75rem;
     padding-bottom: 0.5rem;
-    border-bottom: 1px solid var(--border-color);
+    border-bottom: 1px solid color-mix(in srgb, CanvasText 25%, transparent);
   }
   :global(.dark) .logs-header {
     background: rgba(24, 24, 27, 0.5);

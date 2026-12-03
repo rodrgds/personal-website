@@ -26,20 +26,20 @@ export interface EditorOptions {
   onRun: () => void;
 }
 
-/** SQL colours: the terminal palette, which follows the theme. */
+/** SQL colours that read in both themes. */
 const HIGHLIGHT = HighlightStyle.define([
-  { tag: tags.keyword, color: "var(--tc-key)", fontWeight: "700" },
+  { tag: tags.keyword, color: "light-dark(#7c3aed, #c4b5fd)" },
   {
     tag: [tags.string, tags.special(tags.string)],
-    color: "var(--tc-string)",
+    color: "light-dark(#047857, #6ee7b7)",
   },
   {
     tag: [tags.number, tags.bool, tags.null],
-    color: "var(--tc-date)",
+    color: "light-dark(#b45309, #fbbf24)",
   },
-  { tag: tags.comment, color: "var(--gray-color)", fontStyle: "italic" },
-  { tag: [tags.operator, tags.punctuation], color: "var(--gray-color)" },
-  { tag: tags.typeName, color: "var(--tc-tag)" },
+  { tag: tags.comment, color: "GrayText", fontStyle: "italic" },
+  { tag: [tags.operator, tags.punctuation], color: "GrayText" },
+  { tag: tags.typeName, color: "light-dark(#0369a1, #7dd3fc)" },
 ]);
 
 export function createEditor(options: EditorOptions): EditorView {
@@ -94,8 +94,8 @@ export function createEditor(options: EditorOptions): EditorView {
         EditorView.lineWrapping,
         EditorView.theme({
           "&": {
-            backgroundColor: "var(--background-color)",
-            color: "var(--text-color)",
+            backgroundColor: "Canvas",
+            color: "CanvasText",
             fontSize: "0.9rem",
           },
           // The box around it (.editor) shows focus; the content fills the
@@ -103,22 +103,19 @@ export function createEditor(options: EditorOptions): EditorView {
           "&.cm-focused": { outline: "none" },
           ".cm-content": {
             minHeight: "6rem",
-            fontFamily: "var(--font-family)",
-            caretColor: "var(--accent)",
+            fontFamily: "ui-monospace, monospace",
+            caretColor: "CanvasText",
             padding: "0.5rem 0",
           },
-          ".cm-cursor": { borderLeftColor: "var(--accent)" },
+          ".cm-cursor": { borderLeftColor: "CanvasText" },
           ".cm-tooltip": {
-            backgroundColor: "var(--surface-color)",
-            color: "var(--text-color)",
-            border: "1px solid var(--border-color)",
+            backgroundColor: "Canvas",
+            color: "CanvasText",
+            border: "1px solid GrayText",
           },
           ".cm-tooltip-autocomplete ul li[aria-selected]": {
-            backgroundColor: "var(--accent)",
-            color: "var(--background-color)",
-          },
-          "&.cm-focused .cm-selectionBackground, .cm-selectionBackground": {
-            backgroundColor: "var(--tc-selection)",
+            backgroundColor: "Highlight",
+            color: "HighlightText",
           },
           ".cm-tooltip-lint": { maxWidth: "30rem" },
           ".cm-completionDetail": { opacity: "0.7" },

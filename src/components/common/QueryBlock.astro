@@ -1,29 +1,17 @@
 ---
 // A page's heading, with a link on the right that opens the query the page
-// is built from in the /db editor. The heading reads like Markdown (`# uses`)
-// or, given a command, like a prompt (`$ htop --user rodrigo`).
+// is built from in the /db editor.
 export interface Props {
   title: string;
   sql: string;
-  command?: string;
 }
 
-const { title, sql, command } = Astro.props;
-const [program, ...args] = (command ?? "").split(" ");
+const { title, sql } = Astro.props;
 ---
 
 <div class="page-head">
-  {command ? (
-    <h1 class="page-command" aria-label={title}>
-      <span class="sign">$</span> <span class="program">{program}</span>
-      {args.length > 0 && <span class="args">{args.join(" ")}</span>}
-    </h1>
-  ) : (
-    <h1 class="handwritten-heading handwritten-heading--page">{title}</h1>
-  )}
-  <a class="run-link" href={`/db#q=${encodeURIComponent(sql)}`}
-    >[run it in /db]</a
-  >
+  <h1>{title}</h1>
+  <small><a href={`/db#q=${encodeURIComponent(sql)}`}>Run it in /db</a></small>
 </div>
 
 <style>
@@ -32,26 +20,6 @@ const [program, ...args] = (command ?? "").split(" ");
     flex-wrap: wrap;
     align-items: baseline;
     justify-content: space-between;
-    gap: 0.2rem 1rem;
-    margin-bottom: 0.6rem;
-  }
-  .page-head h1 {
-    margin: 0;
-  }
-  .page-command {
-    font-size: 1.15rem;
-    font-weight: 700;
-  }
-  .sign {
-    color: var(--tc-host);
-  }
-  .args {
-    color: var(--tc-tag);
-    font-weight: 500;
-  }
-  .run-link {
-    font-size: 0.8rem;
-    text-decoration: none;
-    white-space: nowrap;
+    gap: 0 1rem;
   }
 </style>

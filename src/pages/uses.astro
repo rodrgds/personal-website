@@ -73,7 +73,7 @@ for (const row of await queryPublicDatabase(SQL)) {
   <body>
     <Header />
     <main>
-      <QueryBlock title="Uses" sql={SQL} command="tree ~/uses" />
+      <QueryBlock title="Uses" sql={SQL} />
       {sections.map(({ section, groups }) => <section>
         <h2>{section}</h2>
         {groups.map((group) => (
