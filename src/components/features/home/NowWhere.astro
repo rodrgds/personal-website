@@ -1,0 +1,44 @@
+---
+// Where I am and where you are, as two pins on an ASCII globe
+// (src/lib/now/ascii-globe.ts). Drag it to turn it. The visitor's place
+// comes from one IP lookup.
+---
+
+<div class="where" data-where>
+  <canvas
+    class="globe"
+    data-where-globe
+    role="img"
+    aria-label="A globe with a pin on Porto, where I live, and one where you are"
+  ></canvas>
+</div>
+
+<script>
+  import { mountAsciiGlobe } from "../../../lib/now/ascii-globe";
+  import { HOME, locateVisitor } from "../../../lib/now/where";
+
+  const canvas =
+    document.querySelector<HTMLCanvasElement>("[data-where-globe]");
+  if (canvas) {
+    const globe = mountAsciiGlobe(canvas, HOME);
+    void locateVisitor().then((visitor) => {
+      if (visitor) globe.setVisitor(visitor);
+    });
+  }
+</script>
+
+<style>
+  .globe {
+    display: block;
+    width: 100%;
+    aspect-ratio: 1;
+    max-height: 26rem;
+    margin: 0 auto;
+    cursor: grab;
+    touch-action: pan-y;
+  }
+
+  .globe:active {
+    cursor: grabbing;
+  }
+</style>

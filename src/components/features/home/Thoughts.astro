@@ -1,0 +1,151 @@
+---
+// My latest short posts, from the public database's thoughts table (Bluesky;
+// OpenPost posts each one everywhere at once). Posts with pictures show a
+// tiny thumbnail.
+export interface Thought {
+  text: string;
+  date: string;
+  url: string;
+  pictures: string[];
+}
+
+export interface Props {
+  thoughts: Thought[];
+  more: Array<{ label: string; url: string }>;
+}
+
+const { thoughts, more } = Astro.props;
+
+const formatDate = (value: string): string =>
+  new Date(value)
+    .toLocaleDateString("en-US", {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+      timeZone: "Europe/Lisbon",
+    })
+    .toLowerCase();
+
+const formatText = (text: string): string =>
+  text
+    .replace(/https?:\/\/[^\s]+/g, "")
+    .replace(/\n+/g, " ")
+    .trim();
+---
+
+{thoughts.length > 0 && <div class="thoughts">
+  <ol>
+    {thoughts.map((post) => <li>
+      <a
+        href={post.url}
+        target="_blank"
+        rel="noopener noreferrer"
+        data-no-link-fx
+        ><time datetime={post.date}>[{formatDate(post.date)}]</time>
+        {post.pictures.length > 0 && <span
+          class="pictures"
+          aria-label={
+            post.pictures.length === 1
+              ? "1 image"
+              : `${post.pictures.length} images`
+          }
+          ><img src={post.pictures[0]} alt="" loading="lazy" decoding="async" />
+          {post.pictures.length > 1 && <b>×{post.pictures.length}</b>}</span
+        >}
+        <span>{formatText(post.text)}</span></a
+      >
+    </li>)}
+  </ol>
+  <p class="more">
+    <span
+      >posted everywhere at once with <a href="/cv/openpost">openpost</a>.</span
+    >
+    <span class="more-links"
+      >more on
+      {more.map((social) => <a
+        href={social.url}
+        target="_blank"
+        rel="me noopener noreferrer"
+        >[{social.label.toLowerCase()}]</a
+      >)}</span
+    >
+  </p>
+</div>}
+
+<style>
+  .thoughts {
+    font-size: 0.8rem;
+  }
+
+  ol {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    margin: 0;
+  }
+
+  li a {
+    display: block;
+    padding: 0.3rem 0.35rem;
+    color: var(--text-color);
+    line-height: 1.55;
+    text-decoration: none;
+    text-shadow: none;
+  }
+
+  li + li a {
+    border-top: 1px dashed var(--border-color);
+  }
+
+  li a:hover,
+  li a:focus-visible {
+    background: var(--surface-hover);
+    color: var(--heading-color);
+    outline: none;
+  }
+
+  time {
+    margin-right: 0.6ch;
+    color: var(--tc-date);
+  }
+
+  /* A post's pictures as a tiny thumbnail and a count; hover shows them. */
+  .pictures {
+    display: inline-flex;
+    gap: 0.3ch;
+    align-items: center;
+    margin-right: 0.6ch;
+    color: var(--gray-color);
+    font-size: 0.72rem;
+    vertical-align: -0.2em;
+  }
+
+  .pictures img {
+    width: 1.15em;
+    height: 1.15em;
+    margin: 0;
+    border: 1px solid var(--border-color);
+    object-fit: cover;
+  }
+
+  .pictures b {
+    font-weight: 400;
+  }
+
+  .more {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.2rem 1.6ch;
+    justify-content: space-between;
+    margin: 0.6rem 0 0;
+    color: var(--gray-color);
+  }
+
+  .more-links {
+    display: flex;
+    gap: 0 1ch;
+  }
+</style>
