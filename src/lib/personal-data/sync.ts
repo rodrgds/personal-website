@@ -53,6 +53,10 @@ function asStrings(value: JsonValue | undefined): string[] {
   return Array.isArray(value) ? value.filter(isJsonString) : [];
 }
 
+function asNumbers(value: JsonValue | undefined): number[] {
+  return Array.isArray(value) ? value.filter(isJsonNumber) : [];
+}
+
 function asString(value: JsonValue | undefined): string {
   return value !== undefined && isJsonString(value) ? value : "";
 }
@@ -744,8 +748,54 @@ function scrobbleId(
     .digest("hex");
 }
 
-/** ListenBrainz links a listen to MusicBrainz some minutes after it arrives. */
-const LISTENBRAINZ_MAPPING_DELAY = 6 * 60 * 60;
+const LISTENBRAINZ_API = "https://api.listenbrainz.org/1";
+
+/** A ListenBrainz call that waits out its rate limit instead of failing. */
+async function listenbrainzJson<T>(
+  url: string | URL,
+  init: RequestInit = {},
+): Promise<T> {
+  for (let attempt = 0; ; attempt++) {
+    const headers = new Headers({
+      "User-Agent": "rgo.pt/1.0 (+https://rgo.pt)",
+      // Every call is JSON, so the content type is harmless on a GET.
+      "Content-Type": "application/json",
+    });
+    let response: Response;
+    try {
+      response = await fetch(url, {
+        ...init,
+        headers,
+        signal: AbortSignal.timeout(60_000),
+      });
+    } catch (error) {
+      // Big metadata batches now and then outlast the timeout; try again.
+      if (attempt >= 3) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 5_000));
+      continue;
+    }
+    const resetIn = Number(response.headers.get("x-ratelimit-reset-in") ?? 5);
+    const wait = (Math.max(1, resetIn) + 1) * 1_000;
+    if (response.status === 429 || response.status >= 500) {
+      if (attempt >= 6) {
+        throw new Error(`ListenBrainz request failed (${response.status})`);
+      }
+      await new Promise((resolve) => setTimeout(resolve, wait));
+      continue;
+    }
+    if (!response.ok) {
+      const details = (await response.text()).slice(0, 300);
+      throw new Error(
+        `ListenBrainz request failed (${response.status}): ${details}`,
+      );
+    }
+    if (response.headers.get("x-ratelimit-remaining") === "0") {
+      await new Promise((resolve) => setTimeout(resolve, wait));
+    }
+    // SAFETY: ListenBrainz answers JSON; callers read it with the coercion helpers.
+    return (await response.json()) as T;
+  }
+}
 
 function listenRow(listen: JsonObject): JsonObject & { id: string } {
   const uts = asNumber(listen.listened_at);
@@ -757,6 +807,9 @@ function listenRow(listen: JsonObject): JsonObject & { id: string } {
   const album = asString(meta.release_name);
   const recording =
     asString(info.recording_mbid) || asString(mapping.recording_mbid);
+  // MusicBrainz' own match is newer than the id a scrobbler sent.
+  const matched =
+    asString(mapping.recording_mbid) || asString(info.recording_mbid);
   const coverRelease = asString(mapping.caa_release_mbid);
   const coverId = asNumber(mapping.caa_id);
   return {
@@ -781,6 +834,7 @@ function listenRow(listen: JsonObject): JsonObject & { id: string } {
       coverRelease && coverId
         ? `https://coverartarchive.org/release/${coverRelease}/${coverId}-250.jpg`
         : null,
+    recording_mbid: matched || null,
   };
 }
 
@@ -799,11 +853,11 @@ async function importListenbrainz(
   let before: number | null = null;
   for (;;) {
     const url = new URL(
-      `https://api.listenbrainz.org/1/user/${encodeURIComponent(user)}/listens`,
+      `${LISTENBRAINZ_API}/user/${encodeURIComponent(user)}/listens`,
     );
     url.searchParams.set("count", "1000");
     if (before !== null) url.searchParams.set("max_ts", String(before));
-    const response = await requestJson<JsonObject>(url);
+    const response = await listenbrainzJson<JsonObject>(url);
     const listens = asRecords(asRecord(response.payload).listens);
     const times = listens.map((listen) => asNumber(listen.listened_at));
     for (const listen of listens) {
@@ -820,21 +874,243 @@ async function importListenbrainz(
     before = next;
   }
 
-  // Recent listens are written again until their MusicBrainz match settles;
-  // older ones, including the imported Last.fm years, are left as they are.
-  const settled = Date.now() / 1_000 - LISTENBRAINZ_MAPPING_DELAY;
+  // ListenBrainz matches a listen to MusicBrainz minutes after it arrives,
+  // so later runs fill what was empty; stored values (the Last.fm years'
+  // links and covers) are never replaced.
   const all = [...rows.values()];
-  const old = all.filter((row) => asNumber(row.uts) < settled);
-  const recent = all.filter((row) => asNumber(row.uts) >= settled);
-  const written = await directus.upsertMany("music_scrobbles", old, true);
-  const refreshed = await directus.upsertMany("music_scrobbles", recent);
+  const written = await directus.fillMany("music_scrobbles", all);
+  const songs = await enrichRecordings(directus, mode);
   return {
     source: "listenbrainz",
     mode,
     seen: all.length,
-    written: written.created + refreshed.created + refreshed.updated,
+    written: written.created + written.updated + songs,
     cursor: newest ? String(newest) : source.cursor,
   };
+}
+
+/** Broad families for charts, tried in order against a song's genres. */
+const GENRE_FAMILIES: Array<[string, RegExp]> = [
+  ["hip hop", /hip hop|\brap\b|trap|drill|grime|boom bap|phonk/],
+  ["rock", /rock|punk|metal|grunge|emo\b|shoegaze|alternative|post-hardcore/],
+  ["r&b", /r&b|rhythm and blues|soul|motown|\bfunk\b(?! carioca)/],
+  ["pop", /\bpop\b|pop$|-pop|^pop/],
+  [
+    "electronic",
+    /electro|house|techno|edm|dubstep|drum and bass|trance|dance|synthwave|ambient|garage|downtempo|idm|breakbeat|hardstyle/,
+  ],
+  [
+    "latin",
+    /latin|reggaeton|bachata|salsa|samba|bossa|funk carioca|kizomba|cumbia|tango|sertanejo|forró/,
+  ],
+  ["afro", /afro|amapiano|highlife/],
+  ["reggae", /reggae|dancehall|\bska\b|dub\b/],
+  ["jazz", /jazz|swing|bebop|big band/],
+  ["classical", /classical|orchestral|opera|baroque|chamber|symphon|piano/],
+  ["soundtrack", /soundtrack|score|video game|musical|show tunes/],
+  ["folk", /folk|country|singer-songwriter|acoustic|americana|bluegrass|fado/],
+  ["blues", /blues/],
+];
+
+function genreFamily(genres: string[]): string | null {
+  for (const genre of genres) {
+    for (const [family, pattern] of GENRE_FAMILIES) {
+      if (pattern.test(genre)) return family;
+    }
+  }
+  return genres.length > 0 ? "other" : null;
+}
+
+/** Genre tags (not free-form tags) of a song, its album and its artists, strongest first. */
+function recordingGenres(tags: JsonObject): string[] {
+  const score = new Map<string, number>();
+  for (const level of ["recording", "release_group", "artist"]) {
+    for (const tag of asRecords(tags[level])) {
+      const name = asString(tag.tag).toLowerCase();
+      if (!name || !asString(tag.genre_mbid)) continue;
+      score.set(
+        name,
+        (score.get(name) ?? 0) + Math.max(1, asNumber(tag.count)),
+      );
+    }
+  }
+  return [...score]
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .map(([name]) => name);
+}
+
+/** Songs are looked up again after this long, for new genres and listeners. */
+const RECORDING_REFRESH_DAYS = 90;
+
+/** Name searches per run, for ids MusicBrainz no longer has. */
+const RECORDING_LOOKUPS_PER_RUN = 300;
+
+/** MusicBrainz details of up to 20 songs, by id; songs it lacks are left out. */
+async function describeRecordings(
+  ids: string[],
+): Promise<Map<string, JsonObject>> {
+  const found = new Map<string, JsonObject>();
+  if (ids.length === 0) return found;
+  const url = new URL(`${LISTENBRAINZ_API}/metadata/recording/`);
+  url.searchParams.set("recording_mbids", ids.join(","));
+  url.searchParams.set("inc", "artist tag release");
+  const meta = asRecord(await listenbrainzJson<JsonValue>(url));
+  const known = ids.filter((id) =>
+    asString(asRecord(asRecord(meta[id]).recording).name),
+  );
+  const popularity = new Map(
+    known.length === 0
+      ? []
+      : asRecords(
+          await listenbrainzJson<JsonValue>(
+            `${LISTENBRAINZ_API}/popularity/recording`,
+            {
+              method: "POST",
+              body: JSON.stringify({ recording_mbids: known }),
+            },
+          ),
+        ).map((row) => [asString(row.recording_mbid), row]),
+  );
+  for (const id of known) {
+    const entry = asRecord(meta[id]);
+    const recording = asRecord(entry.recording);
+    const release = asRecord(entry.release);
+    const credit = asRecord(entry.artist);
+    const artist = asRecords(credit.artists)[0] ?? {};
+    const genres = recordingGenres(asRecord(entry.tag));
+    const counts = popularity.get(id) ?? {};
+    const length = asNumber(recording.length);
+    const year = asNumber(release.year);
+    found.set(id, {
+      title: asString(recording.name) || null,
+      artist: asString(credit.name) || null,
+      length_seconds: length > 0 ? Math.round(length / 1_000) : null,
+      release_date:
+        asString(recording.first_release_date) ||
+        (year > 0 ? String(year) : null),
+      genres,
+      genre: genres[0] ?? null,
+      genre_family: genreFamily(genres),
+      artist_area: asString(artist.area) || null,
+      artist_type: asString(artist.type) || null,
+      global_listeners: asNumber(counts.total_user_count) || null,
+      global_listens: asNumber(counts.total_listen_count) || null,
+    });
+  }
+  return found;
+}
+
+/**
+ * The song MusicBrainz has today for an artist and title, if any. A search
+ * that fails or hangs counts as no match, so one bad title cannot stop a run.
+ */
+async function lookupRecording(
+  artist: string,
+  track: string,
+  token: string,
+): Promise<string | null> {
+  const url = new URL(`${LISTENBRAINZ_API}/metadata/lookup/`);
+  url.searchParams.set("artist_name", artist);
+  url.searchParams.set("recording_name", track);
+  try {
+    const response = await fetch(url, {
+      headers: {
+        Authorization: `Token ${token}`,
+        "User-Agent": "rgo.pt/1.0 (+https://rgo.pt)",
+      },
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (response.status === 429) {
+      const resetIn = Number(response.headers.get("x-ratelimit-reset-in") ?? 5);
+      await new Promise((resolve) =>
+        setTimeout(resolve, (resetIn + 1) * 1_000),
+      );
+      return lookupRecording(artist, track, token);
+    }
+    if (!response.ok) return null;
+    const found = asRecord(parseJson(await response.text()) ?? {});
+    return asString(found.recording_mbid) || null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Fill `music_recordings` with each played song's genres, length, release
+ * date, artist and how many ListenBrainz users play it. Ids MusicBrainz has
+ * since merged or deleted (common in the Last.fm years) are found again by
+ * artist and title. Incremental runs look up new songs; full runs also
+ * refresh old lookups.
+ */
+async function enrichRecordings(
+  directus: PersonalDataDirectus,
+  mode: SyncMode,
+): Promise<number> {
+  const played = await directus.readAll<JsonObject>("music_scrobbles", {
+    fields: ["recording_mbid", "artist", "track"],
+    filter: { recording_mbid: { _nnull: true } },
+    limit: 5_000,
+  });
+  const known = await directus.readAll<JsonObject>("music_recordings", {
+    fields: ["id", "fetched_at"],
+    limit: 5_000,
+  });
+  const stale = Date.now() - RECORDING_REFRESH_DAYS * 86_400_000;
+  const fresh = new Set(
+    known
+      .filter(
+        (row) =>
+          mode === "incremental" ||
+          Date.parse(asString(row.fetched_at)) > stale,
+      )
+      .map((row) => asString(row.id)),
+  );
+  const names = new Map<string, [string, string]>();
+  for (const row of played) {
+    names.set(asString(row.recording_mbid), [
+      asString(row.artist),
+      asString(row.track),
+    ]);
+  }
+  const wanted = [...names.keys()].filter(
+    (id) => /^[0-9a-f-]{36}$/.test(id) && !fresh.has(id),
+  );
+
+  // Name searches need a user token; without one, such songs stay unmatched.
+  const token = readEnv("LISTENBRAINZ_TOKEN") ?? "";
+  let lookups = token ? 0 : RECORDING_LOOKUPS_PER_RUN;
+  let written = 0;
+  for (let index = 0; index < wanted.length; index += 20) {
+    const ids = wanted.slice(index, index + 20);
+    const details = await describeRecordings(ids);
+    const matched = new Map<string, string>();
+    for (const id of ids) {
+      if (details.has(id) || lookups >= RECORDING_LOOKUPS_PER_RUN) continue;
+      const [artist, track] = names.get(id) ?? ["", ""];
+      lookups += 1;
+      const current =
+        artist && track ? await lookupRecording(artist, track, token) : null;
+      matched.set(id, current ?? "");
+    }
+    const moved = await describeRecordings(
+      [...new Set(matched.values())].filter(Boolean),
+    );
+    const fetchedAt = new Date().toISOString();
+    const rows: Array<JsonObject & { id: string }> = [];
+    for (const id of ids) {
+      const own = details.get(id);
+      // Songs past this run's name searches wait for the next run.
+      if (!own && !matched.has(id)) continue;
+      rows.push({
+        id,
+        ...(own ?? moved.get(matched.get(id) ?? "") ?? { title: null }),
+        fetched_at: fetchedAt,
+      });
+    }
+    const result = await directus.upsertMany("music_recordings", rows);
+    written += result.created + result.updated;
+  }
+  return written;
 }
 
 /** A calendar day in Porto, so a late-night post or episode lands on its day. */
@@ -894,6 +1170,16 @@ function yearOf(value: string): number | null {
   return Number.isInteger(year) && year > 1800 ? year : null;
 }
 
+/** The TMDB film or show a play belongs to: `movie:<id>` or `tv:<id>`. */
+function titleId(kind: string, item: JsonObject): string | null {
+  const id =
+    kind === "movie"
+      ? asNumber(asRecord(item.ids).tmdb)
+      : asNumber(asRecord(asRecord(item.show).ids).tmdb);
+  if (!id) return null;
+  return `${kind === "movie" ? "movie" : "tv"}:${id}`;
+}
+
 /** One film or episode play as a `watch_history` row, plus its Porto day. */
 function watchHistoryRow(
   item: JsonObject,
@@ -926,6 +1212,7 @@ function watchHistoryRow(
     watched_at_unknown: unknown,
     plays: asNumber(item.watched_count) || 1,
     tmdb_id: asNumber(asRecord(item.ids).tmdb) || null,
+    title_id: titleId(kind, item),
     poster_url: poster ? `${TMDB_POSTER}${poster}` : null,
     rating: null,
   };
@@ -967,12 +1254,225 @@ async function importWetrakr(
       is_backfill: backfillDays.has(day),
     })),
   );
-  const written = historyWrites.created + historyWrites.updated;
+  const written =
+    historyWrites.created +
+    historyWrites.updated +
+    (await enrichTitles(directus, mode));
   return {
     source: "wetrakr",
     mode,
     seen,
     written,
+    cursor: new Date().toISOString(),
+  };
+}
+
+const TMDB_API = "https://api.themoviedb.org/3";
+
+/** A TMDB call; null when TMDB has no such film, show or season. */
+async function tmdbJson(path: string): Promise<JsonObject | null> {
+  const url = new URL(`${TMDB_API}${path}`);
+  url.searchParams.set("api_key", requireEnv("TMDB_API_KEY"));
+  try {
+    return asRecord(await requestJson<JsonValue>(url));
+  } catch (error) {
+    if (error instanceof Error && error.message.includes("(404)")) return null;
+    throw error;
+  }
+}
+
+/** Titles are looked up again after this long, for running shows. */
+const TITLE_REFRESH_DAYS = 180;
+
+/**
+ * Fill `tmdb_titles` with each film and show's genres, countries, language
+ * and runtime, and give every play its runtime (an episode's own, from its
+ * season). Incremental runs look up what is new; full runs refresh old titles.
+ */
+async function enrichTitles(
+  directus: PersonalDataDirectus,
+  mode: SyncMode,
+): Promise<number> {
+  const plays = await directus.readAll<JsonObject>("watch_history", {
+    fields: ["id", "kind", "title_id", "season", "episode", "runtime_minutes"],
+    limit: 5_000,
+  });
+  const known = await directus.readAll<JsonObject>("tmdb_titles", {
+    fields: ["id", "fetched_at", "runtime_minutes"],
+    limit: 5_000,
+  });
+  const stale = Date.now() - TITLE_REFRESH_DAYS * 86_400_000;
+  const fresh = new Set(
+    known
+      .filter(
+        (row) =>
+          mode === "incremental" ||
+          Date.parse(asString(row.fetched_at)) > stale,
+      )
+      .map((row) => asString(row.id)),
+  );
+  const runtimes = new Map(
+    known.map((row) => [asString(row.id), asNumber(row.runtime_minutes)]),
+  );
+
+  const titles: Array<JsonObject & { id: string }> = [];
+  const wanted = [
+    ...new Set(plays.map((row) => asString(row.title_id)).filter(Boolean)),
+  ].filter((id) => !fresh.has(id));
+  for (const id of wanted) {
+    const [kind, tmdb] = id.split(":");
+    const data = await tmdbJson(`/${kind}/${tmdb}`);
+    const genres = asRecords(data?.genres)
+      .map((genre) => asString(genre.name))
+      .filter(Boolean);
+    const runtime =
+      kind === "movie"
+        ? asNumber(data?.runtime)
+        : asNumber(asNumbers(data?.episode_run_time)[0]) ||
+          asNumber(asRecord(data?.last_episode_to_air).runtime);
+    const countries =
+      kind === "movie"
+        ? asRecords(data?.production_countries).map((country) =>
+            asString(country.iso_3166_1),
+          )
+        : asStrings(data?.origin_country);
+    runtimes.set(id, runtime);
+    titles.push({
+      id,
+      kind: kind === "movie" ? "movie" : "show",
+      title: asString(data?.title) || asString(data?.name) || null,
+      release_year: yearOf(
+        asString(data?.release_date) || asString(data?.first_air_date),
+      ),
+      genres,
+      genre: genres[0] ?? null,
+      countries: countries.filter(Boolean),
+      language: asString(data?.original_language) || null,
+      runtime_minutes: runtime || null,
+      fetched_at: new Date().toISOString(),
+    });
+  }
+  const titleWrites = await directus.upsertMany("tmdb_titles", titles);
+
+  // Episode runtimes come one season at a time.
+  const seasons = new Map<string, Map<number, number>>();
+  const updates: JsonObject[] = [];
+  for (const play of plays) {
+    if (asNumber(play.runtime_minutes) > 0) continue;
+    const titleKey = asString(play.title_id);
+    if (!titleKey) continue;
+    let runtime = 0;
+    if (play.kind === "episode" && asNumber(play.season) > 0) {
+      const seasonKey = `${titleKey}:${asNumber(play.season)}`;
+      let episodes = seasons.get(seasonKey);
+      if (!episodes) {
+        const data = await tmdbJson(
+          `/tv/${titleKey.split(":")[1]}/season/${asNumber(play.season)}`,
+        );
+        episodes = new Map(
+          asRecords(data?.episodes).map((episode) => [
+            asNumber(episode.episode_number),
+            asNumber(episode.runtime),
+          ]),
+        );
+        seasons.set(seasonKey, episodes);
+      }
+      runtime = episodes.get(asNumber(play.episode)) ?? 0;
+    }
+    runtime ||= runtimes.get(titleKey) ?? 0;
+    if (runtime > 0) updates.push({ id: play.id, runtime_minutes: runtime });
+  }
+  await directus.updateMany("watch_history", updates);
+  return titleWrites.created + titleWrites.updated + updates.length;
+}
+
+// ---------------------------------------------------------------------------
+// Weather: Porto's day by day, from Open-Meteo (free, no key).
+
+const WEATHER_PLACE = { latitude: 41.15, longitude: -8.61 };
+const WEATHER_FIRST_DAY = "2019-01-01";
+const WEATHER_DAILY = [
+  "temperature_2m_max",
+  "temperature_2m_min",
+  "temperature_2m_mean",
+  "precipitation_sum",
+  "precipitation_hours",
+  "sunshine_duration",
+  "daylight_duration",
+  "wind_speed_10m_max",
+  "weather_code",
+  "sunrise",
+  "sunset",
+];
+
+async function importWeather(
+  directus: PersonalDataDirectus,
+  mode: SyncMode,
+): Promise<ImportResult> {
+  // The archive lags a few days behind; the forecast API covers the gap.
+  const urls: URL[] = [];
+  if (mode === "full") {
+    const archive = new URL("https://archive-api.open-meteo.com/v1/archive");
+    archive.searchParams.set("start_date", WEATHER_FIRST_DAY);
+    archive.searchParams.set(
+      "end_date",
+      new Date(Date.now() - 86_400_000).toISOString().slice(0, 10),
+    );
+    urls.push(archive);
+  }
+  const recent = new URL("https://api.open-meteo.com/v1/forecast");
+  recent.searchParams.set("past_days", "14");
+  recent.searchParams.set("forecast_days", "1");
+  urls.push(recent);
+
+  const rows = new Map<string, JsonObject & { id: string }>();
+  for (const url of urls) {
+    url.searchParams.set("latitude", String(WEATHER_PLACE.latitude));
+    url.searchParams.set("longitude", String(WEATHER_PLACE.longitude));
+    url.searchParams.set("timezone", "Europe/Lisbon");
+    url.searchParams.set("daily", WEATHER_DAILY.join(","));
+    const daily = asRecord(asRecord(await requestJson<JsonValue>(url)).daily);
+    const column = (name: string): JsonValue[] =>
+      Array.isArray(daily[name]) ? daily[name] : [];
+    const value = (name: string, index: number): number | null => {
+      const raw = column(name)[index];
+      return raw !== undefined && isJsonNumber(raw) && Number.isFinite(raw)
+        ? raw
+        : null;
+    };
+    const hours = (name: string, index: number): number | null => {
+      const seconds = value(name, index);
+      return seconds === null ? null : Math.round(seconds / 360) / 10;
+    };
+    column("time").forEach((rawDate, index) => {
+      const date = asString(rawDate);
+      if (!date || value("temperature_2m_max", index) === null) return;
+      rows.set(date, {
+        id: date,
+        date,
+        temp_max_c: value("temperature_2m_max", index),
+        temp_min_c: value("temperature_2m_min", index),
+        temp_mean_c: value("temperature_2m_mean", index),
+        rain_mm: value("precipitation_sum", index),
+        rain_hours: value("precipitation_hours", index),
+        sunshine_hours: hours("sunshine_duration", index),
+        daylight_hours: hours("daylight_duration", index),
+        wind_max_kmh: value("wind_speed_10m_max", index),
+        weather_code: value("weather_code", index),
+        sunrise: asString(column("sunrise")[index]) || null,
+        sunset: asString(column("sunset")[index]) || null,
+      });
+    });
+  }
+  // Today is still a forecast; it is stored once the day is over.
+  const today = lisbonDay(new Date().toISOString());
+  const finished = [...rows.values()].filter((row) => row.id < today);
+  const result = await directus.upsertMany("weather_days", finished);
+  return {
+    source: "weather",
+    mode,
+    seen: finished.length,
+    written: result.created + result.updated,
     cursor: new Date().toISOString(),
   };
 }
@@ -1073,6 +1573,8 @@ async function importSource(
       return importWetrakr(directus, mode);
     case "bluesky":
       return importBluesky(directus, mode);
+    case "weather":
+      return importWeather(directus, mode);
   }
 }
 

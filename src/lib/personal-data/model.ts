@@ -18,6 +18,7 @@ export const SYNC_SOURCES = [
   "listenbrainz",
   "wetrakr",
   "bluesky",
+  "weather",
 ] as const;
 
 export type ActivitySource = (typeof ACTIVITY_SOURCES)[number];
@@ -51,4 +52,5 @@ export const SOURCE_LABELS = {
   listenbrainz: "ListenBrainz",
   wetrakr: "WeTrakr",
   bluesky: "Bluesky",
+  weather: "Weather",
 } as const satisfies Record<SyncSource, string>;

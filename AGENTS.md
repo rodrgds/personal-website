@@ -215,6 +215,19 @@ with Typst from the same data.
   2026 was imported into ListenBrainz. Rows keep the Last.fm-era ID hash so
   the import and the old rows are one set. The scrobblers (Pano Scrobbler on
   Android, rescrobbled on Linux) submit to ListenBrainz.
+  The ListenBrainz sync also fills `music_recordings` (public `songs`):
+  genres (MusicBrainz genre tags of the song, album and artist, strongest
+  first), a broad `genre_family` (`GENRE_FAMILIES` in `sync.ts`), length,
+  release date, artist area and ListenBrainz-wide listeners. Last.fm-era ids
+  MusicBrainz no longer has are found again by artist and title through
+  `/metadata/lookup` (needs `LISTENBRAINZ_TOKEN`), 300 per run; existing
+  scrobble fields are only ever filled, never replaced (`fillMany`).
+  The WeTrakr sync fills `tmdb_titles` (public `titles`: TMDB genres,
+  countries, language) and each play's `runtime_minutes` (episodes from
+  their season) with `TMDB_API_KEY`. `weather` is Porto's daily weather from
+  Open-Meteo (no key; the archive since 2019 on full runs, the last 14 days
+  otherwise). The health endpoint keeps heart rate in 15-minute buckets
+  (`heart_rate`, public with a Porto `local_time`) besides the daily summary.
   GitHub repos include the public repos of the organisations in
   `GITHUB_ORGS` (`sync.ts`), named `<org>/<repo>`; add new orgs there (the
   token has no read:org scope to find them).

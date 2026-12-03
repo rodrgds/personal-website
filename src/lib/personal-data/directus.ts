@@ -65,6 +65,17 @@ function canonicalize(value: JsonValue): JsonValue {
   return value;
 }
 
+/** The fields of `row` that `item` sets: other jobs may fill the rest. */
+function pick(row: JsonObject, item: JsonObject): JsonObject {
+  return Object.fromEntries(
+    Object.keys(item).map((key) => [key, row[key] ?? null]),
+  );
+}
+
+function isBlank(value: JsonValue | undefined): boolean {
+  return value === undefined || value === null || value === "";
+}
+
 function comparableItem(item: JsonObject): string {
   return JSON.stringify(canonicalize(item));
 }
@@ -294,7 +305,7 @@ export class PersonalDataDirectus {
         creates.push(item);
       } else if (
         immutable ||
-        comparableItem(current) === comparableItem(item)
+        comparableItem(pick(current, item)) === comparableItem(item)
       ) {
         skipped += 1;
       } else {
@@ -306,6 +317,51 @@ export class PersonalDataDirectus {
     await this.updateMany(collection, updates);
 
     return { created: creates.length, updated: updates.length, skipped };
+  }
+
+  /**
+   * Create new rows; on existing ones only fill the fields that are still
+   * empty, so values stored earlier (from another source) are never replaced.
+   */
+  async fillMany(
+    collection: string,
+    items: Array<JsonObject & { id: string }>,
+  ): Promise<UpsertResult> {
+    if (items.length === 0) return { created: 0, updated: 0, skipped: 0 };
+    const existing = new Map<string, JsonObject>();
+    for (const ids of chunk(
+      items.map((item) => item.id),
+      READ_BATCH_SIZE,
+    )) {
+      const rows = await this.readAll<JsonObject>(collection, {
+        fields: ["id", ...new Set(items.flatMap((item) => Object.keys(item)))],
+        filter: { id: { _in: ids } },
+        limit: READ_BATCH_SIZE,
+      });
+      for (const row of rows) existing.set(String(row.id), row);
+    }
+    const creates: typeof items = [];
+    const updates: JsonObject[] = [];
+    for (const item of items) {
+      const current = existing.get(item.id);
+      if (!current) {
+        creates.push(item);
+        continue;
+      }
+      const missing = Object.entries(item).filter(
+        ([key, value]) => !isBlank(value) && isBlank(current[key]),
+      );
+      if (missing.length > 0) {
+        updates.push({ id: item.id, ...Object.fromEntries(missing) });
+      }
+    }
+    await this.createMany(collection, creates);
+    await this.updateMany(collection, updates);
+    return {
+      created: creates.length,
+      updated: updates.length,
+      skipped: items.length - creates.length - updates.length,
+    };
   }
 }
 

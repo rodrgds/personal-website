@@ -128,7 +128,50 @@ export const PUBLIC_TABLES: PublicTable[] = [
       ["album", "TEXT"],
       ["image_url", "TEXT", "Album or track cover"],
       ["url", "TEXT", "Last.fm or MusicBrainz page"],
+      [
+        "song_id",
+        "TEXT REFERENCES songs (id)",
+        "The song in songs; NULL when MusicBrainz has no match (about 1 in 5)",
+      ],
     ],
+    indexes: [["played_at"], ["song_id"]],
+  },
+  {
+    name: "songs",
+    description:
+      "Every song in scrobbles that MusicBrainz knows: genres, length, release date, artist, and how many ListenBrainz users play it.",
+    columns: [
+      ["id", "TEXT PRIMARY KEY", "MusicBrainz recording id"],
+      ["title", "TEXT"],
+      ["artist", "TEXT"],
+      ["length_seconds", "INTEGER", "Song length"],
+      ["release_date", "TEXT", "First release, YYYY-MM-DD or YYYY"],
+      ["release_year", "INTEGER"],
+      [
+        "genres",
+        "TEXT",
+        "JSON array of genres, strongest first (song, album and artist tags); use json_each(genres)",
+      ],
+      ["genre", "TEXT", "Strongest genre, often narrow (dance-pop, pop rap)"],
+      [
+        "genre_family",
+        "TEXT",
+        "Broad family for charts: pop, hip hop, rock, r&b, electronic, latin, afro, reggae, jazz, classical, soundtrack, folk, blues or other",
+      ],
+      [
+        "artist_area",
+        "TEXT",
+        "Where the first artist is from (country or city)",
+      ],
+      ["artist_type", "TEXT", "Person or Group"],
+      [
+        "global_listeners",
+        "INTEGER",
+        "ListenBrainz users who played it; low means obscure",
+      ],
+      ["global_listens", "INTEGER", "Plays by all ListenBrainz users"],
+    ],
+    indexes: [["genre_family"], ["genre"]],
   },
   {
     name: "workouts",
@@ -253,8 +296,66 @@ export const PUBLIC_TABLES: PublicTable[] = [
       ["rating", "INTEGER", "Personal rating if set"],
       ["tmdb_id", "INTEGER"],
       ["poster_url", "TEXT"],
+      ["title_id", "TEXT REFERENCES titles (id)", "The film or show in titles"],
+      ["runtime_minutes", "INTEGER", "Length of this film or episode"],
     ],
-    indexes: [["watched_at"], ["show_title"]],
+    indexes: [["watched_at"], ["show_title"], ["title_id"]],
+  },
+  {
+    name: "titles",
+    description:
+      "Every film and show in watch_history, with TMDB genres, countries and language.",
+    columns: [
+      ["id", "TEXT PRIMARY KEY", "movie:<tmdb id> or tv:<tmdb id>"],
+      ["kind", "TEXT", "movie or show"],
+      ["title", "TEXT"],
+      ["release_year", "INTEGER", "Release, or first air year"],
+      ["genres", "TEXT", "JSON array of TMDB genres; use json_each(genres)"],
+      ["genre", "TEXT", "First TMDB genre"],
+      [
+        "countries",
+        "TEXT",
+        "JSON array of ISO country codes (production or origin)",
+      ],
+      ["language", "TEXT", "Original language, ISO 639-1"],
+      ["runtime_minutes", "INTEGER", "Film length, or a usual episode's"],
+    ],
+    indexes: [["genre"]],
+  },
+  {
+    name: "weather",
+    description: "Daily weather in Porto (Open-Meteo), local days.",
+    columns: [
+      ["date", "TEXT PRIMARY KEY", "YYYY-MM-DD"],
+      ["temp_max_c", "REAL", "Highest temperature, °C"],
+      ["temp_min_c", "REAL", "Lowest temperature, °C"],
+      ["temp_mean_c", "REAL", "Mean temperature, °C"],
+      ["rain_mm", "REAL", "Rain and other precipitation, mm"],
+      ["rain_hours", "REAL", "Hours with precipitation"],
+      ["sunshine_hours", "REAL", "Hours of sunshine"],
+      ["daylight_hours", "REAL", "Sunrise to sunset"],
+      ["wind_max_kmh", "REAL", "Strongest wind, km/h"],
+      ["condition", "TEXT", "clear, cloudy, fog, drizzle, rain, snow or storm"],
+      ["sunrise", "TEXT", "Local time, YYYY-MM-DDTHH:MM"],
+      ["sunset", "TEXT", "Local time, YYYY-MM-DDTHH:MM"],
+    ],
+  },
+  {
+    name: "heart_rate",
+    description:
+      "Heart rate in 15-minute buckets from the phone (Health Connect), since the readings started being kept.",
+    columns: [
+      ["time", "TEXT PRIMARY KEY", "Bucket start, ISO timestamp (UTC)"],
+      [
+        "local_time",
+        "TEXT",
+        "Bucket start in Porto, YYYY-MM-DD HH:MM; use for hours of the day",
+      ],
+      ["bpm", "REAL", "Average beats per minute"],
+      ["min_bpm", "INTEGER"],
+      ["max_bpm", "INTEGER"],
+    ],
+    indexes: [["local_time"]],
   },
   {
     name: "contributions",
@@ -346,7 +447,7 @@ export const VIEWS = [
   {
     name: "daily_activity",
     description:
-      "One row per day: commits, LeetCode, songs, gym minutes, steps, sleep, plays and posts.",
+      "One row per day: commits, LeetCode, songs, gym minutes, steps, sleep, plays, posts, resting heart rate and the weather.",
     sql: `WITH
   github AS (SELECT date, sum(count) AS n FROM contributions WHERE source = 'github' GROUP BY date),
   leetcode AS (SELECT date, sum(count) AS n FROM contributions WHERE source = 'leetcode' GROUP BY date),
@@ -369,7 +470,11 @@ SELECT
   health_days.steps AS steps,
   sleep.n AS sleep_minutes,
   coalesce(plays.n, 0) AS plays,
-  coalesce(posts.n, 0) AS posts
+  coalesce(posts.n, 0) AS posts,
+  health_days.resting_hr AS resting_hr,
+  weather.temp_max_c AS temp_max_c,
+  weather.rain_mm AS rain_mm,
+  weather.sunshine_hours AS sunshine_hours
 FROM days d
 LEFT JOIN github ON github.date = d.date
 LEFT JOIN leetcode ON leetcode.date = d.date
@@ -379,6 +484,7 @@ LEFT JOIN health_days ON health_days.date = d.date
 LEFT JOIN sleep ON sleep.date = d.date
 LEFT JOIN plays ON plays.date = d.date
 LEFT JOIN posts ON posts.date = d.date
+LEFT JOIN weather ON weather.date = d.date
 WHERE d.date IS NOT NULL
 ORDER BY d.date`,
   },

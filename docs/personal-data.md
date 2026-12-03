@@ -1,8 +1,9 @@
 # Personal data store
 
 The site keeps durable copies of activity data in Directus. Visitor requests read
-Directus only. Scheduled jobs call GitHub, Hevy, LeetCode, ListenBrainz, WeTrakr and
-Bluesky outside the request path. Site content (posts, CV, faves, uses) lives in
+Directus only. Scheduled jobs call GitHub, Hevy, LeetCode, ListenBrainz (with
+MusicBrainz details), WeTrakr (with TMDB details), Open-Meteo and Bluesky
+outside the request path. Site content (posts, CV, faves, uses) lives in
 Directus too; see "Content in Directus" in `AGENTS.md`.
 
 ## Data model
@@ -12,6 +13,11 @@ Directus too; see "Content in Directus" in `AGENTS.md`.
 - `contributions` stores daily GitHub contributions and LeetCode submissions.
 - `watch_history` stores every WeTrakr film and episode, flagging backfills.
 - `thoughts` stores Bluesky posts.
+- `music_recordings` stores MusicBrainz details of each song played (genres,
+  length, release date, artist area, ListenBrainz-wide listeners).
+- `tmdb_titles` stores TMDB details of each film and show watched.
+- `weather_days` stores Porto's daily weather from Open-Meteo.
+- `heart_rate` stores phone heart rate in 15-minute buckets.
 - `music_scrobbles` stores every ListenBrainz listen. The Last.fm history up to
   30 Nov 2026 was imported into ListenBrainz and keeps its row IDs.
 - `workouts` stores Hevy workouts and deletion tombstones.

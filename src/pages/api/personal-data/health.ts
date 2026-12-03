@@ -220,10 +220,23 @@ interface StoredSleepSession extends JsonObject {
   source: "health_connect";
 }
 
+interface StoredHeartRate extends JsonObject {
+  id: string;
+  time: string;
+  bpm: number;
+  min_bpm: number | null;
+  max_bpm: number | null;
+  samples: number;
+}
+
 interface NormalizedHealthConnectPayload {
   days: NormalizedHealthDay[];
   sleepSessions: StoredSleepSession[];
+  heartRate: StoredHeartRate[];
 }
+
+/** Heart rate is kept in buckets of this length, the phone's coarsest. */
+const HEART_RATE_BUCKET_MS = 15 * 60_000;
 
 interface SleepStageTotals {
   deep: number | null;
@@ -519,6 +532,10 @@ function normalizeHealthConnectWebhook(
     acc.day.total_calories = (acc.day.total_calories ?? 0) + Math.round(kcal);
   }
 
+  const buckets = new Map<
+    number,
+    { sum: number; count: number; min: number; max: number }
+  >();
   const addHrSample = (
     time: string | null,
     bpm: number | null,
@@ -526,6 +543,21 @@ function normalizeHealthConnectWebhook(
     maxBpm: number | null = null,
   ): void => {
     if (!time) return;
+    const at = Date.parse(time);
+    if (Number.isFinite(at) && bpm !== null && bpm >= 25 && bpm <= 240) {
+      const start = at - (at % HEART_RATE_BUCKET_MS);
+      const bucket = buckets.get(start) ?? {
+        sum: 0,
+        count: 0,
+        min: Infinity,
+        max: -Infinity,
+      };
+      bucket.sum += bpm;
+      bucket.count += 1;
+      bucket.min = Math.min(bucket.min, minBpm ?? bpm);
+      bucket.max = Math.max(bucket.max, maxBpm ?? bpm);
+      buckets.set(start, bucket);
+    }
     const acc = getAcc(time);
     if (!acc) return;
     if (bpm !== null && bpm >= 25 && bpm <= 240) {
@@ -787,7 +819,26 @@ function normalizeHealthConnectWebhook(
     });
   }
 
+  const heartRate = [...buckets]
+    .sort((left, right) => left[0] - right[0])
+    .map(([start, bucket]): StoredHeartRate => {
+      const time = new Date(start).toISOString();
+      const inRange = (value: number): number | null =>
+        Number.isFinite(value) && value >= 25 && value <= 240
+          ? Math.round(value)
+          : null;
+      return {
+        id: time,
+        time,
+        bpm: round1(bucket.sum / bucket.count),
+        min_bpm: inRange(bucket.min),
+        max_bpm: inRange(bucket.max),
+        samples: bucket.count,
+      };
+    });
+
   return {
+    heartRate,
     days: [...accumulators.values()]
       .map((acc) => acc.day)
       .sort((left, right) => left.date.localeCompare(right.date)),
@@ -860,6 +911,7 @@ async function handleRequest(
 
   let payloads: NormalizedHealthDay[];
   let sleepSessions: StoredSleepSession[] = [];
+  let heartRate: StoredHeartRate[] = [];
   const isMacroDroid = macroDroidPayload.success;
   if (macroDroidPayload.success) {
     payloads = [{ ...macroDroidPayload.data, source: "macrodroid" }];
@@ -880,6 +932,7 @@ async function handleRequest(
     );
     payloads = normalized.days;
     sleepSessions = normalized.sleepSessions;
+    heartRate = normalized.heartRate;
   } else {
     return json({ error: "Invalid health payload" }, 400);
   }
@@ -962,15 +1015,21 @@ async function handleRequest(
     sleepSessions.length > 0
       ? await directus.upsertMany("sleep_sessions", sleepSessions)
       : { created: 0, updated: 0, skipped: 0 };
+  const heartRateResult =
+    heartRate.length > 0
+      ? await directus.upsertMany("heart_rate", heartRate)
+      : { created: 0, updated: 0, skipped: 0 };
   if (!isMacroDroid) {
     return json(
       {
         ok: true,
         accepted_days: rows.length,
         accepted_sleep_sessions: sleepSessions.length,
+        accepted_heart_rate: heartRate.length,
         ignored,
         days: result,
         sleep_sessions: sleepResult,
+        heart_rate: heartRateResult,
       },
       200,
     );

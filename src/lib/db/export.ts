@@ -59,6 +59,38 @@ const records = (value: JsonValue | undefined): JsonObject[] =>
     ? value.filter((item) => item !== undefined && isJsonObject(item))
     : [];
 
+/** WMO weather codes, as Open-Meteo reports them, in plain words. */
+function weatherCondition(code: number | null): string | null {
+  if (code === null) return null;
+  if (code <= 1) return "clear";
+  if (code <= 3) return "cloudy";
+  if (code <= 48) return "fog";
+  if (code <= 57) return "drizzle";
+  if (code <= 67 || (code >= 80 && code <= 82)) return "rain";
+  if (code <= 86) return "snow";
+  return "storm";
+}
+
+const LISBON_MINUTE = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Europe/Lisbon",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+
+/** A timestamp as Porto's wall clock, YYYY-MM-DD HH:MM. */
+function lisbonMinute(value: string): string | null {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  const parts = LISBON_MINUTE.formatToParts(date);
+  const part = (type: Intl.DateTimeFormatPartTypes): string =>
+    parts.find((item) => item.type === type)?.value ?? "";
+  return `${part("year")}-${part("month")}-${part("day")} ${part("hour")}:${part("minute")}`;
+}
+
 /** Every table's rows, read from Directus and shaped for SQL. */
 async function loadRows(): Promise<Record<string, Row[]>> {
   const [
@@ -79,6 +111,10 @@ async function loadRows(): Promise<Record<string, Row[]>> {
     githubRepos,
     githubCommits,
     thoughts,
+    recordings,
+    titles,
+    weather,
+    heartRate,
   ] = await Promise.all([
     readAll("posts", ["*"], { status: { _eq: "published" } }),
     readAll("pages", ["*"]),
@@ -93,6 +129,7 @@ async function loadRows(): Promise<Record<string, Row[]>> {
       "album",
       "image_url",
       "url",
+      "recording_mbid",
     ]),
     readAll("workouts", ["*"], { deleted_at: { _null: true } }),
     readAll("exercise_templates", ["*"]),
@@ -139,7 +176,20 @@ async function loadRows(): Promise<Record<string, Row[]>> {
       "language",
     ]),
     readAll("thoughts", ["*"]),
+    readAll("music_recordings", ["*"]),
+    readAll("tmdb_titles", ["*"]),
+    readAll("weather_days", ["*"]),
+    readAll("heart_rate", ["time", "bpm", "min_bpm", "max_bpm"]),
   ]);
+
+  const musicRows = scrobbles.filter((row) =>
+    isMusic(text(row.artist), text(row.track)),
+  );
+  const songIds = new Set(
+    recordings
+      .filter((row) => text(row.title) !== null)
+      .map((row) => String(row.id)),
+  );
 
   const stageMinutes = (value: JsonValue | undefined): number | null => {
     const seconds = num(value);
@@ -402,16 +452,44 @@ async function loadRows(): Promise<Record<string, Row[]>> {
       logo_url: media(row.logo),
       is_primary: bool(row.primary),
     })),
-    scrobbles: scrobbles
-      .filter((row) => isMusic(text(row.artist), text(row.track)))
-      .map((row) => ({
+    scrobbles: musicRows.map((row) => {
+      const song = text(row.recording_mbid);
+      return {
         played_at: text(row.played_at),
         artist: text(row.artist),
         track: text(row.track),
         album: text(row.album),
         image_url: coverImage(row.image_url),
         url: text(row.url),
-      })),
+        song_id: song && songIds.has(song) ? song : null,
+      };
+    }),
+    songs: (() => {
+      const played = new Set(musicRows.map((row) => text(row.recording_mbid)));
+      return recordings
+        .filter(
+          (row) => songIds.has(String(row.id)) && played.has(String(row.id)),
+        )
+        .map((row) => {
+          const release = text(row.release_date);
+          const year = release ? Number(release.slice(0, 4)) : Number.NaN;
+          return {
+            id: String(row.id),
+            title: text(row.title),
+            artist: text(row.artist),
+            length_seconds: num(row.length_seconds),
+            release_date: release,
+            release_year: Number.isInteger(year) ? year : null,
+            genres: json(row.genres),
+            genre: text(row.genre),
+            genre_family: text(row.genre_family),
+            artist_area: text(row.artist_area),
+            artist_type: text(row.artist_type),
+            global_listeners: num(row.global_listeners),
+            global_listens: num(row.global_listens),
+          };
+        });
+    })(),
     workouts: workouts.map((row) => ({
       id: String(row.id),
       title: text(row.title),
@@ -473,7 +551,44 @@ async function loadRows(): Promise<Record<string, Row[]>> {
       rating: num(row.rating),
       tmdb_id: num(row.tmdb_id),
       poster_url: text(row.poster_url),
+      title_id: text(row.title_id),
+      runtime_minutes: num(row.runtime_minutes),
     })),
+    titles: titles.map((row) => ({
+      id: String(row.id),
+      kind: text(row.kind),
+      title: text(row.title),
+      release_year: num(row.release_year),
+      genres: json(row.genres),
+      genre: text(row.genre),
+      countries: json(row.countries),
+      language: text(row.language),
+      runtime_minutes: num(row.runtime_minutes),
+    })),
+    weather: weather.map((row) => ({
+      date: text(row.date),
+      temp_max_c: num(row.temp_max_c),
+      temp_min_c: num(row.temp_min_c),
+      temp_mean_c: num(row.temp_mean_c),
+      rain_mm: num(row.rain_mm),
+      rain_hours: num(row.rain_hours),
+      sunshine_hours: num(row.sunshine_hours),
+      daylight_hours: num(row.daylight_hours),
+      wind_max_kmh: num(row.wind_max_kmh),
+      condition: weatherCondition(num(row.weather_code)),
+      sunrise: text(row.sunrise),
+      sunset: text(row.sunset),
+    })),
+    heart_rate: heartRate.map((row) => {
+      const time = text(row.time);
+      return {
+        time: time ? new Date(time).toISOString() : null,
+        local_time: time ? lisbonMinute(time) : null,
+        bpm: num(row.bpm),
+        min_bpm: num(row.min_bpm),
+        max_bpm: num(row.max_bpm),
+      };
+    }),
     contributions: contributions.map((row) => ({
       source: text(row.source),
       date: text(row.date),
