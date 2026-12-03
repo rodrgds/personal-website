@@ -534,16 +534,27 @@ function renderScatter(result: QueryResult, stage: Stage): HTMLElement {
   if (n > 2 && sxx > 0 && syy > 0) {
     const slope = sxy / sxx;
     const line = (value: number): number => my + slope * (value - mx);
-    plot.append(
-      svg("line", {
-        x1: px(x.min),
-        y1: py(line(x.min)),
-        x2: px(x.max),
-        y2: py(line(x.max)),
-        class: "db-trend",
-        "vector-effect": "non-scaling-stroke",
-      }),
-    );
+    // Keep the line inside the plotted values: where it would leave the
+    // top or bottom, it stops there instead of running over the text.
+    let from = x.min;
+    let to = x.max;
+    if (slope !== 0) {
+      const xAt = (value: number): number => mx + (value - my) / slope;
+      from = Math.max(from, Math.min(xAt(y.min), xAt(y.max)));
+      to = Math.min(to, Math.max(xAt(y.min), xAt(y.max)));
+    }
+    if (from < to) {
+      plot.append(
+        svg("line", {
+          x1: px(from),
+          y1: py(line(from)),
+          x2: px(to),
+          y2: py(line(to)),
+          class: "db-trend",
+          "vector-effect": "non-scaling-stroke",
+        }),
+      );
+    }
     const r = sxy / Math.sqrt(sxx * syy);
     const strength =
       Math.abs(r) < 0.1

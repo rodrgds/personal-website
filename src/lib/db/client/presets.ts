@@ -579,23 +579,46 @@ WHERE duration_minutes BETWEEN 0 AND 120
 |> HISTOGRAM(duration_minutes, 12)`,
       },
       {
-        label: "Heavier means fewer reps",
-        description: "Weight vs reps on Dumbbell Overhead Press.",
-        sql: `SELECT weight_kg, reps, date(started_at) AS day
-FROM workout_sets
-WHERE exercise = 'Overhead Press (Dumbbell)'
-  AND set_type IN ('normal', 'failure') AND weight_kg > 0
-|> SCATTER(weight_kg, reps, day)`,
+        label: "Every lift, getting stronger",
+        description:
+          "Each session's best estimated 1-rep max on a lift, as a share of that lift's best in its first two weeks, by weeks since I started it. Lifts done in 30 sessions or more.",
+        sql: `WITH sessions AS (
+  SELECT exercise, date(started_at) AS day,
+    max(weight_kg * (1 + reps / 30.0)) AS one_rep_max
+  FROM workout_sets
+  WHERE set_type IN ('normal', 'failure') AND weight_kg > 0 AND reps BETWEEN 1 AND 12
+  GROUP BY exercise, day
+),
+lifts AS (
+  SELECT exercise, min(day) AS first_day FROM sessions
+  GROUP BY exercise HAVING count(*) >= 30
+),
+start AS (
+  -- The best of each lift's first two weeks, so one light first day is not the baseline.
+  SELECT l.exercise, l.first_day, max(s.one_rep_max) AS first_max
+  FROM lifts l JOIN sessions s USING (exercise)
+  WHERE s.day < date(l.first_day, '+14 days')
+  GROUP BY l.exercise
+)
+SELECT round((julianday(s.day) - julianday(l.first_day)) / 7, 1) AS weeks_in,
+  round(100.0 * s.one_rep_max / l.first_max) AS pct_of_first,
+  s.exercise || ', ' || s.day AS session
+FROM sessions s
+JOIN start l USING (exercise)
+|> SCATTER(weeks_in, pct_of_first, session)`,
       },
       {
         label: "Weight lifted vs length",
-        description: "Total kg lifted compared against workout duration.",
+        description:
+          "Total kg lifted against workout length, for sessions with weights.",
         sql: `SELECT w.title, w.duration_minutes AS minutes,
   round(sum(s.weight_kg * s.reps)) AS kg_lifted
 FROM workouts AS w
 JOIN workout_sets AS s ON s.workout_id = w.id
 WHERE s.set_type != 'warmup' AND w.duration_minutes BETWEEN 10 AND 200
 GROUP BY w.id
+-- Cardio and bodyweight sessions lift next to nothing.
+HAVING kg_lifted >= 500
 |> SCATTER(minutes, kg_lifted, title)`,
       },
       {
