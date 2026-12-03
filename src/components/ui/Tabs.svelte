@@ -35,7 +35,7 @@
 
   .tabs-header {
     display: flex;
-    border-bottom: 2px solid color-mix(in srgb, CanvasText 25%, transparent);
+    border-bottom: 2px solid var(--border-color);
     margin-bottom: 1rem;
     padding-bottom: 1px;
     gap: 1rem;
@@ -48,7 +48,7 @@
     padding: 0.5rem 0.25rem;
     font-size: 0.95rem;
     font-weight: 500;
-    color: CanvasText;
+    color: var(--text-color);
     cursor: pointer;
     border-bottom: 2px solid transparent;
     transition: all 0.2s;
@@ -59,13 +59,13 @@
   }
 
   .tab-btn:hover {
-    color: LinkText;
+    color: var(--link-color);
     opacity: 1;
   }
 
   .tab-btn.active {
-    color: LinkText;
-    border-bottom-color: LinkText;
+    color: var(--link-color);
+    border-bottom-color: var(--link-color);
     opacity: 1;
     font-weight: 600;
   }

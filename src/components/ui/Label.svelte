@@ -11,7 +11,7 @@
     display: block;
     font-size: 0.875rem;
     font-weight: 600;
-    color: CanvasText;
+    color: var(--heading-color);
     margin-bottom: 0.4rem;
   }
 </style>

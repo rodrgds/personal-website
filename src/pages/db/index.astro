@@ -17,7 +17,13 @@ import Header from "../../components/common/Header.astro";
       <h1 class="visually-hidden">Database</h1>
 
       <div class="db-shell">
-        <aside id="db-rail" class="db-rail" aria-label="Examples and schema">
+        <aside
+          id="db-rail"
+          class="db-rail win"
+          aria-label="Examples and schema"
+          style="--win-mark: var(--tc-key)"
+        >
+          <p class="win-title">ls ~/db</p>
           <div class="rail-tabs" role="tablist" aria-label="Explorer sections">
             <button
               type="button"
@@ -62,6 +68,7 @@ import Header from "../../components/common/Header.astro";
 
         <div class="db-main">
           <form id="ask" class="ask">
+            <label for="question" class="ask-prompt">ask$</label>
             <input
               id="question"
               name="question"
@@ -69,50 +76,20 @@ import Header from "../../components/common/Header.astro";
               maxlength="500"
               autocomplete="off"
               aria-label="Ask anything about my data"
-              placeholder='Ask: "most played songs in 2024"'
+              placeholder='"most played songs in 2024"'
             />
             <button type="submit">Ask</button>
           </form>
-
-          <div class="result-bar">
-            <h2 id="view-title" class="view-title">Career timeline</h2>
-            <span id="status" class="status">Loading the database...</span>
-            <div class="result-actions">
-              <button
-                id="toggle-examples"
-                type="button"
-                class="tool-btn mobile-only"
-                aria-expanded="false"
-                aria-controls="mobile-examples"
-              >
-                Examples
-              </button>
-              <button
-                id="toggle-sql"
-                type="button"
-                class="tool-btn"
-                aria-expanded="false"
-                aria-controls="sql-drawer"
-              >
-                SQL
-              </button>
-            </div>
-          </div>
-          <p id="view-desc" class="view-desc" hidden></p>
-
-          <section
-            id="mobile-examples"
-            class="mobile-drawer"
-            aria-label="Examples"
-            hidden
-          ></section>
+          <p id="as-of" class="as-of" hidden></p>
 
           <section
             id="sql-drawer"
-            class="sql-drawer"
+            class="sql-drawer win"
+            style="--win-mark: var(--tc-string)"
             aria-label="SQL editor"
             hidden
           >
+            <p class="win-title">sqlite3 rgo.sqlite</p>
             <div id="editor" class="editor"><p>Loading the database...</p></div>
             <div class="run-row">
               <button id="run" type="button">Run</button>
@@ -139,13 +116,50 @@ import Header from "../../components/common/Header.astro";
             ></section>
           </section>
 
-          <div id="errors" role="alert"></div>
-          <div id="output" class="out"></div>
+          <section class="result win" aria-label="Result">
+            <div class="result-bar win-title">
+              <h2 id="view-title" class="view-title">Career timeline</h2>
+              <span id="status" class="status">Loading the database...</span>
+              <div class="result-actions">
+                <button
+                  id="toggle-examples"
+                  type="button"
+                  class="tool-btn mobile-only"
+                  aria-expanded="false"
+                  aria-controls="mobile-examples"
+                >
+                  Examples
+                </button>
+                <button
+                  id="toggle-sql"
+                  type="button"
+                  class="tool-btn"
+                  aria-expanded="false"
+                  aria-controls="sql-drawer"
+                >
+                  SQL
+                </button>
+              </div>
+            </div>
+            <div class="win-body">
+              <p id="view-desc" class="view-desc" hidden></p>
+
+              <section
+                id="mobile-examples"
+                class="mobile-drawer"
+                aria-label="Examples"
+                hidden
+              ></section>
+
+              <div id="errors" role="alert"></div>
+              <div id="output" class="out"></div>
+            </div>
+          </section>
         </div>
       </div>
 
       <dialog id="erd-dialog" class="erd-dialog" aria-label="Schema diagram">
-        <div class="erd-dialog-head">
+        <div class="erd-dialog-head win-title">
           <strong>Schema</strong>
           <small>
             Drag canvas to pan · Drag table headers to rearrange · Pinch or
@@ -165,10 +179,9 @@ import Header from "../../components/common/Header.astro";
 
     <style is:global>
       #db-app {
-        --accent: light-dark(#b45309, #f59e0b);
-        --edge: color-mix(in srgb, currentColor 18%, transparent);
-        --edge-soft: color-mix(in srgb, currentColor 10%, transparent);
-        --surface-soft: color-mix(in srgb, currentColor 4%, Canvas);
+        --edge: var(--border-color);
+        --edge-soft: var(--border-color);
+        --surface-soft: var(--surface-color);
       }
       #db-app [hidden] {
         display: none !important;
@@ -182,74 +195,178 @@ import Header from "../../components/common/Header.astro";
         white-space: nowrap;
       }
 
+      /* Terminal windows: a thin frame, a title bar that reads like a
+         command with a small coloured square, then the body. */
+      .win {
+        min-width: 0;
+        margin: 0 0 1.2rem;
+        border: 1px solid var(--border-color);
+        background: var(--surface-color);
+      }
+      .win-title {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.2rem 0.6rem;
+        align-items: center;
+        margin: 0;
+        padding: 0.35rem 0.75rem;
+        border-bottom: 1px solid var(--border-color);
+        color: var(--gray-color);
+        font-size: 0.76rem;
+        font-weight: 400;
+        letter-spacing: 0;
+        line-height: 1.5;
+      }
+      .win-title::before {
+        color: var(--win-mark, var(--tc-path));
+        content: "■";
+        font-size: 0.6rem;
+      }
+      .win-body {
+        padding: 0.9rem 1rem;
+      }
+      .result {
+        --win-mark: var(--tc-path);
+      }
+
+      /* Bracket buttons: [run], [sql], [next ›]. */
+      .tool-btn,
+      #run,
+      .ask button,
+      #close-erd,
+      .rail-erd-btn,
+      .tbl-run {
+        display: inline-flex;
+        font: inherit;
+        font-size: 0.8rem;
+        padding: 0.1rem 0.2rem;
+        border: 0;
+        background: none;
+        color: var(--accent);
+        text-transform: lowercase;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      .tool-btn::before,
+      #run::before,
+      .ask button::before,
+      #close-erd::before,
+      .rail-erd-btn::before,
+      .tbl-run::before {
+        content: "[";
+      }
+      .tool-btn::after,
+      #run::after,
+      .ask button::after,
+      #close-erd::after,
+      .rail-erd-btn::after,
+      .tbl-run::after {
+        content: "]";
+      }
+      .tool-btn:hover,
+      #run:hover,
+      .ask button:hover,
+      #close-erd:hover,
+      .rail-erd-btn:hover,
+      .tbl-run:hover {
+        background: var(--accent);
+        color: var(--background-color);
+      }
+      .tool-btn[aria-expanded="true"] {
+        background: var(--tc-selection);
+        font-weight: 700;
+      }
+      .tool-btn:disabled {
+        opacity: 0.4;
+        cursor: default;
+      }
+      .tool-btn:disabled:hover {
+        background: none;
+        color: var(--accent);
+      }
+      #run,
+      .ask button {
+        font-size: 0.9rem;
+        font-weight: 700;
+      }
+      .ask button:disabled {
+        opacity: 0.6;
+        cursor: wait;
+      }
+
       /* Mobile default: single column, examples open on demand. */
+      .db-shell {
+        margin-inline: calc(50% - min(48vw, 39rem));
+      }
       .db-rail {
         display: none;
       }
       .db-main {
         min-width: 0;
       }
+      .out .db-full > *,
+      .out .db-full > .db-tablebox {
+        position: static;
+        left: auto;
+        translate: none;
+        width: 100%;
+        max-width: 100%;
+      }
 
-      /* Desktop workbench: wide 2-column split, examples pinned on the left. */
+      /* Desktop workbench: examples pinned on the left. */
       @media (min-width: 62rem) {
-        .db-shell {
-          margin-inline: calc(50% - min(48vw, 39rem));
-        }
         .db-shell {
           display: grid;
           grid-template-columns: 17.5rem minmax(0, 1fr);
-          gap: 1.5rem;
+          gap: 1.2rem;
           align-items: start;
         }
         .db-rail {
           display: flex;
           flex-direction: column;
           position: sticky;
-          top: 1rem;
-          max-height: calc(100dvh - 2rem);
-          border: 1px solid var(--edge);
-          border-radius: 6px;
-          background: var(--surface-soft);
+          top: 4.6rem;
+          max-height: calc(100dvh - 5.8rem);
+          margin: 0;
           overflow: hidden;
         }
         .mobile-only {
           display: none !important;
         }
-        .out .db-full > *,
-        .out .db-full > .db-tablebox {
-          position: static;
-          left: auto;
-          translate: none;
-          width: 100%;
-          max-width: 100%;
+      }
+      @media (max-width: 40rem) {
+        .win-body {
+          padding: 0.7rem 0.6rem;
         }
       }
+      .db-rail > .win-title {
+        flex-shrink: 0;
+      }
 
-      /* Sidebar explorer tabs: always available on desktop. */
+      /* Sidebar explorer tabs. */
       .rail-tabs {
         display: grid;
         grid-template-columns: repeat(3, 1fr);
-        border-bottom: 1px solid var(--edge);
-        background: Canvas;
+        border-bottom: 1px solid var(--border-color);
         flex-shrink: 0;
       }
       .rail-tabs button {
         font: inherit;
-        font-size: 0.8rem;
-        padding: 0.45rem 0.25rem;
+        font-size: 0.78rem;
+        padding: 0.4rem 0.25rem;
         border: 0;
         border-bottom: 2px solid transparent;
         background: none;
-        color: inherit;
-        opacity: 0.7;
+        color: var(--gray-color);
         cursor: pointer;
       }
       .rail-tabs button:hover {
-        opacity: 1;
+        color: var(--heading-color);
+        background: var(--surface-hover);
       }
       .rail-tabs button[aria-selected="true"] {
-        opacity: 1;
-        font-weight: 600;
+        color: var(--accent);
+        font-weight: 700;
         border-bottom-color: var(--accent);
       }
       .rail-pane {
@@ -262,102 +379,66 @@ import Header from "../../components/common/Header.astro";
       .rail-actions {
         margin: 0 0 0.6rem;
       }
-      .rail-erd-btn {
-        font: inherit;
-        font-size: 0.82rem;
-        font-weight: 500;
-        width: 100%;
-        padding: 0.35rem 0.6rem;
-        border: 1px solid var(--edge);
-        border-radius: 5px;
-        background: Canvas;
-        color: inherit;
-        cursor: pointer;
-      }
-      .rail-erd-btn:hover {
-        border-color: var(--accent);
-      }
 
-      /* Full width on narrow screens when a table/calendar needs room. */
-      @media (max-width: 61.99rem) {
-        .out .db-full > * {
-          position: relative;
-          left: 50%;
-          translate: -50%;
-          width: min(96vw, 76rem);
-        }
-        .out .db-full > .db-tablebox {
-          width: max-content;
-          min-width: 100%;
-          max-width: min(96vw, 76rem);
-        }
-      }
-
-      /* AI-first ask bar */
+      /* The question: a prompt line, then the input. */
       .ask {
         display: flex;
-        gap: 0.5rem;
-        margin: 0 0 1rem;
+        align-items: center;
+        gap: 0.6rem;
+        margin: 0 0 1.2rem;
+        padding: 0.25rem 0.5rem 0.25rem 0.75rem;
+        border: 1px solid var(--border-color);
+        background: var(--surface-color);
+      }
+      .as-of {
+        margin: -0.8rem 0 1.2rem;
+        color: var(--gray-color);
+        font-size: 0.72rem;
+      }
+      .ask:focus-within {
+        border-color: var(--accent);
+      }
+      .ask-prompt {
+        color: var(--tc-host);
+        font-size: 0.9rem;
+        font-weight: 700;
+        white-space: nowrap;
       }
       .ask input {
         flex: 1;
         min-width: 0;
         font: inherit;
-        font-size: 0.96rem;
-        padding: 0.48rem 0.7rem;
-        border: 1px solid var(--edge);
-        border-radius: 6px;
-        background: Canvas;
-        color: CanvasText;
+        font-size: 0.92rem;
+        padding: 0.3rem 0;
+        border: 0;
+        background: none;
+        color: var(--text-color);
+        caret-color: var(--accent);
       }
       .ask input:focus {
-        outline: 2px solid LinkText;
-        outline-offset: -1px;
+        outline: none;
       }
-      .ask button {
-        font: inherit;
-        font-size: 0.92rem;
-        font-weight: 600;
-        padding: 0.48rem 1rem;
-        border: 1px solid var(--accent);
-        border-radius: 6px;
-        background: var(--accent);
-        color: light-dark(#ffffff, #18181b);
-        cursor: pointer;
-        white-space: nowrap;
-      }
-      .ask button:hover {
-        filter: brightness(1.06);
-      }
-      .ask button:disabled {
-        opacity: 0.6;
-        cursor: wait;
+      .ask input::placeholder {
+        color: var(--gray-color);
       }
 
-      /* Result header bar */
+      /* Result title bar: what is shown, how many, and the toggles. */
       .result-bar {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: baseline;
-        gap: 0.4rem 0.75rem;
-        margin: 0 0 0.25rem;
+        padding-block: 0.3rem;
       }
       .view-desc {
         margin: 0 0 0.85rem;
         font-size: 0.86rem;
-        opacity: 0.72;
-      }
-      .view-desc[hidden] + * {
-        margin-top: 0.5rem;
+        color: var(--gray-color);
       }
       .view-title {
         margin: 0;
-        font-size: 1.05rem;
-        font-weight: 600;
+        color: var(--heading-color);
+        font-size: 0.8rem;
+        font-weight: 700;
       }
       .status {
-        font-size: 0.8rem;
-        opacity: 0.68;
+        font-size: 0.76rem;
         font-variant-numeric: tabular-nums;
       }
       .result-actions {
@@ -365,60 +446,36 @@ import Header from "../../components/common/Header.astro";
         display: inline-flex;
         gap: 0.4rem;
       }
-      .tool-btn {
-        font: inherit;
-        font-size: 0.8rem;
-        padding: 0.22rem 0.58rem;
-        border: 1px solid var(--edge);
-        border-radius: 5px;
-        background: Canvas;
-        color: inherit;
-        cursor: pointer;
-      }
-      .tool-btn:hover {
-        border-color: var(--accent);
-      }
-      .tool-btn[aria-expanded="true"] {
-        border-color: var(--accent);
-        background: color-mix(in srgb, var(--accent) 14%, Canvas);
-      }
 
-      /* Mobile collapsible drawers & SQL editor drawer */
+      /* Mobile drawers and the SQL editor window. */
       .mobile-drawer {
         margin: 0 0 1rem;
-        padding: 0.85rem;
-        border: 1px solid var(--edge);
-        border-radius: 6px;
-        background: var(--surface-soft);
+        padding: 0.7rem;
+        border: 1px solid var(--border-color);
+        background: var(--background-color);
       }
       .mobile-syntax {
-        margin: 0.75rem 0 0;
-        background: Canvas;
+        margin: 0.75rem 0.75rem 0;
       }
       .sql-drawer {
-        margin: 0 0 1rem;
-        padding: 0.7rem;
-        border: 1px solid var(--edge);
-        border-radius: 6px;
-        background: var(--surface-soft);
+        padding-bottom: 0.7rem;
       }
       .editor {
-        border: 1px solid var(--edge);
-        border-radius: 5px;
+        margin: 0.7rem 0.75rem 0;
+        border: 1px solid var(--border-color);
         min-height: 5.5rem;
         overflow: hidden;
-        background: Canvas;
+        background: var(--background-color);
       }
       /* The ring goes round the whole box, not just the lines typed. */
       .editor:focus-within {
-        outline: 2px solid LinkText;
-        outline-offset: -1px;
+        border-color: var(--accent);
       }
       .editor > p {
         margin: 0.5rem;
       }
       #errors {
-        color: light-dark(#b00020, #ff8a80);
+        color: var(--error);
         margin: 0 0 0.75rem;
       }
       #errors:empty {
@@ -431,16 +488,13 @@ import Header from "../../components/common/Header.astro";
       #errors p {
         margin: 0;
       }
-      .out {
-        --accent: light-dark(#b45309, #f59e0b);
-      }
       /* Results: a framed table that grows with the page and is paged,
          so the page keeps the only vertical scrollbar. Wide tables scroll
          sideways inside the frame. */
       .out .db-table {
         overflow-x: auto;
         border: 1px solid var(--edge-out);
-        border-radius: 6px;
+        border-radius: 0;
       }
       .db-pager {
         display: flex;
@@ -455,11 +509,6 @@ import Header from "../../components/common/Header.astro";
         min-height: 2.25rem;
         font-size: 0.85rem;
       }
-      .db-pager .tool-btn:disabled {
-        opacity: 0.4;
-        cursor: default;
-        border-color: var(--edge);
-      }
       .db-page {
         min-width: 9rem;
         text-align: center;
@@ -468,7 +517,7 @@ import Header from "../../components/common/Header.astro";
         opacity: 0.8;
       }
       .out {
-        --edge-out: color-mix(in srgb, currentColor 18%, transparent);
+        --edge-out: var(--border-color);
       }
       .out table {
         border-collapse: separate;
@@ -482,21 +531,24 @@ import Header from "../../components/common/Header.astro";
         text-align: left;
         padding: 0.35rem 0.75rem;
         vertical-align: middle;
-        /* CanvasText, not currentColor: faint NULL text would fade it. */
-        border-bottom: 1px solid color-mix(in srgb, CanvasText 10%, transparent);
+        /* Text colour, not currentColor: faint NULL text would fade it. */
+        border: 0;
+        border-bottom: 1px solid
+          color-mix(in srgb, var(--text-color) 10%, transparent);
         white-space: nowrap;
       }
       .out th {
-        background: light-dark(#f4f4f5, #232326);
-        font-weight: 600;
-        font-size: 0.8rem;
+        background: var(--bg-secondary);
+        color: var(--heading-color);
+        font-weight: 700;
+        font-size: 0.78rem;
         border-bottom-color: var(--edge-out);
       }
       .out tbody tr:nth-child(even) {
-        background: color-mix(in srgb, currentColor 3%, transparent);
+        background: color-mix(in srgb, var(--text-color) 3%, transparent);
       }
       .out tbody tr:hover {
-        background: color-mix(in srgb, var(--accent) 10%, transparent);
+        background: var(--tc-selection);
       }
       .out tbody tr:last-child td {
         border-bottom: 0;
@@ -506,7 +558,7 @@ import Header from "../../components/common/Header.astro";
         font-variant-numeric: tabular-nums;
       }
       .out td.null {
-        color: color-mix(in srgb, CanvasText 35%, transparent);
+        color: color-mix(in srgb, var(--text-color) 35%, transparent);
         font-size: 0.75rem;
       }
       .out td.long {
@@ -523,7 +575,7 @@ import Header from "../../components/common/Header.astro";
         width: auto;
         max-width: 5rem;
         object-fit: contain;
-        border-radius: 3px;
+        border-radius: 0;
         /* Mid grey, so both white and black logos show. */
         padding: 2px;
         background: light-dark(#a1a1aa, #71717a);
@@ -548,7 +600,7 @@ import Header from "../../components/common/Header.astro";
       .db-bars .bar-img {
         width: 2rem;
         height: 2rem;
-        border-radius: 4px;
+        border-radius: 0;
         object-fit: cover;
         flex-shrink: 0;
         background: color-mix(in srgb, currentColor 8%, transparent);
@@ -564,7 +616,7 @@ import Header from "../../components/common/Header.astro";
       .db-bars .bar {
         display: block;
         height: 0.95rem;
-        border-radius: 2px;
+        border-radius: 0;
         background: var(--accent);
       }
       .db-bars .value {
@@ -599,8 +651,8 @@ import Header from "../../components/common/Header.astro";
         width: 100%;
         height: 14rem;
         overflow: visible;
-        border-left: 1px solid GrayText;
-        border-bottom: 1px solid GrayText;
+        border-left: 1px solid var(--gray-color);
+        border-bottom: 1px solid var(--gray-color);
       }
       .db-x {
         position: relative;
@@ -683,7 +735,7 @@ import Header from "../../components/common/Header.astro";
         display: inline-block;
         width: 10px;
         height: 10px;
-        border-radius: 2px;
+        border-radius: 0;
       }
       .axis {
         margin: 0.2rem 0;
@@ -720,10 +772,10 @@ import Header from "../../components/common/Header.astro";
         flex-wrap: wrap;
         align-items: center;
         gap: 0.5rem 0.75rem;
-        margin: 0.55rem 0 0;
+        margin: 0.55rem 0.75rem 0;
       }
       .run-hint {
-        opacity: 0.65;
+        color: var(--gray-color);
       }
       .sql-refs {
         margin-left: auto;
@@ -744,11 +796,13 @@ import Header from "../../components/common/Header.astro";
       }
       .preset-group h3 {
         margin: 0 0 0.35rem;
-        font-size: 0.75rem;
-        font-weight: 600;
-        text-transform: uppercase;
-        letter-spacing: 0.04em;
-        opacity: 0.65;
+        color: var(--tc-key);
+        font-size: 0.78rem;
+        font-weight: 700;
+        text-transform: lowercase;
+      }
+      .preset-group h3::after {
+        content: "/";
       }
       .preset-list {
         list-style: none;
@@ -765,9 +819,9 @@ import Header from "../../components/common/Header.astro";
         width: 100%;
         padding: 0.26rem 0.45rem;
         border: 0;
-        border-radius: 4px;
+        border-radius: 0;
         background: none;
-        color: inherit;
+        color: var(--text-color);
         cursor: pointer;
       }
       .preset-btn {
@@ -779,15 +833,19 @@ import Header from "../../components/common/Header.astro";
         flex-shrink: 0;
         width: 1rem;
         height: 1rem;
-        color: var(--accent);
-        opacity: 0.85;
+        color: var(--gray-color);
       }
       .preset-btn:hover {
-        background: color-mix(in srgb, currentColor 7%, transparent);
+        background: var(--surface-hover);
+        color: var(--heading-color);
       }
       .preset-btn.is-active {
-        font-weight: 600;
-        background: color-mix(in srgb, var(--accent) 16%, transparent);
+        font-weight: 700;
+        background: var(--tc-selection);
+        color: var(--accent);
+      }
+      .preset-btn.is-active .preset-icon {
+        color: var(--accent);
       }
 
       /* Compact tables list in Layout B rail */
@@ -798,8 +856,8 @@ import Header from "../../components/common/Header.astro";
       }
       .tbl-item {
         border: 1px solid var(--edge);
-        border-radius: 5px;
-        background: Canvas;
+        border-radius: 0;
+        background: var(--background-color);
         font-size: 0.8rem;
         overflow: hidden;
       }
@@ -823,10 +881,14 @@ import Header from "../../components/common/Header.astro";
         background: var(--surface-soft);
       }
       .tbl-item.is-view > .tbl-head {
-        background: color-mix(in srgb, LinkText 10%, Canvas);
+        background: color-mix(
+          in srgb,
+          var(--accent) 10%,
+          var(--background-color)
+        );
       }
       .tbl-name {
-        font-family: ui-monospace, monospace;
+        font-family: inherit;
         font-weight: 600;
         overflow: hidden;
         text-overflow: ellipsis;
@@ -843,17 +905,7 @@ import Header from "../../components/common/Header.astro";
         font-variant-numeric: tabular-nums;
       }
       .tbl-run {
-        font: inherit;
         font-size: 0.72rem;
-        padding: 0.08rem 0.35rem;
-        border: 1px solid var(--edge);
-        border-radius: 4px;
-        background: Canvas;
-        color: inherit;
-        cursor: pointer;
-      }
-      .tbl-run:hover {
-        border-color: var(--accent);
       }
       .tbl-desc {
         margin: 0;
@@ -880,7 +932,7 @@ import Header from "../../components/common/Header.astro";
       .chip {
         display: inline-block;
         padding: 0 0.5em;
-        border-radius: 999px;
+        border-radius: 0;
         font-size: 0.78rem;
         line-height: 1.6;
         white-space: nowrap;
@@ -914,7 +966,7 @@ import Header from "../../components/common/Header.astro";
         padding: 0;
       }
       .out td.key a {
-        font-family: ui-monospace, monospace;
+        font-family: inherit;
         font-size: 0.8rem;
       }
       .out .db-record {
@@ -936,11 +988,12 @@ import Header from "../../components/common/Header.astro";
         z-index: 10;
         pointer-events: none;
         padding: 0.2rem 0.5rem;
-        border-radius: 4px;
+        border-radius: 0;
         font-size: 0.8rem;
         white-space: nowrap;
-        background: light-dark(#18181b, #f4f4f5);
-        color: light-dark(#f4f4f5, #18181b);
+        border: 1px solid var(--border-color);
+        background: var(--heading-color);
+        color: var(--background-color);
       }
       .db-tip[hidden] {
         display: none;
@@ -982,7 +1035,7 @@ import Header from "../../components/common/Header.astro";
       .db-legend-list i {
         width: 0.8rem;
         height: 0.8rem;
-        border-radius: 2px;
+        border-radius: 0;
         background: hsl(var(--h) calc(var(--sat, 1) * 65%) 55%);
       }
       .db-hist rect {
@@ -1012,7 +1065,7 @@ import Header from "../../components/common/Header.astro";
       .db-heat-cell {
         aspect-ratio: 1;
         min-height: 0.9rem;
-        border-radius: 2px;
+        border-radius: 0;
         background: color-mix(
           in srgb,
           var(--accent) calc(var(--v) * 100%),
@@ -1047,7 +1100,7 @@ import Header from "../../components/common/Header.astro";
         place-items: center;
         aspect-ratio: 1;
         min-height: 0.9rem;
-        border-radius: 2px;
+        border-radius: 0;
         font-variant-numeric: tabular-nums;
         background: color-mix(
           in srgb,
@@ -1081,11 +1134,11 @@ import Header from "../../components/common/Header.astro";
         position: absolute;
         top: 0;
         bottom: 0;
-        border-radius: 3px;
+        border-radius: 0;
         background: hsl(var(--h) calc(var(--sat, 1) * 65%) 55%);
       }
       .db-span.ongoing {
-        border-radius: 3px 0 0 3px;
+        border-radius: 0;
         background: linear-gradient(
           to right,
           hsl(var(--h) calc(var(--sat, 1) * 65%) 55%) 80%,
@@ -1123,7 +1176,8 @@ import Header from "../../components/common/Header.astro";
         left: 0;
         top: 0;
         bottom: 0;
-        border-left: 1px solid color-mix(in srgb, CanvasText 30%, transparent);
+        border-left: 1px solid
+          color-mix(in srgb, var(--text-color) 30%, transparent);
       }
       .db-tree ul li:last-child::before {
         bottom: auto;
@@ -1135,7 +1189,8 @@ import Header from "../../components/common/Header.astro";
         left: 0;
         top: 0.8em;
         width: 0.9rem;
-        border-top: 1px solid color-mix(in srgb, CanvasText 30%, transparent);
+        border-top: 1px solid
+          color-mix(in srgb, var(--text-color) 30%, transparent);
       }
       .db-tree .note {
         opacity: 0.65;
@@ -1156,7 +1211,7 @@ import Header from "../../components/common/Header.astro";
         filter: brightness(1.12);
       }
       .db-band {
-        stroke: Canvas;
+        stroke: var(--background-color);
         stroke-width: 1;
         vector-effect: non-scaling-stroke;
       }
@@ -1216,8 +1271,12 @@ import Header from "../../components/common/Header.astro";
         min-width: 2px;
         box-sizing: border-box;
         border: 1.5px solid var(--accent);
-        border-radius: 3px;
-        background: color-mix(in srgb, var(--accent) 22%, Canvas);
+        border-radius: 0;
+        background: color-mix(
+          in srgb,
+          var(--accent) 22%,
+          var(--background-color)
+        );
       }
       .db-median {
         position: absolute;
@@ -1225,7 +1284,7 @@ import Header from "../../components/common/Header.astro";
         bottom: 8%;
         width: 2px;
         translate: -1px;
-        background: CanvasText;
+        background: var(--text-color);
         pointer-events: none;
       }
       .db-outlier {
@@ -1244,7 +1303,7 @@ import Header from "../../components/common/Header.astro";
         position: relative;
         width: 100%;
         aspect-ratio: 3 / 2;
-        border-radius: 6px;
+        border-radius: 0;
         overflow: hidden;
       }
       .db-tile {
@@ -1253,7 +1312,7 @@ import Header from "../../components/common/Header.astro";
         display: flex;
         flex-direction: column;
         padding: 0.25rem 0.35rem;
-        border: 1px solid Canvas;
+        border: 1px solid var(--background-color);
         overflow: hidden;
         font-size: 0.78rem;
         line-height: 1.25;
@@ -1322,7 +1381,7 @@ import Header from "../../components/common/Header.astro";
         height: auto;
       }
       .db-word {
-        font-family: system-ui, sans-serif;
+        font-family: inherit;
         font-weight: 600;
         fill: light-dark(
           hsl(var(--h) calc(var(--sat, 1) * 70%) 36%),
@@ -1352,18 +1411,18 @@ import Header from "../../components/common/Header.astro";
       .db-meter .bar {
         display: block;
         height: 0.65rem;
-        border-radius: 999px;
+        border-radius: 0;
         background: color-mix(in srgb, currentColor 10%, transparent);
         overflow: hidden;
       }
       .db-meter .fill {
         display: block;
         height: 100%;
-        border-radius: inherit;
+        border-radius: 0;
         background: var(--accent);
       }
       .db-meter .fill.done {
-        background: light-dark(#15803d, #4ade80);
+        background: var(--tc-live);
       }
       .db-venn {
         display: block;
@@ -1396,14 +1455,14 @@ import Header from "../../components/common/Header.astro";
       /* Schema flow canvas: pan, zoom, draggable cards inside a tidy frame. */
       .erd {
         position: relative;
-        --line: light-dark(#b45309, #f59e0b);
+        --line: var(--accent);
         height: 30rem;
         border: 1px solid var(--edge);
-        border-radius: 6px;
+        border-radius: 0;
         overflow: hidden;
-        background-color: Canvas;
+        background-color: var(--background-color);
         background-image: radial-gradient(
-          color-mix(in srgb, CanvasText 14%, transparent) 1px,
+          color-mix(in srgb, var(--text-color) 14%, transparent) 1px,
           transparent 1px
         );
         background-size: 16px 16px;
@@ -1437,9 +1496,10 @@ import Header from "../../components/common/Header.astro";
         gap: 0.2rem;
         padding: 0.2rem;
         border: 1px solid var(--edge);
-        border-radius: 6px;
-        background: Canvas;
-        box-shadow: 0 2px 8px color-mix(in srgb, CanvasText 10%, transparent);
+        border-radius: 0;
+        background: var(--background-color);
+        box-shadow: 0 2px 8px
+          color-mix(in srgb, var(--text-color) 10%, transparent);
       }
       .erd-ctrl {
         font: inherit;
@@ -1447,7 +1507,7 @@ import Header from "../../components/common/Header.astro";
         min-width: 1.65rem;
         padding: 0.15rem 0.4rem;
         border: 0;
-        border-radius: 4px;
+        border-radius: 0;
         background: none;
         color: inherit;
         cursor: pointer;
@@ -1488,8 +1548,8 @@ import Header from "../../components/common/Header.astro";
         width: 224px;
         z-index: 1;
         border: 1px solid var(--edge);
-        border-radius: 6px;
-        background: Canvas;
+        border-radius: 0;
+        background: var(--background-color);
         font-size: 0.8rem;
         overflow: hidden;
         transition: border-color 0.15s;
@@ -1500,10 +1560,15 @@ import Header from "../../components/common/Header.astro";
         border-color: var(--line);
       }
       .erd-table.is-dragging {
-        box-shadow: 0 8px 20px color-mix(in srgb, CanvasText 18%, transparent);
+        box-shadow: 0 8px 20px
+          color-mix(in srgb, var(--text-color) 18%, transparent);
       }
       .erd-table.is-view .erd-name {
-        background: color-mix(in srgb, LinkText 12%, Canvas);
+        background: color-mix(
+          in srgb,
+          var(--accent) 12%,
+          var(--background-color)
+        );
       }
       .erd-table.is-meta {
         opacity: 0.72;
@@ -1523,9 +1588,13 @@ import Header from "../../components/common/Header.astro";
         align-items: baseline;
         gap: 0.5rem;
         padding: 0.36rem 0.55rem;
-        background: color-mix(in srgb, currentColor 7%, Canvas);
+        background: color-mix(
+          in srgb,
+          currentColor 7%,
+          var(--background-color)
+        );
         border-bottom: 1px solid var(--edge);
-        font-family: ui-monospace, monospace;
+        font-family: inherit;
         font-weight: 600;
         cursor: grab;
       }
@@ -1533,7 +1602,7 @@ import Header from "../../components/common/Header.astro";
         cursor: grabbing;
       }
       .erd-name small {
-        font-family: system-ui, sans-serif;
+        font-family: inherit;
         font-weight: 400;
         opacity: 0.65;
         white-space: nowrap;
@@ -1555,7 +1624,7 @@ import Header from "../../components/common/Header.astro";
         grid-template-columns: 1.5rem 1fr auto;
         gap: 0.3rem;
         padding: 0.08rem 0.55rem 0.08rem 0.35rem;
-        font-family: ui-monospace, monospace;
+        font-family: inherit;
       }
       .erd-name:hover,
       .erd-column:hover {
@@ -1588,22 +1657,20 @@ import Header from "../../components/common/Header.astro";
         max-width: none;
         padding: 0;
         border: 1px solid var(--edge);
-        border-radius: 8px;
-        background: Canvas;
-        color: CanvasText;
+        border-radius: 0;
+        background: var(--surface-color);
+        color: var(--text-color);
       }
       .erd-dialog::backdrop {
-        background: color-mix(in srgb, CanvasText 40%, transparent);
+        background: rgb(0 0 0 / 0.6);
       }
       .erd-dialog-head {
-        display: flex;
-        align-items: baseline;
-        gap: 0.75rem;
-        padding: 0.65rem 0.9rem;
-        border-bottom: 1px solid var(--edge);
+        --win-mark: var(--tc-key);
+      }
+      .erd-dialog-head strong {
+        color: var(--heading-color);
       }
       .erd-dialog-head small {
-        opacity: 0.7;
         margin-right: auto;
       }
       .erd-dialog-body {
@@ -1644,8 +1711,8 @@ import Header from "../../components/common/Header.astro";
       }
       .syntax-use {
         font: inherit;
-        font-family: ui-monospace, monospace;
-        color: light-dark(#7c3aed, #c4b5fd);
+        font-family: inherit;
+        color: var(--tc-tag);
         background: none;
         border: 0;
         padding: 0;

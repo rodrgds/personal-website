@@ -111,9 +111,9 @@
     width: 100%;
     padding: 0.5rem;
     border-radius: 0;
-    border: 1px solid color-mix(in srgb, CanvasText 25%, transparent);
-    background-color: color-mix(in srgb, CanvasText 6%, Canvas);
-    color: CanvasText;
+    border: 1px solid var(--border-color);
+    background-color: var(--bg-secondary);
+    color: var(--text-color);
     font-size: 0.875rem;
     display: flex;
     justify-content: space-between;
@@ -125,7 +125,7 @@
   .trigger.disabled {
     opacity: 0.6;
     cursor: not-allowed;
-    background-color: color-mix(in srgb, CanvasText 10%, Canvas);
+    background-color: var(--surface-hover);
   }
 
   :global(.chevron) {
@@ -140,8 +140,8 @@
     left: 0;
     right: 0;
     margin-top: 4px;
-    background: Canvas;
-    border: 1px solid color-mix(in srgb, CanvasText 25%, transparent);
+    background: var(--background-color);
+    border: 1px solid var(--border-color);
     border-radius: 0;
     z-index: 50;
     overflow: hidden;
@@ -149,22 +149,22 @@
 
   .search-box {
     padding: 0.5rem;
-    border-bottom: 1px solid color-mix(in srgb, CanvasText 25%, transparent);
+    border-bottom: 1px solid var(--border-color);
   }
 
   .search-box input {
     width: 100%;
     padding: 0.25rem 0.5rem;
-    border: 1px solid color-mix(in srgb, CanvasText 25%, transparent);
+    border: 1px solid var(--border-color);
     border-radius: 0;
     font-size: 0.875rem;
     background: transparent;
-    color: CanvasText;
+    color: var(--text-color);
   }
 
   .search-box input:focus {
     outline: none;
-    border-color: LinkText;
+    border-color: var(--link-color);
   }
 
   .options-list {
@@ -176,23 +176,23 @@
     padding: 0.5rem;
     font-size: 0.875rem;
     cursor: pointer;
-    color: CanvasText;
+    color: var(--text-color);
   }
 
   .option:hover {
-    background-color: color-mix(in srgb, CanvasText 6%, Canvas);
+    background-color: var(--bg-secondary);
   }
 
   .option.selected {
-    background-color: color-mix(in srgb, CanvasText 6%, Canvas);
-    color: LinkText;
+    background-color: var(--bg-secondary);
+    color: var(--link-color);
     font-weight: 500;
   }
 
   .no-results {
     padding: 0.75rem;
     text-align: center;
-    color: GrayText;
+    color: var(--gray-color);
     font-size: 0.875rem;
   }
 

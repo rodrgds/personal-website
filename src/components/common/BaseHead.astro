@@ -1,4 +1,6 @@
 ---
+import "../../styles/global.css";
+
 export interface Props {
   title: string;
   description: string;
@@ -8,76 +10,153 @@ export interface Props {
 const { title, description, image = "" } = Astro.props;
 ---
 
+<!-- Global Metadata -->
 <meta charset="utf-8" />
+
+<script is:inline>
+  (() => {
+    // Inside a CSS3DRenderer iframe (desk mode, boot), Blink/WebKit fail to
+    // project implicit-root (top-viewport) IntersectionObservers across the
+    // parent's preserve-3d / perspective / matrix3d transforms, keeping
+    // client:visible islands (like the activity graph) unhydrated. Defaulting
+    // root to this iframe's own document evaluates visibility against the
+    // monitor's viewport instead.
+    if (
+      window.self !== window.top &&
+      "IntersectionObserver" in window &&
+      !window.__rgoFrameIoPatched
+    ) {
+      window.__rgoFrameIoPatched = true;
+      const NativeIO = window.IntersectionObserver;
+      window.IntersectionObserver = class FrameIntersectionObserver extends (
+        NativeIO
+      ) {
+        constructor(callback, options) {
+          super(
+            callback,
+            options && options.root != null
+              ? options
+              : { ...options, root: document },
+          );
+        }
+      };
+
+      const signalReady = () => {
+        try {
+          window.frameElement?.dispatchEvent(new Event("desk-ready"));
+        } catch {
+          // Cross-origin embeds do not expose frameElement.
+        }
+      };
+      if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", signalReady, {
+          once: true,
+        });
+      } else {
+        signalReady();
+      }
+    }
+
+    const STORAGE_KEY = "rgo-theme";
+    const root = document.documentElement;
+    const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
+
+    function getStoredTheme() {
+      try {
+        const value = window.localStorage.getItem(STORAGE_KEY);
+        return value === "dark" || value === "light" ? value : null;
+      } catch {
+        return null;
+      }
+    }
+
+    function getSystemTheme() {
+      return mediaQuery.matches ? "dark" : "light";
+    }
+
+    function updateThemeButtons(theme) {
+      const nextTheme = theme === "dark" ? "light" : "dark";
+
+      document.querySelectorAll("[data-theme-toggle]").forEach((button) => {
+        button.setAttribute("aria-label", `Switch to ${nextTheme} mode`);
+        button.setAttribute("title", `Switch to ${nextTheme} mode`);
+        button.dataset.themeState = theme;
+      });
+    }
+
+    function applyTheme(theme) {
+      root.dataset.theme = theme;
+      root.style.colorScheme = theme;
+      updateThemeButtons(theme);
+    }
+
+    applyTheme(getStoredTheme() ?? getSystemTheme());
+
+    if (window.__rgoThemeToggleInitialized) return;
+    window.__rgoThemeToggleInitialized = true;
+
+    document.addEventListener("click", (event) => {
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+
+      const button = target.closest("[data-theme-toggle]");
+      if (!(button instanceof HTMLButtonElement)) return;
+
+      const currentTheme =
+        root.dataset.theme === "dark" || root.dataset.theme === "light"
+          ? root.dataset.theme
+          : getSystemTheme();
+      const nextTheme = currentTheme === "dark" ? "light" : "dark";
+
+      try {
+        window.localStorage.setItem(STORAGE_KEY, nextTheme);
+      } catch {
+        // The visible toggle should still work if storage is unavailable.
+      }
+
+      applyTheme(nextTheme);
+    });
+
+    mediaQuery.addEventListener("change", () => {
+      if (getStoredTheme()) return;
+      applyTheme(getSystemTheme());
+    });
+
+    document.addEventListener("DOMContentLoaded", () => {
+      applyTheme(getStoredTheme() ?? getSystemTheme());
+    });
+  })();
+</script>
+
+<script>
+  import { mountSound } from "../../lib/sound";
+
+  // Interface sounds and the footer's sound toggle (src/lib/sound.ts).
+  mountSound();
+</script>
+
 <meta name="viewport" content="width=device-width,initial-scale=1" />
 <meta name="color-scheme" content="light dark" />
 <link rel="icon" type="image/webp" sizes="32x32" href="/favicon.webp" />
 <link rel="alternate" type="application/rss+xml" href="/rss.xml" />
 <link rel="sitemap" href="/sitemap-index.xml" />
+<meta name="generator" content={Astro.generator} />
 
+<!-- Primary Meta Tags -->
 <title>{title}</title>
+<meta name="title" content={title} />
 <meta name="description" content={description} />
+
+<!-- Open Graph / Facebook -->
 <meta property="og:type" content="website" />
 <meta property="og:url" content={Astro.url} />
 <meta property="og:title" content={title} />
 <meta property="og:description" content={description} />
 <meta property="og:image" content={new URL(image, Astro.url)} />
 
+<!-- Umami Analytics -->
 <script
   defer
   src="https://cool.rgo.pt/script.js"
   data-website-id="f8aa3433-d34d-4b3a-9eaa-4b828d2a5338"
 ></script>
-
-<style is:global>
-  *,
-  ::before,
-  ::after {
-    box-sizing: border-box;
-  }
-  :root {
-    color-scheme: light dark;
-    font-family: system-ui, sans-serif;
-    line-height: 1.55;
-  }
-  body {
-    max-width: 44rem;
-    margin: 0 auto;
-    padding: 1rem;
-  }
-  img,
-  video,
-  iframe {
-    max-width: 100%;
-    height: auto;
-  }
-  pre {
-    overflow-x: auto;
-  }
-  /* Every logo fits the same small square, so wide wordmarks stay small. */
-  img.logo {
-    height: 1em;
-    width: 1em;
-    object-fit: contain;
-    vertical-align: -0.15em;
-    margin-right: 0.3em;
-  }
-  img.cover {
-    height: 2.2em;
-    width: auto;
-    vertical-align: middle;
-    margin-right: 0.5em;
-  }
-  @media (prefers-color-scheme: light) {
-    .logo-needs-invert,
-    .logo-exact-monochrome {
-      filter: brightness(0);
-    }
-  }
-  @media (prefers-color-scheme: dark) {
-    .logo-needs-dark-invert,
-    .logo-exact-monochrome {
-      filter: brightness(0) invert(1);
-    }
-  }
-</style>

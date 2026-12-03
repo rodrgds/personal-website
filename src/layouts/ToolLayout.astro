@@ -12,26 +12,58 @@ export interface Props {
 const { title, description, fullWidth = false } = Astro.props;
 ---
 
-<!doctype html>
 <html lang="en">
   <head>
     <BaseHead title={title} description={description} />
   </head>
-  <body>
+
+  <body class={fullWidth ? "full-width-body" : ""}>
     <Header />
-    <main>
-      <h1>{title}</h1>
-      <p>{description}</p>
-      <div class:list={{ full: fullWidth }}><slot /></div>
+    <main class={`tool-container ${fullWidth ? "full-width" : ""}`}>
+      <div class="header-section">
+        <h1 class="handwritten-heading handwritten-heading--page">{title}</h1>
+        <p class="description">{description}</p>
+      </div>
+      <slot />
     </main>
     <Footer />
   </body>
 </html>
 
 <style>
-  /* Wide tools break out of the text column. */
-  .full {
-    width: min(96vw, 76rem);
-    margin-left: calc(50% - min(48vw, 38rem));
+  :global(body.full-width-body) {
+    max-width: 1400px !important;
+    margin: 0 auto !important;
+    padding: 0 2.5rem !important;
+  }
+
+  .tool-container {
+    max-width: 56rem;
+    margin-left: auto;
+    margin-right: auto;
+    padding: 2rem 0;
+  }
+
+  .tool-container.full-width {
+    max-width: 100%;
+    padding: 0 0 2rem 0;
+  }
+
+  .header-section {
+    margin-bottom: 1rem;
+  }
+
+  h1 {
+    margin-bottom: 0.5rem;
+  }
+
+  .description {
+    color: var(--gray-color);
+  }
+
+  @media (max-width: 600px) {
+    :global(body.full-width-body) {
+      padding-inline: 1rem !important;
+    }
   }
 </style>

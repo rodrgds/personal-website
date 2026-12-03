@@ -64,30 +64,30 @@
 
   /* Variants */
   .btn-primary {
-    background-color: LinkText;
-    color: Canvas;
+    background-color: var(--link-color);
+    color: var(--background-color);
   }
   .btn-primary:hover:not(:disabled) {
-    background-color: LinkText;
+    background-color: var(--accent);
   }
 
   .btn-secondary {
-    background-color: color-mix(in srgb, CanvasText 6%, Canvas);
-    border-color: color-mix(in srgb, CanvasText 25%, transparent);
-    color: CanvasText;
+    background-color: var(--bg-secondary);
+    border-color: var(--border-color);
+    color: var(--text-color);
   }
 
   .btn-danger {
-    background-color: light-dark(#cf222e, #f85149);
-    color: Canvas;
+    background-color: var(--error);
+    color: var(--background-color);
   }
   .btn-danger:hover:not(:disabled) {
     opacity: 0.9;
   }
 
   .btn-success {
-    background-color: light-dark(#1a7f37, #3fb950);
-    color: Canvas;
+    background-color: var(--flexoki-green);
+    color: var(--background-color);
   }
   .btn-success:hover:not(:disabled) {
     opacity: 0.9;
@@ -95,10 +95,10 @@
 
   .btn-outline {
     background-color: transparent;
-    border-color: color-mix(in srgb, CanvasText 25%, transparent);
-    color: CanvasText;
+    border-color: var(--border-color);
+    color: var(--text-color);
   }
   .btn-outline:hover:not(:disabled) {
-    background-color: color-mix(in srgb, CanvasText 6%, Canvas);
+    background-color: var(--bg-secondary);
   }
 </style>

@@ -31,9 +31,9 @@
     width: 100%;
     padding: 0.5rem;
     border-radius: 0;
-    border: 1px solid color-mix(in srgb, CanvasText 25%, transparent);
-    background-color: color-mix(in srgb, CanvasText 6%, Canvas);
-    color: CanvasText;
+    border: 1px solid var(--border-color);
+    background-color: var(--bg-secondary);
+    color: var(--text-color);
     font-size: 0.875rem;
     line-height: 1.25rem;
     transition:
@@ -43,13 +43,13 @@
 
   .select-input:focus {
     outline: none;
-    border-color: LinkText;
-    background-color: Canvas;
+    border-color: var(--link-color);
+    background-color: var(--background-color);
   }
 
   .select-input:disabled {
     opacity: 0.6;
     cursor: not-allowed;
-    background-color: color-mix(in srgb, CanvasText 10%, Canvas);
+    background-color: var(--surface-hover);
   }
 </style>

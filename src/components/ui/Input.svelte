@@ -30,9 +30,9 @@
     padding: 0.625rem 0.875rem;
     font-size: 0.95rem;
     line-height: 1.5;
-    color: CanvasText;
-    background-color: color-mix(in srgb, CanvasText 6%, Canvas);
-    border: 1px solid color-mix(in srgb, CanvasText 25%, transparent);
+    color: var(--text-color);
+    background-color: var(--bg-secondary);
+    border: 1px solid var(--border-color);
     border-radius: 0;
     transition:
       border-color 0.16s ease,
@@ -41,13 +41,13 @@
   }
 
   .input-base:focus {
-    border-color: LinkText;
+    border-color: var(--link-color);
     outline: none;
-    background-color: Canvas;
+    background-color: var(--background-color);
   }
 
   .input-base::placeholder {
-    color: GrayText;
+    color: var(--gray-color);
     opacity: 0.7;
   }
 </style>
