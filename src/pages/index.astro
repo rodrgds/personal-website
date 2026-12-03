@@ -2,239 +2,19 @@
 import BaseHead from "../components/common/BaseHead.astro";
 import Header from "../components/common/Header.astro";
 import Footer from "../components/common/Footer.astro";
-import Home from "../components/features/home/Home.astro";
-import type {
-  FaveGroup,
-  LifeFrame,
-  NowItem,
-  ToolGroup,
-} from "../components/features/home/Home.astro";
-import type { ActivitySeries } from "../components/features/home/ActivityGraph.svelte";
-import type { Thought } from "../components/features/home/Thoughts.astro";
 import { SITE_TITLE, SITE_DESCRIPTION } from "../config";
-import { getPage, getPosts, getSocials } from "../lib/cms/content";
+import { getPage, getPosts } from "../lib/cms/content";
 import { getHomepageContent } from "../lib/cms/homepage";
 import { renderMarkdown } from "../lib/cms/markdown";
-import { PRESETS } from "../lib/db/client/presets";
-import { queryPublicDatabase, textOf } from "../lib/db/server";
-import { isJsonObject, isJsonString, parseJson } from "../lib/json";
+import { mediaUrl } from "../lib/cms/media";
 
-// Words are edited in Directus: the `homepage` singleton (the portrait), the
-// `about` page (its photos play in life.exe) and `posts`. The other windows
-// are queries over the public database. now.log is the CV entries running
-// today, newest first (paused projects stay out).
-const NOW_SQL = `SELECT id,
-  CASE
-    WHEN kind = 'experience' THEN 'work'
-    WHEN kind = 'education' THEN 'study'
-    WHEN category = 'university' THEN 'uni'
-    ELSE 'project'
-  END AS type,
-  CASE kind
-    WHEN 'experience' THEN coalesce(short, role, name)
-    ELSE coalesce(short, name)
-  END AS name,
-  CASE kind
-    WHEN 'experience' THEN coalesce(org_short, org, name)
-    WHEN 'education' THEN coalesce(role || ', ' || area, role, area)
-    ELSE tagline
-  END AS context,
-  logo_url, start_date
-FROM cv
-WHERE kind IN ('experience', 'project', 'education')
-  AND (end_date IS NULL OR end_date >= strftime('%Y-%m', 'now'))
-  AND coalesce(status, '') <> 'paused'
-ORDER BY start_date DESC`;
-
-const THOUGHTS_SQL = `SELECT text, published_at, url, images FROM thoughts
-WHERE is_reply = 0 ORDER BY published_at DESC LIMIT 5`;
-
-// tree ~/uses: what the OS and dev rows hold, the self-hosted services and
-// what projects are built with, six of each.
-const USES_SQL = `WITH picked AS (
-  SELECT CASE
-      WHEN p.name = 'Operating Systems' THEN 'os'
-      WHEN p.name = 'Dev' THEN 'dev'
-      WHEN u.parent IS NULL AND u.subsection = 'Selfhosted' THEN 'self-hosted'
-      WHEN u.parent IS NULL AND u.section = 'In Projects' THEN 'stack'
-    END AS grp,
-    u.name, u.url, u.description, u.logo_url, u.sort
-  FROM uses u LEFT JOIN uses p ON p.id = u.parent
-)
-SELECT grp, name, url, description, logo_url FROM (
-  SELECT *, row_number() OVER (PARTITION BY grp ORDER BY sort) AS n
-  FROM picked WHERE grp IS NOT NULL
-)
-WHERE n <= 6
-ORDER BY CASE grp WHEN 'os' THEN 1 WHEN 'dev' THEN 2 WHEN 'self-hosted' THEN 3 ELSE 4 END, n`;
-
-// favorites.txt: the best rated of each kind.
-const FAVES_SQL = `SELECT kind, title, url, image_url FROM (
-  SELECT *, row_number() OVER (PARTITION BY kind ORDER BY rating DESC, sort) AS n
-  FROM faves
-)
-WHERE n <= CASE kind WHEN 'movies' THEN 7 WHEN 'shows' THEN 6 WHEN 'blogs' THEN 5 ELSE 4 END
-  AND kind <> 'cool'
-ORDER BY CASE kind WHEN 'movies' THEN 1 WHEN 'shows' THEN 2 WHEN 'podcasts' THEN 3
-  WHEN 'books' THEN 4 WHEN 'blogs' THEN 5 WHEN 'articles' THEN 6 ELSE 7 END, n`;
-
-const ACTIVITY_SQL = `SELECT date, github, gym_minutes, leetcode, steps,
-  sleep_minutes, songs, plays, posts
-FROM daily_activity ORDER BY date`;
-
-/** "2y 3m" since a "YYYY-MM" start. */
-function age(start: string, today = new Date()): string {
-  const [year, month] = start.split("-").map(Number);
-  const months = Math.max(
-    0,
-    (today.getFullYear() - (year ?? 0)) * 12 +
-      today.getMonth() +
-      1 -
-      (month ?? 1),
-  );
-  const years = Math.floor(months / 12);
-  return years > 0 ? `${years}y ${months % 12}m` : `${months}m`;
-}
-
-/** The logo's Directus file id, from a /media/<id> link. */
-const logoId = (url: string | null): string | null =>
-  url?.match(/\/media\/([\w-]+)/)?.[1] ?? null;
-
-/** A blog's favicon, via DuckDuckGo's icon service (no tracking cookies). */
-function siteIcon(url: string | null): string | null {
-  if (!url) return null;
-  try {
-    return `https://icons.duckduckgo.com/ip3/${new URL(url).hostname}.ico`;
-  } catch {
-    return null;
-  }
-}
-
-/** The about page's photos (<figure><img><figcaption>), for life.exe. */
-function lifeFrames(body: string): LifeFrame[] {
-  const frames: LifeFrame[] = [];
-  const figure =
-    /<figure>\s*<img src="(\/media\/[\w-]+)[^"]*" alt="([^"]*)">\s*<figcaption>([^<]*)<\/figcaption>\s*<\/figure>/g;
-  for (const [, src, alt, caption] of body.matchAll(figure)) {
-    frames.push({ src: `${src}?width=900`, alt, caption });
-  }
-  return frames;
-}
-
-/** The about text without its photos, which life.exe already shows. */
-const withoutFigures = (body: string): string =>
-  body.replace(/<figure>[\s\S]*?<\/figure>\s*/g, "");
-
-const presetSql = (label: string): string =>
-  PRESETS.find((preset) => preset.label === label)?.sql ?? "";
-
-const [
-  homepage,
-  about,
-  posts,
-  socials,
-  nowRows,
-  thoughtRows,
-  usesRows,
-  faveRows,
-  activityRows,
-] = await Promise.all([
+// Everything here is edited in Directus: the `homepage` singleton, the
+// `about` page (behind "Read more") and `posts`.
+const [homepage, about, posts] = await Promise.all([
   getHomepageContent(),
   getPage("about"),
   getPosts(),
-  getSocials(),
-  queryPublicDatabase(NOW_SQL),
-  queryPublicDatabase(THOUGHTS_SQL),
-  queryPublicDatabase(USES_SQL),
-  queryPublicDatabase(FAVES_SQL),
-  queryPublicDatabase(ACTIVITY_SQL),
 ]);
-
-const now = nowRows.map((row): NowItem => ({
-  id: textOf(row.id) ?? "",
-  kind: textOf(row.type) ?? "project",
-  start: (textOf(row.start_date) ?? "").slice(0, 7),
-  name: textOf(row.name) ?? "",
-  context: textOf(row.context) ?? "",
-  logo: logoId(textOf(row.logo_url)),
-  age: age(textOf(row.start_date) ?? ""),
-}));
-
-const thoughts = thoughtRows.map((row): Thought => {
-  const images = parseJson(textOf(row.images) ?? "[]");
-  return {
-    text: textOf(row.text) ?? "",
-    date: textOf(row.published_at) ?? "",
-    url: textOf(row.url) ?? "",
-    pictures: Array.isArray(images)
-      ? images.flatMap((image) =>
-          isJsonObject(image) && isJsonString(image.thumb) ? [image.thumb] : [],
-        )
-      : [],
-  };
-});
-
-const uses: ToolGroup[] = [];
-for (const row of usesRows) {
-  const title = textOf(row.grp) ?? "";
-  let group = uses.at(-1);
-  if (group?.title !== title) {
-    group = { title, items: [] };
-    uses.push(group);
-  }
-  group.items.push({
-    name: textOf(row.name) ?? "",
-    url: textOf(row.url) ?? "/uses",
-    role: textOf(row.description) ?? "",
-    logo: logoId(textOf(row.logo_url)),
-  });
-}
-
-const faves: FaveGroup[] = [];
-for (const row of faveRows) {
-  const kind = textOf(row.kind) ?? "";
-  let group = faves.at(-1);
-  if (group?.kind !== kind) {
-    group = { kind, items: [] };
-    faves.push(group);
-  }
-  const url = textOf(row.url);
-  group.items.push({
-    title: textOf(row.title) ?? "",
-    url,
-    icon: textOf(row.image_url) ?? siteIcon(url),
-  });
-}
-
-// Every day from the first row on, so the graph needs no dates per day.
-const start = textOf(activityRows[0]?.date) ?? "2013-01-01";
-const byDay = new Map(activityRows.map((row) => [textOf(row.date), row]));
-const dayCount =
-  Math.round(
-    (Date.parse(textOf(activityRows.at(-1)?.date) ?? start) -
-      Date.parse(start)) /
-      86_400_000,
-  ) + 1;
-const dayKeys = Array.from({ length: dayCount }, (_, index) =>
-  new Date(Date.parse(start) + index * 86_400_000).toISOString().slice(0, 10),
-);
-const series = (column: string): string =>
-  dayKeys
-    .map((key) => Math.round(Number(byDay.get(key)?.[column] ?? 0) || 0))
-    .join(",");
-const activity: ActivitySeries = {
-  start,
-  github: series("github"),
-  gym: series("gym_minutes"),
-  leetcode: series("leetcode"),
-  steps: series("steps"),
-  sleep: series("sleep_minutes"),
-  music: series("songs"),
-  tv: series("plays"),
-  posts: series("posts"),
-};
-
-const aboutBody = about?.body ?? "";
 ---
 
 <!doctype html>
@@ -242,47 +22,45 @@ const aboutBody = about?.body ?? "";
   <head>
     <BaseHead title={SITE_TITLE} description={SITE_DESCRIPTION} />
   </head>
-  <body class="home-body">
+  <body>
     <Header />
-    <Home
-      portrait={homepage.imageSrc ?? null}
-      portraitAlt={homepage.imageAlt ?? homepage.title}
-      aboutHtml={about ? renderMarkdown(withoutFigures(aboutBody)) : null}
-      now={now}
-      life={lifeFrames(aboutBody)}
-      thoughts={thoughts}
-      uses={uses}
-      faves={faves}
-      activity={activity}
-      queries={{
-        gym: presetSql("Stronger since I started"),
-        tv: presetSql("Most watched shows"),
-        music: presetSql("Songs per month"),
-      }}
-      posts={posts.map((post) => ({
-        id: post.id,
-        title: post.title,
-        date: post.publishedAt,
-      }))}
-      socials={socials
-        .filter((social) => social.primary)
-        .map((social) => ({ label: social.label, url: social.url }))}
-      more={socials
-        .filter((social) => ["x", "linkedin", "bluesky"].includes(social.id))
-        .map((social) => ({ label: social.label, url: social.url }))}
-    />
+    <main>
+      <h1>{homepage.title}</h1>
+      {homepage.imageSrc && (
+        <img src={homepage.imageSrc} alt={homepage.imageAlt} width="160" />
+      )}
+      <Fragment set:html={homepage.bioHtml} />
+
+      {about && <details id="about" class="about">
+        <summary>Read more</summary>
+        {about.image && <figure>
+          <img
+            src={mediaUrl(about.image, { width: 736 })}
+            alt={about.imageAlt}
+            width="736"
+            loading="lazy"
+          />
+          {about.imageCaption && <figcaption>{about.imageCaption}</figcaption>}
+        </figure>}
+        <Fragment set:html={renderMarkdown(about.body)} />
+      </details>}
+
+      <h2>{homepage.writingsHeading}</h2>
+      <ul>
+        {posts.map((post) => <li>
+          <a href={`/posts/${post.id}`}>{post.title}</a>
+          <small>{post.publishedAt}</small>
+        </li>)}
+      </ul>
+    </main>
     <Footer />
     <script is:inline>
-      // /about now lives here; its old links land on #about, open.
+      // /about now lives here; its old links land on #about.
       var about = document.getElementById("about");
-      var openAbout = function () {
-        if (about && location.hash === "#about") about.open = true;
-      };
-      openAbout();
-      addEventListener("hashchange", openAbout);
+      if (about && location.hash === "#about") about.open = true;
 
       // The age in the about text (<span id="age">) counts up live while
-      // it is open.
+      // it is open. Same birth date and year length as the old home.
       var age = document.getElementById("age");
       if (about && age) {
         var born = Date.UTC(2006, 11, 2);
@@ -296,5 +74,41 @@ const aboutBody = about?.body ?? "";
         about.addEventListener("toggle", tick);
       }
     </script>
+    <style>
+      :global(#age) {
+        font-variant-numeric: tabular-nums;
+      }
+      .about > summary {
+        cursor: pointer;
+        margin: 0.5rem 0;
+      }
+      /* A block of figures in the about text is a photo grid. */
+      .about :global(div:has(> figure)) {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 0.75rem;
+        margin: 1rem 0;
+      }
+      @media (max-width: 30rem) {
+        .about :global(div:has(> figure)) {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
+      .about :global(div > figure) {
+        margin: 0;
+      }
+      .about :global(div > figure img) {
+        display: block;
+        width: 100%;
+        aspect-ratio: 1;
+        object-fit: cover;
+        object-position: 50% 35%;
+      }
+      .about :global(div > figure figcaption) {
+        font-size: 0.8rem;
+        line-height: 1.3;
+        margin-top: 0.25rem;
+      }
+    </style>
   </body>
 </html>
