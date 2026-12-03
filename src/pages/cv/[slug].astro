@@ -10,6 +10,7 @@ import {
   getCVCollectionsData,
   getCVRelatedItems,
 } from "../../cv/data";
+import { getLogoClasses, markLogos } from "../../lib/cms/logos";
 import { renderMarkdown } from "../../lib/cms/markdown";
 import {
   formatTimelineDuration,
@@ -42,7 +43,7 @@ const source = data[COLLECTION[entry.category]].find(
   (other) => other.id === entry.slug,
 );
 if (!source) return Astro.rewrite("/404");
-const html = renderMarkdown(source.body);
+const html = markLogos(renderMarkdown(source.body), await getLogoClasses());
 const item = source.data;
 
 /** One flag in the SYNOPSIS: `--name value`, optionally linked. */
