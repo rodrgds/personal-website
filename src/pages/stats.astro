@@ -8,7 +8,9 @@ import "../lib/db/client/charts.css";
 // Charts of my music, gym, walking, TV and code, drawn in the browser from
 // result rows the server works out once a week (src/lib/stats.ts).
 const { asOf, groups } = await getStats();
-const charts = groups.flatMap((group) => group.charts);
+const charts = groups.flatMap((group) =>
+  group.columns.flatMap((column) => column.charts),
+);
 const slug = (text: string): string =>
   text
     .toLowerCase()
@@ -47,19 +49,21 @@ const until = new Date(asOf).toLocaleDateString("en-GB", {
             ></>
         ))}
       </nav>
-      {groups.map((group) => <section id={slug(group.title)}>
-        <h2>{group.title}</h2>
-        <div class="bento">
-          {group.charts.map((chart) => <figure
+      {groups.map((group) => <section
+        id={slug(group.title)}
+        aria-label={group.title}
+        class="bento"
+      >
+        {group.columns.map((column) => <div class={`col ${column.size}`}>
+          {column.charts.map((chart) => <figure
             id={slug(chart.label)}
-            class={`tile ${chart.size}${chart.fill ? " fill" : ""}`}
-            style={chart.span > 1 ? `grid-row: span ${chart.span}` : undefined}
+            class:list={["tile", { grow: chart.grow, fill: chart.fill }]}
           >
             <h3><a href={`#${slug(chart.label)}`}>{chart.label}</a></h3>
             {chart.note && <p>{chart.note}</p>}
             <div class="out" data-chart={charts.indexOf(chart)}></div>
           </figure>)}
-        </div>
+        </div>)}
       </section>)}
     </main>
     <Footer />
@@ -76,18 +80,34 @@ const until = new Date(asOf).toLocaleDateString("en-GB", {
       /* The grid reaches past the text column: six tracks on a wide
          screen (a tile takes a third, half, two thirds or all of a row),
          two on a tablet and one on a phone. */
-      section {
+      .bento {
         position: relative;
         left: 50%;
         translate: -50%;
         width: min(100vw - 2rem, 80rem);
-      }
-      .bento {
         display: grid;
         grid-template-columns: repeat(6, minmax(0, 1fr));
         grid-auto-flow: dense;
         gap: 0.875rem;
-        margin-bottom: 2rem;
+        /* Sections follow on as one grid, with no titles between them. */
+        margin-bottom: 0.875rem;
+        scroll-margin-top: 1rem;
+      }
+      .col {
+        display: flex;
+        flex-direction: column;
+        gap: 0.875rem;
+        min-width: 0;
+      }
+      /* A column's height is set by its row. A lone tile fills it; in a
+         stack, the charts that stretch take the extra height. */
+      .col > .tile {
+        flex: 0 0 auto;
+      }
+      .col > .tile:only-child,
+      .col > .tile.grow,
+      .col:not(:has(.grow)) > .tile:last-child {
+        flex: 1 1 auto;
       }
       .tile {
         margin: 0;
@@ -100,16 +120,16 @@ const until = new Date(asOf).toLocaleDateString("en-GB", {
         flex-direction: column;
         gap: 0.5rem;
       }
-      .tile.s {
+      .col.s {
         grid-column: span 2;
       }
-      .tile.m {
+      .col.m {
         grid-column: span 3;
       }
-      .tile.l {
+      .col.l {
         grid-column: span 4;
       }
-      .tile.w {
+      .col.w {
         grid-column: 1 / -1;
       }
       .tile h3 {
@@ -143,7 +163,7 @@ const until = new Date(asOf).toLocaleDateString("en-GB", {
       }
       .tile :global(.db-area) {
         position: relative;
-        min-height: 8rem;
+        min-height: 7rem;
       }
       .tile :global(.db-area svg),
       .tile :global(.db-area canvas) {
@@ -154,7 +174,7 @@ const until = new Date(asOf).toLocaleDateString("en-GB", {
       .tile :global(.db-treemap) {
         flex: 1 1 auto;
         aspect-ratio: auto;
-        min-height: 9rem;
+        min-height: 7rem;
       }
       /* A fill tile takes its height from the row, not its bars; the
          script hides the bars that don't fit. */
@@ -163,6 +183,23 @@ const until = new Date(asOf).toLocaleDateString("en-GB", {
         min-height: 0;
         contain: size;
         overflow: hidden;
+      }
+      /* Bars and meters spread down a tile the row makes taller, so no
+         strip is left under them. */
+      .tile :global(.db-bars) {
+        flex: 1 1 auto;
+        align-content: space-between;
+      }
+      .tile :global(.db-progress) {
+        flex: 1 1 auto;
+        justify-content: space-between;
+      }
+      /* Stacked under a fixed tile, a stretching chart can be short. */
+      .col > .tile.grow:not(:only-child) :global(.db-area) {
+        min-height: 5rem;
+      }
+      .col > .tile.grow:not(:only-child) :global(.db-treemap) {
+        min-height: 6rem;
       }
       /* Calendars a little larger, to fill their row. */
       .tile :global(.db-cal) {
@@ -184,9 +221,9 @@ const until = new Date(asOf).toLocaleDateString("en-GB", {
         .bento {
           grid-template-columns: repeat(2, minmax(0, 1fr));
         }
-        .tile.s,
-        .tile.m,
-        .tile.l {
+        .col.s,
+        .col.m,
+        .col.l {
           grid-column: span 1;
         }
         /* Six posters fill a half-width tile. */
@@ -198,17 +235,19 @@ const until = new Date(asOf).toLocaleDateString("en-GB", {
         .bento {
           grid-template-columns: minmax(0, 1fr);
         }
-        .tile.s,
-        .tile.m,
-        .tile.l {
+        .col.s,
+        .col.m,
+        .col.l {
           grid-column: 1 / -1;
         }
         .tile.fill .out {
           flex: 1 1 auto;
           contain: none;
         }
+        .tile :global(.db-bars) {
+          align-content: start;
+        }
         .tile {
-          grid-row: auto !important;
           padding: 0.75rem 0.625rem;
         }
         .tile :global(.db-gallery) {

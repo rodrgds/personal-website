@@ -137,21 +137,29 @@ Directus returns booleans as `0`/`1`: read them with `isTrue()` from
   database.
 - `/stats` shows charts from the /db presets: `STAT_GROUPS` in
   `src/lib/stats.ts` names each by label with a tile size on a six-track
-  grid (`s` a third to `w` all, `span` for a tile beside stacked ones) and
-  a short `note` only where the title needs one; chart captions are
-  hidden. Charts on axes and treemaps stretch to fill their tile, so pair
-  each fixed-height chart (bars, tables, venns, calendars) with ones that
-  stretch, or with others of its height, and leave no gaps. A bar list
-  beside a taller fixed tile takes `fill`: the server sends 20 bars and
-  the page shows as many as fit (8 on phones). Check 1440px,
-  820px and 390px after changing it (`bunx playwright screenshot` with
-  `--channel chrome --full-page`; the preview snapshot times out on it).
-  The server runs the presets and sends only result rows (tables 7, bar
-  lists 8), never the tables behind them. Synced data is cut at Monday
-  00:00 UTC and the charts are worked out once a week, with SQL `'now'`
-  and the client clock set to the cut, so the page cannot show what
-  happened this week. Directus keeps everything. Scatter dots are drawn on
-  a canvas (`dotCanvas` in `render.ts`); a thousand SVG nodes lagged.
+  grid (`s` a third to `w` all) and a short `note` only where the title
+  needs one; sections have no titles and chart captions are hidden.
+  Charts on axes and treemaps stretch to fill their tile (`GROWS`), so
+  pair each fixed-height chart (bars, tables, venns, calendars, the body
+  map) with ones that stretch, or with others of its height. Put tiles
+  one above the other with a `stack`, never a row span: in a stack only
+  the stretching charts take the extra height, where spanned rows share
+  it out and leave gaps. A bar list or table beside a taller fixed tile
+  takes `fill`: the server sends 20 rows and the page shows as many as
+  fit (8 bars or 7 rows on phones). Check 1440px, 1100px, 820px and 390px
+  after changing it (`bunx playwright screenshot` with `--channel chrome
+  --full-page`; the preview snapshot times out on it).
+- The server runs the /stats presets and sends only result rows (tables
+  7, bar lists 8), never the tables behind them. Synced data is cut at
+  Monday 00:00 UTC and worked out once a week, with SQL `'now'` and the
+  client clock set to the cut, so the page cannot show this week. No chart
+  may let a visitor read one day's steps, sleep or other health numbers:
+  never send a date beside a daily value (use weeks or months), no rolling
+  averages, whole degrees and no dates where weather sits beside personal
+  data. `hideDays()` sends calendars as shades 1 to 4, not numbers, and
+  shuffles the rows of charts that draw in any order. Directus keeps
+  everything. Scatter dots are drawn on a canvas (`dotCanvas` in
+  `render.ts`); a thousand SVG nodes lagged.
 - `/cv`, `/uses` and `/faves` are each one query over `rgo.sqlite`. Change
   what a page shows by changing its SQL; add any column it needs to
   `src/lib/db/schema.ts` first. Entry pages (`/cv/<id>`) still read

@@ -41,28 +41,39 @@ for (const cell of document.querySelectorAll<HTMLElement>(".out td")) {
   if ((cell.textContent ?? "").length <= 12) cell.style.whiteSpace = "nowrap";
 }
 
-// A fill tile shows as many bars as fit the height its row gives it, or eight
-// where tiles stack and nothing sets that height.
-const fill = (host: HTMLElement): void => {
-  const cells = [...host.querySelectorAll<HTMLElement>(".db-bars > *")].slice(
-    3,
+// A fill tile shows as many rows as fit the height its row gives it, or its
+// usual number where tiles stack and nothing sets that height.
+const rowsOf = (host: HTMLElement): HTMLElement[][] => {
+  const bars = host.querySelector(".db-bars");
+  if (!bars) {
+    return [...host.querySelectorAll<HTMLElement>("tbody tr")].map((row) => [
+      row,
+    ]);
+  }
+  // A bar list is a grid of three cells a bar, after three header cells.
+  const cells = [...bars.querySelectorAll<HTMLElement>(":scope > *")].slice(3);
+  return cells.flatMap((_, index) =>
+    index % 3 === 0 ? [cells.slice(index, index + 3)] : [],
   );
-  for (const cell of cells) cell.style.display = "";
+};
+const fill = (host: HTMLElement): void => {
+  const rows = rowsOf(host);
+  for (const cell of rows.flat()) cell.style.display = "";
   const fixed = getComputedStyle(host).contain.includes("size");
   const bottom = host.getBoundingClientRect().bottom + 0.5;
-  // Each bar is three cells: label, track and value.
+  const usual = host.querySelector(".db-bars") ? 8 : 7;
   let shown = 0;
   while (
-    shown * 3 < cells.length &&
+    shown < rows.length &&
     (fixed
-      ? cells
-          .slice(shown * 3, shown * 3 + 3)
-          .every((cell) => cell.getBoundingClientRect().bottom <= bottom)
-      : shown < 8)
+      ? (rows[shown] ?? []).every(
+          (cell) => cell.getBoundingClientRect().bottom <= bottom,
+        )
+      : shown < usual)
   ) {
     shown += 1;
   }
-  for (const cell of cells.slice(shown * 3)) cell.style.display = "none";
+  for (const cell of rows.slice(shown).flat()) cell.style.display = "none";
 };
 const filling = new ResizeObserver((entries) => {
   for (const entry of entries) {
@@ -75,8 +86,19 @@ for (const host of document.querySelectorAll<HTMLElement>(".tile.fill .out")) {
 
 // SVG <title> tooltips come late or not at all in some browsers, so their
 // text moves to data-tip and shows at once.
+// A calendar day says only its date: the page has its shade, not its number.
+const dayName = (text: string): string =>
+  new Date(`${text.slice(0, 10)}T00:00:00Z`).toLocaleDateString("en-GB", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  });
 for (const title of document.querySelectorAll(".out svg title")) {
-  const text = title.textContent ?? "";
+  const text = title.closest(".db-calendar")
+    ? dayName(title.textContent ?? "")
+    : (title.textContent ?? "");
   title.parentElement?.setAttribute("data-tip", text);
   title.parentElement?.setAttribute("aria-label", text);
   title.remove();

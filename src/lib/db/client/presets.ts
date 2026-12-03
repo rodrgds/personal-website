@@ -62,7 +62,8 @@ FROM health_days WHERE sleep_minutes IS NOT NULL AND date >= (SELECT start FROM 
         label: "Most intense days",
         description:
           "Days with the highest combined activity across code, gym, steps, and music.",
-        sql: `SELECT date, github AS commits, gym_minutes AS "gym min", steps, songs,
+        sql: `SELECT strftime('%Y-%m', date) AS month, github AS commits,
+  gym_minutes AS "gym min", steps, songs,
   round(sleep_minutes / 60.0, 1) AS "sleep h"
 FROM daily_activity
 WHERE github > 0 AND gym_minutes > 0 AND steps > 0
@@ -601,10 +602,10 @@ start AS (
 )
 SELECT round((julianday(s.day) - julianday(l.first_day)) / 7, 1) AS weeks_in,
   round(100.0 * s.one_rep_max / l.first_max) AS pct_of_first,
-  s.exercise || ', ' || s.day AS session
+  s.exercise AS lift
 FROM sessions s
 JOIN start l USING (exercise)
-|> SCATTER(weeks_in, pct_of_first, session)`,
+|> SCATTER(weeks_in, pct_of_first, lift)`,
       },
       {
         label: "Weight lifted vs length",
@@ -664,15 +665,15 @@ WHERE steps > 0
       },
       {
         label: "Sleep per night",
-        description: "Hours slept, averaged over the last seven nights.",
-        sql: `SELECT date,
-  round(avg(sleep_minutes / 60.0) OVER (
-    ORDER BY julianday(date) RANGE BETWEEN 6 PRECEDING AND CURRENT ROW
-  ), 2) AS hours_7_night_avg
+        description: "Hours slept a night, averaged over each week.",
+        // Week by week, not a rolling average, which would give each night
+        // away from the one before.
+        sql: `SELECT min(date) AS week, round(avg(sleep_minutes / 60.0), 2) AS hours
 FROM health_days
 WHERE sleep_minutes IS NOT NULL
-ORDER BY date
-|> LINE(date, hours_7_night_avg, months)`,
+GROUP BY week(date)
+ORDER BY week
+|> LINE(week, hours, months)`,
       },
       {
         label: "Bedtime clock",
@@ -791,17 +792,20 @@ ORDER BY m.measure, m.weather
       {
         label: "Warmer days, more walking",
         description: "Steps against the day's highest temperature in Porto.",
-        sql: `SELECT temp_max_c, steps, date
+        // Whole degrees and no dates, so a day's steps can't be found from
+        // the weather that day.
+        sql: `SELECT round(temp_max_c) AS temp_max_c, steps
 FROM daily_activity
 WHERE steps IS NOT NULL AND temp_max_c IS NOT NULL
-|> SCATTER(temp_max_c, steps, date)`,
+|> SCATTER(temp_max_c, steps)`,
       },
       {
         label: "What goes with what",
         description:
           "How each daily measure moves with the others since the phone started counting (December 2025).",
         sql: `SELECT steps, sleep_minutes, resting_hr, gym_minutes, songs,
-  github AS commits, plays AS tv_plays, temp_max_c, rain_mm
+  github AS commits, plays AS tv_plays, round(temp_max_c) AS temp_max_c,
+  round(rain_mm) AS rain_mm
 FROM daily_activity
 WHERE date >= '2025-12-19'
 |> CORRELATE()`,
