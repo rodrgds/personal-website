@@ -42,7 +42,7 @@ const until = new Date(asOf).toLocaleDateString("en-GB", {
         (ListenBrainz, Hevy, Health Connect, WeTrakr and GitHub) and move on
         once a week: these run until {until}.
       </p>
-      <nav aria-label="Sections">
+      <nav aria-label="Sections" class="sections">
         {groups.map((group, index) => (
           <>{index > 0 && " · "}<a href={`#${slug(group.title)}`}
               >{group.title}</a
@@ -77,6 +77,10 @@ const until = new Date(asOf).toLocaleDateString("en-GB", {
       import "../lib/db/client/stats";
     </script>
     <style>
+      /* The section links stand apart from the grid, as a paragraph does. */
+      .sections {
+        margin: 1em 0 1.5rem;
+      }
       /* The grid reaches past the text column: six tracks on a wide
          screen (a tile takes a third, half, two thirds or all of a row),
          two on a tablet and one on a phone. */
