@@ -117,7 +117,10 @@ Directus returns booleans as `0`/`1`: read them with `isTrue()` from
   file tag sets contrast: `white` (darkened on light pages), `black`
   (lightened on dark ones) or `monochrome`. In Markdown, a logo is an image
   inside the link, `[![](/media/<id>)feup](...)`, though the home bio and
-  footer stay text only. Fave covers, posters included, are Directus files
+  footer stay text only. CV entry bodies put a logo, with no space, before
+  the first bold mention of a tool, `![](/media/<id>)**Immich**`. Markdown
+  that may hold logos goes through `markLogos()`, or the logo shows full
+  size. Fave covers, posters included, are Directus files
   too, never outside links. Every `img.logo` fits a 1em square.
 - The blog and CV MDX files, `src/assets/cv`, `src/data/about.md` and
   `uses.mdx` were migrated into Directus (Dec 2026) and deleted, and the
