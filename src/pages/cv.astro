@@ -38,6 +38,26 @@ ORDER BY
   END,
   start_date DESC`;
 
+// The same query, drawn in /db as a tree with a node for each section.
+const TREE_SQL = `WITH page AS (
+  SELECT row_number() OVER () AS n, * FROM (
+${SQL.split("\n")
+  .map((line) => `    ${line}`)
+  .join("\n")}
+  )
+)
+SELECT section AS id, NULL AS parent, section AS title,
+  NULL AS note, NULL AS link, min(n) - 0.5 AS n
+FROM page GROUP BY section
+UNION ALL
+SELECT id, section, title,
+  coalesce(subtitle || ' · ', '') || substr(start_date, 1, 4)
+    || coalesce('–' || nullif(substr(end_date, 1, 4), substr(start_date, 1, 4)), ''),
+  '/cv/' || id, n
+FROM page
+ORDER BY n
+|> TREE(id, parent, title, note, link)`;
+
 const rows = (await queryPublicDatabase(SQL)).map((row) => ({
   section: textOf(row.section) ?? "",
   id: textOf(row.id) ?? "",
@@ -81,7 +101,7 @@ const profileDownloads = Object.entries(cvProfiles).map(([slug, profile]) => ({
   <body>
     <Header />
     <main>
-      <QueryBlock title="CV" sql={SQL} />
+      <QueryBlock title="CV" sql={TREE_SQL} />
       <p>
         PDF:
         {profileDownloads.map((profile, index) => (

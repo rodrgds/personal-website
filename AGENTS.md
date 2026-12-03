@@ -133,7 +133,8 @@ Directus returns booleans as `0`/`1`: read them with `isTrue()` from
   data there, never by exposing Directus' own database.
 - `/cv`, `/uses` and `/faves` are each one query over `rgo.sqlite`, not
   printed on the page but linked ("Run it in /db", `QueryBlock.astro`), so
-  the page and /db never disagree. Change what a page shows by changing its SQL;
+  the page and /db never disagree (/cv's link wraps its SQL in a `TREE`, one
+  node per section). Change what a page shows by changing its SQL;
   add any column it needs to `src/lib/db/schema.ts` first. Entry pages
   (`/cv/<id>`) still read Directus.
 - /db draws the schema from `rgo.sqlite` itself: `REFERENCES` in
