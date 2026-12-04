@@ -1,5 +1,6 @@
 import type { SqlValue } from "sql.js";
 
+import { onThemeChange } from "../../theme";
 import { el, svg } from "./dom";
 import {
   MONTHS,
@@ -636,7 +637,7 @@ function dotCanvas(
     pending ||= requestAnimationFrame(draw);
   };
   new ResizeObserver(redraw).observe(canvas);
-  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", redraw);
+  onThemeChange(redraw);
   canvas.addEventListener("pointermove", (event) => {
     const box = canvas.getBoundingClientRect();
     const mx = event.clientX - box.left;

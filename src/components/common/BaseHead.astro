@@ -46,7 +46,8 @@ const pageUrl = new URL(
 
 <!-- The entrances (.rise, .cascade and each page's own) play only where
      you land: a new tab, a link from elsewhere, a reload. Moving between
-     pages of the site, html has no .landing and the page is simply there. -->
+     pages of the site, html has no .landing and the page is simply there.
+     The same script applies a chosen theme and marks Apple keyboards. -->
 <script is:inline>
   (function () {
     var nav = performance.getEntriesByType("navigation")[0];
@@ -56,6 +57,17 @@ const pageUrl = new URL(
     } catch {}
     if (!fromSite || (nav && nav.type === "reload")) {
       document.documentElement.classList.add("landing");
+    }
+    // A chosen theme (src/lib/theme.ts), before anything paints.
+    try {
+      var theme = localStorage.getItem("theme");
+      if (theme === "light" || theme === "dark") {
+        document.documentElement.dataset.theme = theme;
+      }
+    } catch {}
+    // The command menu's shortcut, as this keyboard writes it.
+    if (/Mac|iPhone|iPad/.test(navigator.platform)) {
+      document.documentElement.classList.add("mac");
     }
   })();
 </script>
@@ -122,6 +134,14 @@ const pageUrl = new URL(
     background: var(--bg);
     color: var(--fg);
     accent-color: var(--accent);
+  }
+  /* A theme chosen in the command menu (src/lib/theme.ts) overrides the
+     system's: light-dark() above follows color-scheme. */
+  :root[data-theme="light"] {
+    color-scheme: light;
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
   }
   /* Pages cross-fade into each other (where the browser supports it).
      CV entries slide in the direction of travel: their main column is
@@ -629,16 +649,25 @@ const pageUrl = new URL(
   .link-peek small {
     color: var(--muted);
   }
+  /* Logos keep their contrast in the system's scheme, or the one chosen
+     in the command menu (html[data-theme], src/lib/theme.ts). */
   @media (prefers-color-scheme: light) {
-    .logo-needs-invert,
-    .logo-exact-monochrome {
+    :root:not([data-theme="dark"])
+      :is(.logo-needs-invert, .logo-exact-monochrome) {
       filter: brightness(0);
     }
   }
+  :root[data-theme="light"] :is(.logo-needs-invert, .logo-exact-monochrome) {
+    filter: brightness(0);
+  }
   @media (prefers-color-scheme: dark) {
-    .logo-needs-dark-invert,
-    .logo-exact-monochrome {
+    :root:not([data-theme="light"])
+      :is(.logo-needs-dark-invert, .logo-exact-monochrome) {
       filter: brightness(0) invert(1);
     }
+  }
+  :root[data-theme="dark"]
+    :is(.logo-needs-dark-invert, .logo-exact-monochrome) {
+    filter: brightness(0) invert(1);
   }
 </style>

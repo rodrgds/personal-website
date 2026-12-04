@@ -3,7 +3,9 @@
 // bar under it that slides to the next page's link through a view
 // transition (`nav-current` in BaseHead.astro). On the first home page of a
 // session the items come in one by one, after the page (src/pages/index.astro).
-// "search" opens the command menu (CommandMenu.astro), and joins that stagger.
+// On the right, the command menu's shortcut (CommandMenu.astro: search and
+// the theme), written as this keyboard does (html.mac, set in BaseHead), or
+// "menu" on a touch screen. It joins that stagger.
 import CommandMenu from "./CommandMenu.astro";
 
 const LINKS = [
@@ -32,15 +34,17 @@ const current = (href: string): boolean =>
         <a href={href}>{label}</a>
       )}
     </span>)}
-    <span class="item" style={`--n: ${LINKS.length}`}>
+    <span class="item menu" style={`--n: ${LINKS.length}`}>
       <button
         type="button"
         class="search"
         data-cmdk-open
         aria-haspopup="dialog"
         aria-keyshortcuts="Meta+K Control+K /"
+        aria-label="Search and theme"
       >
-        search<kbd class="cmdk-key" aria-hidden="true">⌘K</kbd>
+        <kbd class="key-mac">⌘K</kbd><kbd class="key-other">Ctrl K</kbd
+        ><span class="key-touch">menu</span>
       </button>
     </span>
   </nav>
@@ -74,7 +78,14 @@ const current = (href: string): boolean =>
   nav a[aria-current="page"] {
     color: var(--fg);
   }
+  .menu {
+    margin-left: auto;
+  }
+  .item + .menu::before {
+    content: none;
+  }
   .search {
+    margin-right: 0;
     padding: 0;
     border: 0;
     background: none;
@@ -83,12 +94,29 @@ const current = (href: string): boolean =>
     transition: color 150ms ease;
   }
   .search kbd {
-    display: none;
-    margin-left: 0.35em;
+    padding: 0.05em 0.4em;
+    border: 1px solid var(--rule);
+    border-radius: 4px;
     font: inherit;
-    font-size: 0.75em;
-    color: var(--muted);
-    opacity: 0.8;
+    font-size: 0.8em;
+    color: inherit;
+  }
+  .key-mac,
+  :global(html.mac) .key-other,
+  .key-touch {
+    display: none;
+  }
+  :global(html.mac) .key-mac {
+    display: inline;
+  }
+  @media (hover: none) {
+    .search kbd,
+    :global(html.mac) .search kbd {
+      display: none;
+    }
+    .key-touch {
+      display: inline;
+    }
   }
   .bar {
     position: absolute;
@@ -103,9 +131,6 @@ const current = (href: string): boolean =>
     nav a:hover,
     .search:hover {
       color: var(--fg);
-    }
-    .search kbd {
-      display: inline;
     }
   }
 </style>

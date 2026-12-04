@@ -7,6 +7,8 @@
 import { annotate } from "rough-notation";
 import type { RoughAnnotation } from "rough-notation/lib/model";
 
+import { isDark, onThemeChange } from "./theme";
+
 type Kind = "circle" | "underline" | "bracket";
 
 // Light and dark mode colours for each mark: the site's orange (--accent in
@@ -16,6 +18,21 @@ const COLOURS = {
   underline: ["#bc5215", "#da702c"],
   bracket: ["#bc5215", "#da702c"],
 } satisfies Record<Kind, [light: string, dark: string]>;
+
+// Marks already on the page change colour with the theme: each light
+// colour becomes its dark one, or back.
+onThemeChange(() => {
+  const dark = isDark();
+  const swap = new Map(
+    Object.values(COLOURS).map(([light, night]) =>
+      dark ? [light, night] : [night, light],
+    ),
+  );
+  for (const path of document.querySelectorAll("svg.rough-annotation path")) {
+    const to = swap.get(path.getAttribute("stroke") ?? "");
+    if (to) path.setAttribute("stroke", to);
+  }
+});
 
 function isKind(value: string | undefined): value is Kind {
   return value === "circle" || value === "underline" || value === "bracket";
@@ -39,7 +56,7 @@ function seenBefore(): boolean {
 const drawn = new WeakSet<HTMLElement>();
 
 function draw(animate: boolean): void {
-  const dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+  const dark = isDark();
   const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const notes: RoughAnnotation[] = [];
   for (const element of document.querySelectorAll<HTMLElement>("[data-note]")) {

@@ -1,12 +1,46 @@
 // The command menu (src/components/common/CommandMenu.astro): Cmd+K or
-// Ctrl+K anywhere, or "/" outside a text field, opens a search over the
-// site. The index (/api/search-index.json) loads on first open, or earlier
+// Ctrl+K anywhere, "/" outside a text field, or the header's shortcut
+// (a "menu" button on touch screens) opens a search over the site, with
+// the theme choices at the end. The index (/api/search-index.json) loads on first open, or earlier
 // when the pointer or focus reaches the header's "search" link. Results are
 // links, so Enter clicks the active one: same-site pages open in this tab
 // (with the usual view transition), other sites in a new one.
 import { isJsonObject, isJsonString, type JsonValue } from "./json";
+import {
+  currentTheme,
+  darkSourceMedia,
+  onThemeChange,
+  setTheme,
+  type Theme,
+} from "./theme";
 
-const GROUPS = ["Pages", "CV", "Writing", "Uses", "Faves", "Links"];
+const GROUPS = ["Pages", "CV", "Writing", "Uses", "Faves", "Links", "Theme"];
+
+// The theme choices sit at the end of the menu (and match "theme", "dark",
+// …). They are options like the rest, with a #theme- address that the menu
+// handles in place, staying open so the change shows.
+const THEMES = [
+  ["system", "Match the system"],
+  ["light", "Light"],
+  ["dark", "Dark"],
+] as const satisfies ReadonlyArray<readonly [Theme, string]>;
+const THEME_LINK = "#theme-";
+
+function themeEntries(): SearchEntry[] {
+  const now = currentTheme();
+  return THEMES.map(([theme, title]) => ({
+    group: "Theme",
+    title,
+    meta: theme === now ? "on" : undefined,
+    keywords: "theme appearance mode colour color light dark night",
+    url: `${THEME_LINK}${theme}`,
+  }));
+}
+
+function themeOf(href: string): Theme | undefined {
+  const theme = href.slice(href.indexOf(THEME_LINK) + THEME_LINK.length);
+  return THEMES.find(([each]) => each === theme)?.[0];
+}
 
 export interface SearchEntry {
   group: string;
@@ -171,6 +205,7 @@ function search(entries: SearchEntry[], query: string): ResultGroup[] {
       recent("Pages", Infinity),
       recent("Writing", RECENT),
       recent("CV", RECENT),
+      recent("Theme", Infinity),
     ];
   }
   const groups = new Map<string, Hit[]>();
@@ -303,7 +338,8 @@ if (dialog && input && list && status) {
     if (entry.logoDark) {
       const picture = document.createElement("picture");
       const source = document.createElement("source");
-      source.media = "(prefers-color-scheme: dark)";
+      source.media = darkSourceMedia();
+      source.dataset.dark = "";
       source.srcset = entry.logoDark;
       picture.append(source, img);
       slot.append(picture);
@@ -374,7 +410,7 @@ if (dialog && input && list && status) {
 
   const render = (): void => {
     if (!entries) return;
-    const groups = search(entries, input.value).filter(
+    const groups = search([...entries, ...themeEntries()], input.value).filter(
       (group) => group.hits.length > 0,
     );
     options = [];
@@ -474,9 +510,27 @@ if (dialog && input && list && status) {
   });
 
   list.addEventListener("click", (event) => {
+    const option =
+      event.target instanceof Element ? event.target.closest("a") : null;
+    const theme = themeOf(option?.getAttribute("href") ?? "");
+    if (option && theme) {
+      event.preventDefault();
+      setTheme(theme);
+      return;
+    }
     // A modified click opens a tab in the background; keep the menu.
     if (event.metaKey || event.ctrlKey || event.shiftKey) return;
     dialog.close();
+  });
+
+  // The theme options show which is on once the page has changed.
+  onThemeChange(() => {
+    if (!dialog.open) return;
+    const at = active;
+    const scrolled = list.scrollTop;
+    render();
+    list.scrollTop = scrolled;
+    setActive(Math.min(at, options.length - 1), false);
   });
 
   // A click on the backdrop closes the menu.

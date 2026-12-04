@@ -1,10 +1,15 @@
 ---
 // The command menu: a search over the site's pages, CV, posts, /uses,
 // /faves and links, opened with Cmd+K, Ctrl+K, "/" or the header's
-// "search". Behaviour and the matcher are in src/lib/command-menu.ts.
+// shortcut, with the theme choices at the end. Behaviour and the matcher are
+// in src/lib/command-menu.ts.
 ---
 
-<dialog class="cmdk" aria-label="Search the site" data-no-peek>
+<dialog
+  class="cmdk"
+  aria-label="Search the site and change the theme"
+  data-no-peek
+>
   <div class="cmdk-box">
     <div class="cmdk-field">
       <input
