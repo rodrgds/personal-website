@@ -31,10 +31,47 @@ function rise(container: HTMLElement): void {
   });
 }
 
+// Closing runs it backwards, quicker: the last block goes first, then the
+// bio is hidden once all have faded.
+let closing: Animation[] = [];
+function sink(container: HTMLElement): void {
+  const to = still
+    ? { opacity: 0 }
+    : { opacity: 0, transform: "translateY(-6px)" };
+  const children = [...container.children].reverse();
+  closing = children.map((child, index) =>
+    child.animate([{ opacity: 1, transform: "none" }, to], {
+      duration: 200,
+      delay: Math.min(index, 8) * 30,
+      easing: "ease-in",
+      fill: "forwards",
+    }),
+  );
+  const done = closing.at(-1)?.finished;
+  if (!done) {
+    container.hidden = true;
+    return;
+  }
+  done.then(
+    () => {
+      container.hidden = true;
+      for (const animation of closing) animation.cancel();
+      closing = [];
+    },
+    () => undefined,
+  );
+}
+
 function open(on: boolean): void {
   if (!more || !long) return;
-  long.hidden = !on;
-  if (on) rise(long);
+  for (const animation of closing) animation.cancel();
+  closing = [];
+  if (on) {
+    long.hidden = false;
+    rise(long);
+  } else {
+    sink(long);
+  }
   more.setAttribute("aria-expanded", String(on));
   more.textContent = on ? "read less" : "read more";
   const hash = on ? "#about" : "";
@@ -44,5 +81,7 @@ function open(on: boolean): void {
   tick();
 }
 
-more?.addEventListener("click", () => open(Boolean(long?.hidden)));
+more?.addEventListener("click", () =>
+  open(more.getAttribute("aria-expanded") !== "true"),
+);
 if (window.location.hash === "#about") open(true);

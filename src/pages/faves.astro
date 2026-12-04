@@ -108,6 +108,19 @@ const sections = [...new Set(rows.map((row) => row.section))].map(
           </ul>
         </section>)}
       </div>
+      {/* The columns fill down the first one before the next, so the boxes
+          come in by where they sit instead: higher first, then left to right. */}
+      <script is:inline>
+        {
+          const boxes = [...document.querySelectorAll(".shelves > section")];
+          const at = boxes.map((box) => {
+            const { top, left } = box.getBoundingClientRect();
+            return { box, top: Math.round(top / 8), left };
+          });
+          at.sort((a, b) => a.top - b.top || a.left - b.left);
+          at.forEach(({ box }, index) => box.style.setProperty("--s", index));
+        }
+      </script>
     </main>
     <Footer />
     <style>

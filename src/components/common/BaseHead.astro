@@ -391,6 +391,17 @@ const pageUrl = new URL(
      backdrop, fading in; arrows at the sides and a close button. */
   [data-zoom] img:not(.logo, a img) {
     cursor: zoom-in;
+    transition: scale 180ms var(--ease-out);
+  }
+  /* Pictures that open grow a little under the pointer, thumbnails more
+     than wide ones. */
+  @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+    [data-zoom] img:not(.logo, a img):hover {
+      scale: 1.015;
+    }
+    [data-zoom] .gallery img:hover {
+      scale: 1.04;
+    }
   }
   html:has(dialog.lightbox[open]) {
     overflow: hidden;
