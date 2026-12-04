@@ -89,10 +89,11 @@ under them (also `/#about`), then every post after benji.org (year once on
 the left, dd/mm on the right, other rows dim on hover, posts under 76 days
 old circled "New"), about three of them in the first screen. A post's
 title shares a view transition name with its page's `h1`, so it moves
-there. Every load of the home rises in item by item, the bio line by line
-(after benji.org), the writing and footer 1.6s after the intro so it
-stands alone for a moment; when you land on it (`html.landing`, not arriving from
-another page of the site) the header links follow left to right after it. The footer shows the main accounts,
+there. Where you land on the home (`html.landing`: a new tab, another site or a
+reload, not another page of the site), it rises in item by item, the bio
+line by line (after benji.org), the writing and footer 1.2s after the
+intro so it stands alone for a moment, and the header links follow left
+to right at 2.4s. The same rule holds for every page's entrance. The footer shows the main accounts,
 "more" for the rest, then rss and `ssh.pub`.
 
 Admin mode is per browser: `/admin` stores the Directus address in
