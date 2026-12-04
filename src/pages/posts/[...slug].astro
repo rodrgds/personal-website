@@ -2,7 +2,7 @@
 import BaseHead from "../../components/common/BaseHead.astro";
 import Header from "../../components/common/Header.astro";
 import Footer from "../../components/common/Footer.astro";
-import { getPost } from "../../lib/cms/content";
+import { getPost, postTitleTransition } from "../../lib/cms/content";
 import { renderMarkdown } from "../../lib/cms/markdown";
 
 const post = await getPost(Astro.params.slug ?? "");
@@ -13,7 +13,11 @@ const html = renderMarkdown(post.body);
 <!doctype html>
 <html lang="en">
   <head>
-    <BaseHead title={post.title} description={post.description} />
+    <BaseHead
+      title={post.title}
+      description={post.description}
+      edit={[["post", `posts/${post.id}`]]}
+    />
     {post.katex && (
       <>
         <link
@@ -41,8 +45,10 @@ const html = renderMarkdown(post.body);
   <body>
     <Header />
     <main>
-      <article>
-        <h1>{post.title}</h1>
+      <article data-zoom>
+        <h1 style={`view-transition-name: ${postTitleTransition(post.id)}`}>
+          {post.title}
+        </h1>
         <p>
           <small
             ><time datetime={post.publishedAt}>{post.publishedAt}</time
@@ -52,6 +58,12 @@ const html = renderMarkdown(post.body);
         <Fragment set:html={html} />
       </article>
     </main>
+    <style>
+      /* As wide as its words, so it grows from the home list's title. */
+      h1 {
+        width: fit-content;
+      }
+    </style>
     <Footer />
   </body>
 </html>

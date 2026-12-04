@@ -3,36 +3,93 @@ import BaseHead from "../components/common/BaseHead.astro";
 import Header from "../components/common/Header.astro";
 import Footer from "../components/common/Footer.astro";
 import { SITE_TITLE, SITE_DESCRIPTION } from "../config";
-import { getPage, getPosts } from "../lib/cms/content";
+import { getPage, getPosts, postTitleTransition } from "../lib/cms/content";
 import { getHomepageContent } from "../lib/cms/homepage";
 import { renderMarkdown } from "../lib/cms/markdown";
 import { mediaUrl } from "../lib/cms/media";
 
 // Everything here is edited in Directus: the `homepage` singleton, the
-// `about` page (behind "Read more") and `posts`.
+// `about` page (the long bio) and `posts`.
 const [homepage, about, posts] = await Promise.all([
   getHomepageContent(),
   getPage("about"),
   getPosts(),
 ]);
+
+// Posts newest first, the year shown on the first of each year. One from
+// the last two and a half months is marked new.
+const NEW_FOR_MS = 76 * 24 * 60 * 60 * 1000;
+const now = Date.now();
+const rows = posts
+  .toSorted((a, b) => b.publishedAt.localeCompare(a.publishedAt))
+  .map((post, index, all) => ({
+    ...post,
+    year: post.publishedAt.slice(0, 4),
+    firstOfYear:
+      all[index - 1]?.publishedAt.slice(0, 4) !== post.publishedAt.slice(0, 4),
+    isNew: now - Date.parse(post.publishedAt) < NEW_FOR_MS,
+    dayMonth: `${post.publishedAt.slice(8, 10)}/${post.publishedAt.slice(5, 7)}`,
+  }));
+// The order things come in on load: name, photo, the bio's lines (up to
+// six, set in CSS), read more, then the writing.
+const AFTER_BIO = 8;
 ---
 
 <!doctype html>
 <html lang="en">
   <head>
-    <BaseHead title={SITE_TITLE} description={SITE_DESCRIPTION} />
+    <BaseHead
+      title={SITE_TITLE}
+      description={SITE_DESCRIPTION}
+      edit={[
+        ["home", "homepage"],
+        ["long bio", "pages/about"],
+      ]}
+    />
+    <script is:inline>
+      // Landing here (a new tab, a link from elsewhere, a reload) rather than
+      // coming from another page of the site, where the header is already
+      // on screen: the header links come in after the page.
+      (function () {
+        var nav = performance.getEntriesByType("navigation")[0];
+        var fromSite = false;
+        try {
+          fromSite = new URL(document.referrer).origin === location.origin;
+        } catch {}
+        if (!fromSite || (nav && nav.type === "reload")) {
+          document.documentElement.classList.add("landing");
+        }
+      })();
+    </script>
   </head>
-  <body>
+  <body class="home" style={`--last: ${AFTER_BIO + 2 + rows.length}`}>
     <Header />
     <main>
-      <h1>{homepage.title}</h1>
-      {homepage.imageSrc && (
-        <img src={homepage.imageSrc} alt={homepage.imageAlt} width="160" />
-      )}
-      <Fragment set:html={homepage.bioHtml} />
-
-      {about && <details id="about" class="about">
-        <summary>Read more</summary>
+      <div class="intro">
+        <h1 class="in" style="--i: 0">{homepage.title}</h1>
+        {homepage.imageSrc && (
+          <img
+            class="in"
+            style="--i: 1"
+            src={homepage.imageSrc}
+            alt={homepage.imageAlt}
+            width="160"
+          />
+        )}
+        <div class="bio">
+          <Fragment set:html={homepage.bioHtml} />
+        </div>
+        {about && <button
+          type="button"
+          class="read-more in"
+          style={`--i: ${AFTER_BIO}`}
+          aria-expanded="false"
+          aria-controls="about"
+        >
+          read more
+        </button>}
+      </div>
+      {about && <div id="about" class="about" data-zoom hidden>
         {about.image && <figure>
           <img
             src={mediaUrl(about.image, { width: 736 })}
@@ -43,46 +100,221 @@ const [homepage, about, posts] = await Promise.all([
           {about.imageCaption && <figcaption>{about.imageCaption}</figcaption>}
         </figure>}
         <Fragment set:html={renderMarkdown(about.body)} />
-      </details>}
+      </div>}
 
-      <h2>{homepage.writingsHeading}</h2>
-      <ul>
-        {posts.map((post) => <li>
-          <a href={`/posts/${post.id}`}>{post.title}</a>
-          <small>{post.publishedAt}</small>
-        </li>)}
-      </ul>
+      <section class="writing" aria-labelledby="writing-title">
+        <h2 id="writing-title" class="in" style={`--i: ${AFTER_BIO + 1}`}>
+          {homepage.writingsHeading}
+        </h2>
+        <ul class="posts" id="posts" data-no-peek>
+          {rows.map((post, index) => <li
+            class:list={["in", { "first-of-year": post.firstOfYear }]}
+            style={`--i: ${AFTER_BIO + 2 + index}`}
+          >
+            <a href={`/posts/${post.id}`}>
+              <span
+                class="year"
+                aria-hidden={post.firstOfYear ? undefined : "true"}
+                >{post.firstOfYear ? post.year : ""}</span
+              >
+              <span class="title"
+                ><span
+                  class="name"
+                  style={`view-transition-name: ${postTitleTransition(post.id)}`}
+                  >{post.title}</span
+                >{post.isNew && <span class="new" data-note="circle"
+                  >New</span
+                >}</span
+              >
+              <time datetime={post.publishedAt}>{post.dayMonth}</time>
+            </a>
+          </li>)}
+        </ul>
+      </section>
     </main>
     <Footer />
-    <script is:inline>
-      // /about now lives here; its old links land on #about.
-      var about = document.getElementById("about");
-      if (about && location.hash === "#about") about.open = true;
-
-      // The age in the about text (<span id="age">) counts up live while
-      // it is open. Same birth date and year length as the old home.
-      var age = document.getElementById("age");
-      if (about && age) {
-        var born = Date.UTC(2006, 11, 2);
-        var year = 31556952000;
-        var still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-        var tick = function () {
-          age.textContent = ((Date.now() - born) / year).toFixed(still ? 2 : 9);
-          if (about.open && !still) requestAnimationFrame(tick);
-        };
-        tick();
-        about.addEventListener("toggle", tick);
-      }
+    <script>
+      import "../lib/home";
     </script>
     <style>
       :global(#age) {
         font-variant-numeric: tabular-nums;
       }
-      .about > summary {
-        cursor: pointer;
-        margin: 0.5rem 0;
+      /* A narrow column, centred. The intro fills the first screen down to
+         where about three posts still fit under it, and sits at the bottom
+         of that space, so the long bio opens right under it. */
+      main {
+        max-width: 34rem;
+        margin: 0 auto;
       }
-      /* A block of figures in the about text is a photo grid. */
+      .intro {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: flex-end;
+        min-height: calc(100svh - 20rem);
+        text-align: center;
+      }
+      .intro h1 {
+        margin: 0 0 1.25rem;
+      }
+      .intro > img {
+        display: block;
+        margin: 0 auto;
+      }
+      .bio :global(ul) {
+        margin: 1.25rem 0;
+        padding: 0;
+        list-style: none;
+      }
+      .bio :global(li + li) {
+        margin-top: 0.2rem;
+      }
+      .read-more {
+        padding: 0.3rem 0.9rem;
+        border: 1px solid var(--rule);
+        border-radius: 999px;
+        background: none;
+        color: inherit;
+        font: inherit;
+        font-size: 0.9rem;
+        cursor: pointer;
+        transition:
+          border-color 150ms ease,
+          color 150ms ease;
+      }
+      @media (hover: hover) and (pointer: fine) {
+        .read-more:hover {
+          border-color: var(--accent);
+          color: var(--fg);
+        }
+      }
+      .about {
+        margin-top: 2rem;
+      }
+      /* Writing, after benji.org: a quiet label on a rule, the year once
+         on the left and the date on the right. With a pointer over the
+         list, the other rows step back. */
+      .writing h2 {
+        margin: 4.5rem 0 0;
+        padding-bottom: 0.5rem;
+        border-bottom: 1px solid var(--rule);
+        color: var(--muted);
+        font-size: 1rem;
+        letter-spacing: 0;
+      }
+      .posts {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+      .posts a {
+        display: grid;
+        grid-template-columns: 4rem minmax(0, 1fr) auto;
+        gap: 1rem;
+        align-items: baseline;
+        padding: 0.6rem 0;
+        text-decoration: none;
+        transition: opacity 140ms ease;
+      }
+      .posts li + li a {
+        background: linear-gradient(var(--rule), var(--rule)) 5rem 0 / 100% 1px
+          no-repeat;
+      }
+      .posts li + li.first-of-year a {
+        background-position: 0 0;
+      }
+      .name {
+        display: inline-block;
+      }
+      .year,
+      .posts time {
+        color: var(--muted);
+        font-variant-numeric: tabular-nums;
+      }
+      .new {
+        margin-left: 0.6rem;
+        color: var(--accent);
+        font-size: 0.9em;
+      }
+      @media (hover: hover) and (pointer: fine) {
+        .posts:hover a {
+          opacity: 0.35;
+        }
+        .posts:hover a:hover {
+          opacity: 1;
+        }
+      }
+      @media (max-width: 30rem) {
+        .posts a {
+          grid-template-columns: 3rem minmax(0, 1fr) auto;
+        }
+        .posts li + li a {
+          background-position: 4rem 0;
+        }
+      }
+      /* On load each item rises in turn, 60ms apart, the bio line by line
+         (after benji.org). When the home is where you land (html.landing,
+         set in the head), the header links follow once the page is in,
+         left to right. */
+      .bio :global(li) {
+        --i: 2;
+      }
+      .bio :global(li:nth-child(2)) {
+        --i: 3;
+      }
+      .bio :global(li:nth-child(3)) {
+        --i: 4;
+      }
+      .bio :global(li:nth-child(4)) {
+        --i: 5;
+      }
+      .bio :global(li:nth-child(5)) {
+        --i: 6;
+      }
+      .bio :global(li:nth-child(n + 6)) {
+        --i: 7;
+      }
+      .in,
+      .bio :global(li),
+      :global(body.home > footer) {
+        animation: home-in 500ms ease both;
+        animation-delay: calc(var(--i, var(--last)) * 60ms);
+      }
+      :global(html.landing body.home header .item) {
+        animation: home-in 400ms ease both;
+        animation-delay: calc(1500ms + var(--n) * 80ms);
+      }
+      /* The header's rule draws in from the left after its links. */
+      :global(html.landing body.home header hr) {
+        transform-origin: left;
+        animation: rule-in 600ms var(--ease-out) both;
+        animation-delay: calc(1500ms + 5 * 80ms);
+      }
+      @keyframes rule-in {
+        from {
+          transform: scaleX(0);
+        }
+      }
+      @keyframes home-in {
+        from {
+          opacity: 0;
+          transform: translateY(8px);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        @keyframes rule-in {
+          from {
+            opacity: 0;
+          }
+        }
+        @keyframes home-in {
+          from {
+            opacity: 0;
+          }
+        }
+      }
+      /* A block of figures in the long bio is a photo grid. */
       .about :global(div:has(> figure)) {
         display: grid;
         grid-template-columns: repeat(3, minmax(0, 1fr));

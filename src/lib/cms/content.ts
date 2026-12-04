@@ -125,6 +125,12 @@ export async function getPosts(): Promise<Post[]> {
   );
 }
 
+/** The view transition name a post's title shares between the home list
+ * and its own page, so the title moves from one to the other. */
+export function postTitleTransition(id: string): string {
+  return `post-${id.replace(/[^a-zA-Z0-9_-]/g, "-")}`;
+}
+
 export async function getPost(id: string): Promise<Post | undefined> {
   return (await getVisiblePosts()).find((post) => post.id === id);
 }
