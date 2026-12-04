@@ -56,15 +56,16 @@ export async function getCVRows(): Promise<CVRow[]> {
 
 const MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
 
-/** "2026-11" as "Nov 2026". */
-export function monthName(date: string): string {
+/** "2026-11" as "Nov 2026", or just "Nov" when `inYear` is 2026 already. */
+export function monthName(date: string, inYear?: string): string {
   const [year, month] = date.split("-");
   const name = MONTHS[Number(month) - 1];
-  return name ? `${name} ${year}` : year;
+  if (!name) return year ?? date;
+  return year === inYear ? name : `${name} ${year}`;
 }
 
 /** When an entry ended: "present", a month, or null for a one-off. */
-export function cvEnd(row: CVRow): string | null {
+export function cvEnd(row: CVRow, inYear?: string): string | null {
   if (!row.endDate || row.endDate === row.startDate) return null;
-  return row.endDate === "now" ? "present" : monthName(row.endDate);
+  return row.endDate === "now" ? "present" : monthName(row.endDate, inYear);
 }

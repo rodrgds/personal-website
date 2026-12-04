@@ -13,7 +13,7 @@ import {
 import { getLogos, markLogos } from "../../lib/cms/logos";
 import { fileIdOf, imageSrc, mediaUrl } from "../../lib/cms/media";
 import { getCVRows } from "../../cv/list";
-import { renderMarkdown } from "../../lib/cms/markdown";
+import { renderMarkdown, youtubeId } from "../../lib/cms/markdown";
 import {
   formatTimelineDuration,
   getTimelineEntries,
@@ -47,19 +47,19 @@ const source = data[COLLECTION[entry.category]].find(
 );
 if (!source) return Astro.rewrite("/404");
 const logos = await getLogos();
-const html = markLogos(renderMarkdown(source.body), logos);
 const item = source.data;
+// A YouTube walkthrough leads the body's first row of pictures; any other
+// link stays a plain link.
+const walkthrough = "demoVideo" in item ? item.demoVideo : undefined;
+const video = youtubeId(walkthrough) ? walkthrough : undefined;
+const html = markLogos(renderMarkdown(source.body, { video }), logos);
 
-/** One flag in the SYNOPSIS: `--name value`, optionally linked. */
-interface Flag {
-  name: string;
-  value: string;
-  href?: string;
-  optional?: boolean;
-  tone?: "live" | "paused";
+/** A link under the entry's header: the site, the code, the proof. */
+interface EntryLink {
+  label: string;
+  href: string;
 }
 
-const month = (value: string): string => formatCVDate(value).toLowerCase();
 const host = (url: string): string => {
   try {
     const parsed = new URL(url);
@@ -69,108 +69,64 @@ const host = (url: string): string => {
   }
 };
 
-const flags: Flag[] = [];
+// The header under the title: what it was (the summary), a quiet line of
+// facts (kind, place, dates and how long), and the entry's links.
+const facts: string[] = [];
+const links: EntryLink[] = [];
 const bullets: string[] = item.bullets ?? [];
 let activities: string[] = [];
 let demoVideo: string | undefined;
 const tags: string[] = (item.tags ?? []).filter(Boolean);
-/** What the NAME line says after the dash. */
 let summary = entry.subtitle;
+const linkTo = (href: string | undefined, label?: string): void => {
+  if (href) links.push({ label: label ?? host(href), href });
+};
 
 if ("company" in item) {
-  summary = `${item.role} at ${item.company}`;
-  flags.push({ name: "at", value: item.company, href: item.url });
-  flags.push({ name: "as", value: item.role.toLowerCase() });
-  flags.push({ name: "type", value: item.type });
-  flags.push({ name: "where", value: item.location.toLowerCase() });
+  // The title is the role, so the line under it names the place.
+  summary = `At ${item.company}`;
+  facts.push(item.type, item.location);
+  linkTo(item.url);
 } else if ("institution" in item) {
-  summary = `${item.degree} in ${item.area}, ${item.institution}`;
-  flags.push({
-    name: "degree",
-    value: `${item.degree} in ${item.area}`.toLowerCase(),
-  });
-  flags.push({
-    name: "at",
-    value: entry.name.toLowerCase(),
-    href: item.url,
-  });
-  flags.push({ name: "where", value: item.location.toLowerCase() });
+  // The title is the school, so the line under it names the degree.
+  summary = `${item.degree} in ${item.area}`;
+  facts.push(item.location);
   if (item.grade) {
-    flags.push({
-      name: "grade",
-      value: item.gradeNote ? `${item.grade} (${item.gradeNote})` : item.grade,
-      optional: true,
-    });
+    facts.push(
+      item.gradeNote
+        ? `Grade ${item.grade} (${item.gradeNote})`
+        : `Grade ${item.grade}`,
+    );
   }
+  linkTo(item.url);
   activities = item.activities;
 } else if ("issueDate" in item) {
   summary = `${item.name}, ${item.issuer}`;
-  flags.push({ name: "by", value: entry.context.toLowerCase() });
-  if (item.credentialUrl) {
-    flags.push({
-      name: "proof",
-      value: host(item.credentialUrl),
-      href: item.credentialUrl,
-      optional: true,
-    });
-  }
-  if (item.expiryDate) {
-    flags.push({ name: "expires", value: month(item.expiryDate) });
-  }
+  if (item.expiryDate) facts.push(`Expires ${formatCVDate(item.expiryDate)}`);
+  linkTo(item.credentialUrl, "Credential");
 } else if ("date" in item) {
   summary = `${item.title}, ${item.issuer}`;
-  flags.push({
-    name: "by",
-    value: entry.context.toLowerCase(),
-    href: item.url,
-  });
-  if (item.association) {
-    flags.push({
-      name: "with",
-      value: item.association.toLowerCase(),
-      optional: true,
-    });
-  }
+  if (item.association) facts.push(item.association);
+  linkTo(item.url);
 } else {
   summary = item.tagline ?? entry.subtitle;
-  if (item.cvRole) flags.push({ name: "as", value: item.cvRole.toLowerCase() });
-  if (item.url) {
-    flags.push({
-      name: "site",
-      value: host(item.url),
-      href: item.url,
-      optional: true,
-    });
-  }
-  if (item.repo) {
-    flags.push({
-      name: "code",
-      value: item.repo,
-      href: `https://github.com/${item.repo}`,
-      optional: true,
-    });
-  }
+  if (item.cvRole) facts.push(item.cvRole);
+  linkTo(item.url);
+  if (item.repo) linkTo(`https://github.com/${item.repo}`, item.repo);
   demoVideo = item.demoVideo;
-}
-
-if (entry.kind === "point") {
-  flags.push({ name: "on", value: month(entry.startDate) });
-} else {
-  flags.push({ name: "since", value: month(entry.startDate) });
-  if (entry.endDate) flags.push({ name: "until", value: month(entry.endDate) });
-  const state =
-    entry.status === "paused"
-      ? { value: "paused", tone: "paused" as const }
-      : entry.isCurrent
-        ? { value: "running", tone: "live" as const }
-        : { value: "done", tone: undefined };
-  flags.push({ name: "state", ...state });
 }
 
 const age =
   entry.kind === "span"
     ? formatTimelineDuration(entry.startDate, entry.endDate)
     : undefined;
+const when =
+  entry.kind === "point"
+    ? formatCVDate(entry.startDate)
+    : `${formatCVDate(entry.startDate)} to ${
+        entry.endDate ? formatCVDate(entry.endDate) : "present"
+      }`;
+const status = entry.status === "paused" ? "paused" : undefined;
 
 // Related entries as man references, e.g. feup(7).
 const timeline = new Map(
@@ -241,14 +197,22 @@ const icon =
     <main>
       <p><a href="/cv">&larr; CV</a></p>
       <h1><MediaLogo id={entry.visual} />{entry.title}</h1>
-      <p>{summary}</p>
-      <ul>
-        {flags.map((flag) => <li>
-          {flag.name}:{" "}
-          {flag.href ? <a href={flag.href}>{flag.value}</a> : flag.value}
-        </li>)}
-        {age && <li>{entry.isCurrent ? "running for" : "ran for"} {age}</li>}
-      </ul>
+      <p class="summary">{summary}</p>
+      <p class="facts">
+        {facts.filter(Boolean).map((fact) => <span>
+          {fact.charAt(0).toUpperCase() + fact.slice(1)}
+        </span>)}
+        <span
+          >{when}{entry.isCurrent && (
+            <span class="live" aria-hidden="true"></span>
+          )}</span
+        >
+        {age && <span>{age}</span>}
+        {status && <span>{status}</span>}
+      </p>
+      {links.length > 0 && <p class="links">
+        {links.map((link) => <a href={link.href}>{link.label} &nearr;</a>)}
+      </p>}
 
       {bullets.length > 0 && (
         <>
@@ -268,7 +232,9 @@ const icon =
         </>
       )}
 
-      {demoVideo && <p><a href={demoVideo}>Watch the walkthrough</a></p>}
+      {demoVideo && !video && <p>
+        <a href={demoVideo}>Watch the walkthrough</a>
+      </p>}
 
       <article data-zoom set:html={html} />
 
@@ -336,6 +302,44 @@ const icon =
       })}
     />
     <style>
+      /* The header: the summary, then a quiet line of facts and the links,
+         each separated by a dot. A running entry's dates end in an orange
+         dot. */
+      h1 {
+        margin-bottom: 0.4rem;
+      }
+      .summary {
+        margin: 0;
+        font-size: 1.1rem;
+      }
+      .facts,
+      .links {
+        display: flex;
+        flex-wrap: wrap;
+        margin: 0.5rem 0 0;
+        color: var(--muted);
+        font-size: 0.95rem;
+      }
+      .facts > span + span::before,
+      .links > a + a::before {
+        content: "·";
+        margin: 0 0.45em;
+        color: var(--muted);
+        text-decoration: none;
+        display: inline-block;
+      }
+      .live {
+        display: inline-block;
+        width: 0.45em;
+        height: 0.45em;
+        margin-left: 0.4em;
+        border-radius: 50%;
+        background: var(--accent);
+        vertical-align: 0.1em;
+      }
+      .links {
+        margin-bottom: 1.5rem;
+      }
       /* The column slides between entries (BaseHead.astro). */
       main {
         view-transition-name: entry;

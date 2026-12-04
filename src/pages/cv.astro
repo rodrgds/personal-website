@@ -6,15 +6,29 @@ import MediaLogo from "../components/common/MediaLogo.astro";
 import { cvEnd, getCVRows, monthName } from "../cv/list";
 
 // The page is one query over the public database (src/cv/list.ts): every
-// entry under the year it started, newest first. Featured entries are
-// marked and ongoing ones end in "present" (src/lib/notes.ts draws both).
+// entry under the year it started, newest first. The main ones (`featured`
+// in Directus) show; "more" at the bottom adds the rest. Ongoing ones
+// end in "present", which src/lib/notes.ts underlines.
 const rows = await getCVRows();
+// The order things rise in on load: years and main rows as they appear,
+// 60ms apart and capped; the rest rise in their own order when shown.
+let mainStep = 0;
+let restStep = 0;
+const step = (main: boolean): number =>
+  Math.min(main ? mainStep++ : restStep++, 12);
 const years = [...new Set(rows.map((row) => row.startDate.slice(0, 4)))].map(
-  (year) => ({
-    year,
-    rows: rows.filter((row) => row.startDate.startsWith(year)),
-  }),
+  (year) => {
+    const inYear = rows.filter((row) => row.startDate.startsWith(year));
+    const hasMain = inYear.some((row) => row.featured);
+    return {
+      year,
+      hasMain,
+      step: step(hasMain),
+      rows: inYear.map((row) => ({ ...row, step: step(row.featured) })),
+    };
+  },
 );
+const restCount = rows.filter((row) => !row.featured).length;
 ---
 
 <!doctype html>
@@ -40,33 +54,33 @@ const years = [...new Set(rows.map((row) => row.startDate.slice(0, 4)))].map(
     <Header />
     <main data-no-peek>
       <h1 class="visually-hidden">CV</h1>
-      <p class="hint">
-        <small
-          >Click any of them to <span data-note="underline">read more</span
-          >.</small
-        >
-      </p>
-      {years.map(({ year, rows }) => <section id={year}>
-        <h2>{year}</h2>
+      {years.map(({ year, hasMain, step, rows }) => <section
+        id={year}
+        class:list={{ rest: !hasMain }}
+      >
+        <h2 style={`--i: ${step}`}>{year}</h2>
         <ul>
-          {rows.map((row) => <li>
+          {rows.map((row) => <li
+            class:list={{ rest: !row.featured }}
+            style={`--i: ${row.step}`}
+          >
             <a class="row" href={`/cv/${row.id}`}>
               <span class="what">
                 <MediaLogo id={row.logo} /><b
-                  class:list={["title", { featured: row.featured }]}
-                  title={row.featured ? "One I am proud of" : undefined}
-                  >{row.title}{row.featured && <span class="visually-hidden">
-                    (featured)</span>}</b
+                  class:list={["title", { main: row.featured }]}
+                  >{row.title}</b
                 >{row.subtitle && <>, {row.subtitle}</>}
                 <br />
                 <small>{row.kind}</small>
               </span>
               <small class="when"
-                >{monthName(row.startDate)}{cvEnd(row) && " to "}{cvEnd(row) ===
-                "present" ? (
+                >{monthName(row.startDate, year)}{cvEnd(row) && " to "}{cvEnd(
+                  row,
+                  year,
+                ) === "present" ? (
                   <span data-note="underline">present</span>
                 ) : (
-                  cvEnd(row)
+                  cvEnd(row, year)
                 )}</small
               >
               <span class="go" aria-hidden="true">→</span>
@@ -74,6 +88,19 @@ const years = [...new Set(rows.map((row) => row.startDate.slice(0, 4)))].map(
           </li>)}
         </ul>
       </section>)}
+      {restCount > 0 && <p class="more">
+        <button
+          type="button"
+          class="show-more"
+          aria-expanded="false"
+          data-count={restCount}
+        >
+          {restCount} more
+        </button>
+      </p>}
+      <p class="hint" hidden>
+        <span data-note="bracket">Click any of them to read more</span>
+      </p>
     </main>
     <Footer />
     <style>
@@ -109,10 +136,42 @@ const years = [...new Set(rows.map((row) => row.startDate.slice(0, 4)))].map(
       small {
         color: var(--muted);
       }
-      /* The ones I am proud of: an orange underline on the title. */
-      .featured {
+      /* The main ones only, until "more" at the bottom adds the rest; then
+         the main ones keep an orange underline among them. */
+      :global(html:not(.cv-all)) .rest {
+        display: none;
+      }
+      :global(html.cv-all) .main {
         text-decoration: underline 1.5px var(--accent);
         text-underline-offset: 0.22em;
+      }
+      .more {
+        margin: 1.25rem 0 0;
+        padding-left: 4.5rem;
+      }
+      .show-more {
+        padding: 0;
+        border: 0;
+        background: none;
+        color: var(--muted);
+        font: inherit;
+        font-size: 0.9rem;
+        cursor: pointer;
+        text-decoration: underline dotted;
+        text-underline-offset: 0.18em;
+        transition: color 150ms ease;
+      }
+      @media (hover: hover) and (pointer: fine) {
+        .show-more:hover {
+          color: var(--fg);
+        }
+      }
+      /* Years and entries rise in turn on load (as on the home page), and
+         the rest do when they are shown. */
+      h2,
+      li {
+        animation: rise 500ms ease both;
+        animation-delay: calc(var(--i, 0) * 60ms);
       }
       /* Each entry is a card that opens its page here (not the company's
          site). Under a pointer the other entries step back, as the home's
@@ -152,10 +211,59 @@ const years = [...new Set(rows.map((row) => row.startDate.slice(0, 4)))].map(
           opacity 140ms ease,
           transform 200ms var(--ease-out);
       }
+      /* A nudge for someone who has looked for a while without opening
+         anything: in the empty margin left of the list on a wide screen,
+         at the bottom on a narrow one. Shown once per browser. */
       .hint {
-        margin: 0 0 0.5rem;
-        color: var(--muted);
-        text-align: right;
+        position: fixed;
+        z-index: 5;
+        left: 50%;
+        bottom: 1.5rem;
+        max-width: calc(100vw - 2rem);
+        margin: 0;
+        padding: 0.45rem 1rem;
+        border: 1px solid var(--rule);
+        border-radius: 999px;
+        background: var(--bg);
+        box-shadow: 0 6px 24px rgb(0 0 0 / 0.08);
+        color: var(--fg);
+        font-size: 0.95rem;
+        text-align: center;
+        white-space: nowrap;
+        translate: -50% 0;
+        transition:
+          opacity 300ms var(--ease-out),
+          transform 300ms var(--ease-out);
+        @starting-style {
+          opacity: 0;
+          transform: translateY(6px);
+        }
+      }
+      .hint.gone {
+        opacity: 0;
+        transform: translateY(6px);
+      }
+      @media (min-width: 72rem) {
+        .hint {
+          left: calc(50% - 22rem - 1.5rem);
+          bottom: auto;
+          top: 45vh;
+          width: 10rem;
+          padding: 0.4rem 0.6rem;
+          border: 0;
+          border-radius: 0;
+          box-shadow: none;
+          color: var(--muted);
+          translate: -100% 0;
+          text-align: right;
+          white-space: normal;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .hint,
+        .hint.gone {
+          transform: none;
+        }
       }
       @media (hover: hover) and (pointer: fine) {
         main:has(.row:hover) .row:not(:hover) {
@@ -188,5 +296,76 @@ const years = [...new Set(rows.map((row) => row.startDate.slice(0, 4)))].map(
         }
       }
     </style>
+    <script>
+      // "more" shows the entries that are not main ones. It is kept in the
+      // history entry, so the back button returns to the same list.
+      const ALL = "cv-all";
+      const root = document.documentElement;
+      const more = document.querySelector<HTMLButtonElement>(".show-more");
+      function showAll(all: boolean): void {
+        root.classList.toggle(ALL, all);
+        if (!more) return;
+        more.setAttribute("aria-expanded", String(all));
+        more.textContent = all ? "fewer" : `${more.dataset.count} more`;
+      }
+      if (window.history.state?.[ALL] === true) showAll(true);
+      more?.addEventListener("click", () => {
+        const all = !root.classList.contains(ALL);
+        showAll(all);
+        window.history.replaceState(
+          { ...window.history.state, [ALL]: all },
+          "",
+        );
+        document.dispatchEvent(new Event("notes:show"));
+      });
+
+      // The nudge: after ten seconds here without a click, once per
+      // browser, and gone at the next click.
+      const SEEN = "cv-hint-seen";
+      const hint = document.querySelector<HTMLElement>(".hint");
+      const seen = (): boolean => {
+        try {
+          return window.localStorage.getItem(SEEN) !== null;
+        } catch {
+          return true;
+        }
+      };
+      const remember = (): void => {
+        try {
+          window.localStorage.setItem(SEEN, "1");
+        } catch {
+          // Without storage the nudge may come back; that is fine.
+        }
+      };
+      if (hint && !seen()) {
+        const timer = window.setTimeout(() => {
+          hint.hidden = false;
+          remember();
+          document.dispatchEvent(new Event("notes:show"));
+          document.addEventListener(
+            "click",
+            () => {
+              hint.classList.add("gone");
+              window.setTimeout(() => (hint.hidden = true), 300);
+            },
+            { once: true },
+          );
+        }, 10_000);
+        document.addEventListener(
+          "click",
+          (event) => {
+            if (!hint.hidden) return;
+            window.clearTimeout(timer);
+            if (
+              event.target instanceof Element &&
+              event.target.closest(".row")
+            ) {
+              remember();
+            }
+          },
+          { once: true },
+        );
+      }
+    </script>
   </body>
 </html>
