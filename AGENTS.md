@@ -105,9 +105,10 @@ client router), and same-site links prefetch on hover (speculation rules
 in `BaseHead.astro`). CV entry pages have newer/older arrows at the sides
 of the screen and the arrow keys (`src/lib/cv-flip.ts`); a click slides
 the column (`entry`) in the direction of travel, set by the head script
-on `pagereveal`, and a key press skips the transition. On /cv, featured
-entries get an orange star, and entry links use an "i" cursor because
-they open their page here, not the company's site. Pictures inside
+on `pagereveal`, and a key press skips the transition. On /cv each entry
+is a card (it opens its page here, not the company's site): the dates on
+the right, other cards dim under a pointer, a hint above the list, and
+featured titles get an orange underline (no stars or special cursors). Pictures inside
 `[data-zoom]` (the long bio, posts, CV entries) open in a lightbox
 (`src/lib/lightbox.ts`) sized from the picture's shape before the sharp
 copy loads, with arrows and keys through the block's other pictures.
@@ -234,7 +235,7 @@ Directus returns booleans as `0`/`1`: read them with `isTrue()` from
 - `/cv` lists every entry under the year it started, newest first
   (`src/cv/list.ts`); entry pages link newer and older in that order.
   Projects show their `blurb` (a few words, set in Directus) instead of
-  "Personal project"; `featured` entries get a star. A `hidden`
+  "Personal project"; `featured` entries get an orange underline. A `hidden`
   entry is left out of the site and the public database (both readers
   filter it), to pull one for a while without deleting it.
 - `/cv`, `/uses` and `/faves` are each one query over `rgo.sqlite`. Change

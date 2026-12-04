@@ -40,30 +40,36 @@ const years = [...new Set(rows.map((row) => row.startDate.slice(0, 4)))].map(
     <Header />
     <main data-no-peek>
       <h1 class="visually-hidden">CV</h1>
+      <p class="hint">
+        <small
+          >Click any of them to <span data-note="underline">read more</span
+          >.</small
+        >
+      </p>
       {years.map(({ year, rows }) => <section id={year}>
         <h2>{year}</h2>
         <ul>
           {rows.map((row) => <li>
             <a class="row" href={`/cv/${row.id}`}>
-              <span>
-                <MediaLogo id={row.logo} /><b class="title">{row.title}</b
-                >{row.featured && <span class="star" title="One I am proud of"
-                  ><span aria-hidden="true">✦</span
-                  ><span class="visually-hidden">(featured)</span></span
-                >}{row.subtitle && <>, {row.subtitle}</>}
+              <span class="what">
+                <MediaLogo id={row.logo} /><b
+                  class:list={["title", { featured: row.featured }]}
+                  title={row.featured ? "One I am proud of" : undefined}
+                  >{row.title}{row.featured && <span class="visually-hidden">
+                    (featured)</span>}</b
+                >{row.subtitle && <>, {row.subtitle}</>}
                 <br />
-                <small
-                  >{row.kind},
-                  {monthName(row.startDate)}{cvEnd(row) && " to "}{cvEnd(
-                    row,
-                  ) === "present" ? (
-                    <span data-note="underline">present</span>
-                  ) : (
-                    cvEnd(row)
-                  )}</small
-                >
+                <small>{row.kind}</small>
               </span>
-              <span class="more" aria-hidden="true">more →</span>
+              <small class="when"
+                >{monthName(row.startDate)}{cvEnd(row) && " to "}{cvEnd(row) ===
+                "present" ? (
+                  <span data-note="underline">present</span>
+                ) : (
+                  cvEnd(row)
+                )}</small
+              >
+              <span class="go" aria-hidden="true">→</span>
             </a>
           </li>)}
         </ul>
@@ -103,17 +109,17 @@ const years = [...new Set(rows.map((row) => row.startDate.slice(0, 4)))].map(
       small {
         color: var(--muted);
       }
-      .star {
-        margin-left: 0.3em;
-        color: var(--accent);
-        font-size: 0.8em;
+      /* The ones I am proud of: an orange underline on the title. */
+      .featured {
+        text-decoration: underline 1.5px var(--accent);
+        text-underline-offset: 0.22em;
       }
       /* Each entry is a card that opens its page here (not the company's
          site). Under a pointer the other entries step back, as the home's
          writing list does, and the card shows where it leads. */
       .row {
         display: flex;
-        align-items: center;
+        align-items: baseline;
         gap: 1rem;
         margin: 0 -0.75rem;
         padding: 0.45rem 0.75rem;
@@ -123,22 +129,33 @@ const years = [...new Set(rows.map((row) => row.startDate.slice(0, 4)))].map(
           opacity 140ms ease,
           background-color 140ms ease;
       }
-      .row > span:first-child {
+      .what {
         flex: 1;
         min-width: 0;
       }
       .title {
         font-weight: 400;
       }
-      .more {
+      .when {
         flex: none;
+        font-variant-numeric: tabular-nums;
+      }
+      /* Takes its room always, so the dates stay put when it shows. */
+      .go {
+        flex: none;
+        width: 1em;
+        margin-left: -0.5rem;
         color: var(--muted);
-        font-size: 0.85rem;
         opacity: 0;
         transform: translateX(-4px);
         transition:
           opacity 140ms ease,
           transform 200ms var(--ease-out);
+      }
+      .hint {
+        margin: 0 0 0.5rem;
+        color: var(--muted);
+        text-align: right;
       }
       @media (hover: hover) and (pointer: fine) {
         main:has(.row:hover) .row:not(:hover) {
@@ -148,14 +165,27 @@ const years = [...new Set(rows.map((row) => row.startDate.slice(0, 4)))].map(
           background: color-mix(in oklab, var(--rule) 40%, transparent);
           color: inherit;
         }
-        .row:hover .more {
+        .row:hover .go {
           opacity: 1;
           transform: none;
         }
       }
-      .row:focus-visible .more {
+      .row:focus-visible .go {
         opacity: 1;
         transform: none;
+      }
+      /* On a phone the dates go under the kind. */
+      @media (max-width: 30rem) {
+        .row {
+          flex-wrap: wrap;
+          gap: 0 1rem;
+        }
+        .when {
+          flex-basis: 100%;
+        }
+        .go {
+          display: none;
+        }
       }
     </style>
   </body>
