@@ -2,6 +2,7 @@
 import BaseHead from "../components/common/BaseHead.astro";
 import Header from "../components/common/Header.astro";
 import Footer from "../components/common/Footer.astro";
+import SeasonalPhoto from "../components/home/SeasonalPhoto.astro";
 import { SITE_TITLE, SITE_DESCRIPTION } from "../config";
 import { getPage, getPosts, postTitleTransition } from "../lib/cms/content";
 import { getHomepageContent } from "../lib/cms/homepage";
@@ -68,12 +69,12 @@ const AFTER_BIO = 8;
       <div class="intro">
         <h1 class="in" style="--i: 0">{homepage.title}</h1>
         {homepage.imageSrc && (
-          <img
+          <SeasonalPhoto
             class="in"
             style="--i: 1"
             src={homepage.imageSrc}
             alt={homepage.imageAlt}
-            width="160"
+            width={160}
           />
         )}
         <div class="bio">
@@ -157,10 +158,6 @@ const AFTER_BIO = 8;
       }
       .intro h1 {
         margin: 0 0 1.25rem;
-      }
-      .intro > img {
-        display: block;
-        margin: 0 auto;
       }
       .bio :global(ul) {
         margin: 1.25rem 0;
@@ -278,28 +275,22 @@ const AFTER_BIO = 8;
       .in,
       .bio :global(li),
       :global(body.home > footer) {
-        animation: home-in 500ms ease both;
+        animation: rise 500ms ease both;
         animation-delay: calc(var(--i, var(--last)) * 60ms);
       }
       :global(html.landing body.home header .item) {
-        animation: home-in 400ms ease both;
+        animation: rise 400ms ease both;
         animation-delay: calc(1500ms + var(--n) * 80ms);
       }
       /* The header's rule draws in from the left after its links. */
       :global(html.landing body.home header hr) {
         transform-origin: left;
         animation: rule-in 600ms var(--ease-out) both;
-        animation-delay: calc(1500ms + 5 * 80ms);
+        animation-delay: calc(1500ms + 6 * 80ms);
       }
       @keyframes rule-in {
         from {
           transform: scaleX(0);
-        }
-      }
-      @keyframes home-in {
-        from {
-          opacity: 0;
-          transform: translateY(8px);
         }
       }
       @media (prefers-reduced-motion: reduce) {
@@ -308,38 +299,6 @@ const AFTER_BIO = 8;
             opacity: 0;
           }
         }
-        @keyframes home-in {
-          from {
-            opacity: 0;
-          }
-        }
-      }
-      /* A block of figures in the long bio is a photo grid. */
-      .about :global(div:has(> figure)) {
-        display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 0.75rem;
-        margin: 1rem 0;
-      }
-      @media (max-width: 30rem) {
-        .about :global(div:has(> figure)) {
-          grid-template-columns: repeat(2, minmax(0, 1fr));
-        }
-      }
-      .about :global(div > figure) {
-        margin: 0;
-      }
-      .about :global(div > figure img) {
-        display: block;
-        width: 100%;
-        aspect-ratio: 1;
-        object-fit: cover;
-        object-position: 50% 35%;
-      }
-      .about :global(div > figure figcaption) {
-        font-size: 0.8rem;
-        line-height: 1.3;
-        margin-top: 0.25rem;
       }
     </style>
   </body>

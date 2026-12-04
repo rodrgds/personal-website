@@ -1,0 +1,506 @@
+---
+// The home photo with a small seasonal accessory drawn over the head.
+// The season comes from today's date in Lisbon; `?season=<name>` forces one
+// (christmas, halloween, spring, summer, newyear or none) for checking.
+// The drawings are placed in the photo's own pixels (480 by 496), so they
+// fit this portrait only: a new photo needs the coordinates measured again.
+import type { HTMLAttributes } from "astro/types";
+
+type Props = HTMLAttributes<"div"> & {
+  src: string;
+  alt: string;
+  width: number | string;
+};
+
+const { src, alt, width, class: className, ...rest } = Astro.props;
+
+const SEASONS = [
+  "christmas",
+  "halloween",
+  "spring",
+  "summer",
+  "newyear",
+  "none",
+] as const;
+type Season = (typeof SEASONS)[number];
+
+function isSeason(value: string | null): value is Season {
+  return SEASONS.some((season) => season === value);
+}
+
+// What the photo says on hover once the accessory is on.
+const GREETINGS = {
+  christmas: "Merry Christmas!",
+  halloween: "Happy Halloween!",
+  spring: "Happy spring!",
+  summer: "Happy summer!",
+  newyear: "Happy New Year!",
+  none: "",
+} satisfies Record<Season, string>;
+
+function seasonOn(date: Date): Season {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Europe/Lisbon",
+    month: "numeric",
+    day: "numeric",
+  }).formatToParts(date);
+  const month = Number(parts.find((part) => part.type === "month")?.value);
+  const day = Number(parts.find((part) => part.type === "day")?.value);
+  const md = month * 100 + day;
+  if (md === 1231 || md === 101) return "newyear";
+  if (month === 12) return "christmas";
+  if (md >= 1025 && md <= 1031) return "halloween";
+  if (md >= 320 && md <= 620) return "spring";
+  if (md >= 621 && md <= 922) return "summer";
+  return "none";
+}
+
+const forced = Astro.url.searchParams.get("season");
+const season: Season = isSeason(forced) ? forced : seasonOn(new Date());
+
+const fur = [
+  [-108, -34, 8],
+  [-91.4, -35.7, 9.5],
+  [-74.8, -37.1, 7.5],
+  [-58.2, -38.3, 9],
+  [-41.5, -39.1, 8.5],
+  [-24.9, -39.7, 10],
+  [-8.3, -40, 7.8],
+  [8.3, -40, 8],
+  [24.9, -39.7, 9.5],
+  [41.5, -39.1, 7.5],
+  [58.2, -38.3, 9],
+  [74.8, -37.1, 8.5],
+  [91.4, -35.7, 10],
+  [108, -34, 7.8],
+  [-108, -3, 9],
+  [-91.4, -1.3, 8.5],
+  [-74.8, 0.1, 10],
+  [-58.2, 1.3, 7.8],
+  [-41.5, 2.1, 8],
+  [-24.9, 2.7, 9.5],
+  [-8.3, 3, 7.5],
+  [8.3, 3, 9],
+  [24.9, 2.7, 8.5],
+  [41.5, 2.1, 10],
+  [58.2, 1.3, 7.8],
+  [74.8, 0.1, 8],
+  [91.4, -1.3, 9.5],
+  [108, -3, 7.5],
+];
+
+// Flowers along the front of the crown: x, y, size, petal colour.
+const flowers = [
+  [-102, -6, 1.25, "#e8a0bf"],
+  [-68, 0.6, 1.45, "#f2f0e5"],
+  [-34, 4.6, 1.3, "#a699d0"],
+  [0, 6, 1.55, "#e8a0bf"],
+  [34, 4.6, 1.3, "#f2f0e5"],
+  [68, 0.6, 1.45, "#ecb360"],
+  [102, -6, 1.25, "#a699d0"],
+] as const;
+---
+
+<div
+  class:list={["seasonal", className]}
+  data-greeting={GREETINGS[season] || undefined}
+  {...rest}
+>
+  <img src={src} alt={alt} width={width} />
+  {season === "christmas" && <svg viewBox="0 0 480 496" aria-hidden="true">
+    <defs>
+      <linearGradient
+        id="sp-santa-red"
+        gradientUnits="userSpaceOnUse"
+        x1="-90"
+        y1="-140"
+        x2="120"
+        y2="-30"
+      >
+        <stop offset="0" stop-color="#e0604f" />
+        <stop offset="0.5" stop-color="#c03a2f" />
+        <stop offset="1" stop-color="#86231d" />
+      </linearGradient>
+      <linearGradient
+        id="sp-santa-fur"
+        gradientUnits="userSpaceOnUse"
+        x1="0"
+        y1="-50"
+        x2="0"
+        y2="14"
+      >
+        <stop offset="0" stop-color="#fffdf6" />
+        <stop offset="0.55" stop-color="#eee8d9" />
+        <stop offset="1" stop-color="#cbc2ad" />
+      </linearGradient>
+      <radialGradient id="sp-santa-pom" cx="0.38" cy="0.35" r="0.7">
+        <stop offset="0" stop-color="#fffdf6" />
+        <stop offset="0.7" stop-color="#e9e2d1" />
+        <stop offset="1" stop-color="#c8bea8" />
+      </radialGradient>
+      <filter id="sp-soft" x="-20%" y="-50%" width="140%" height="200%">
+        <feGaussianBlur stdDeviation="4" />
+      </filter>
+      <filter id="sp-fluff" x="-10%" y="-30%" width="120%" height="160%">
+        <feTurbulence
+          type="fractalNoise"
+          baseFrequency="0.12"
+          numOctaves="2"
+          seed="3"
+        />
+        <feDisplacementMap in="SourceGraphic" scale="7" />
+      </filter>
+    </defs>
+    <g transform="translate(308 138) rotate(8)">
+      <ellipse
+        cx="0"
+        cy="12"
+        rx="104"
+        ry="9"
+        fill="#000"
+        opacity="0.3"
+        filter="url(#sp-soft)"
+      />
+      <path
+        d="M -100 -36 C -96 -95 -55 -140 5 -146 C 60 -150 110 -118 132 -70 L 140 -45 C 118 -78 96 -92 70 -88 C 88 -70 98 -52 100 -36 Z"
+        fill="url(#sp-santa-red)"
+      />
+      <path
+        d="M 70 -88 C 96 -92 118 -78 140 -45 C 110 -66 92 -78 70 -88 Z"
+        fill="#5f1814"
+        opacity="0.55"
+      />
+      <path
+        d="M 70 -88 C 82 -76 92 -62 96 -42 C 80 -58 66 -72 52 -86 Z"
+        fill="#5f1814"
+        opacity="0.25"
+      />
+      <path
+        d="M -82 -40 C -80 -86 -48 -122 -8 -134 C -42 -112 -62 -80 -66 -40 Z"
+        fill="#fff"
+        opacity="0.14"
+      />
+      <g fill="url(#sp-santa-fur)" filter="url(#sp-fluff)">
+        <path d="M -112 -34 Q 0 -46 112 -34 L 112 -3 Q 0 9 -112 -3 Z" />
+        <circle cx="-111" cy="-18" r="16" />
+        <circle cx="111" cy="-18" r="16" />
+        {fur.map(([cx, cy, r]) => (
+          <circle cx={cx} cy={cy} r={r} />
+        ))}
+      </g>
+      <path
+        d="M -110 -26 Q 0 -36 110 -26"
+        fill="none"
+        stroke="#fff"
+        stroke-width="5"
+        stroke-linecap="round"
+        opacity="0.5"
+      />
+      <circle
+        cx="148"
+        cy="-34"
+        r="15"
+        fill="#000"
+        opacity="0.25"
+        filter="url(#sp-soft)"
+      />
+      <circle
+        cx="144"
+        cy="-40"
+        r="17"
+        fill="url(#sp-santa-pom)"
+        filter="url(#sp-fluff)"
+      />
+    </g>
+  </svg>}
+  {season === "halloween" && <svg viewBox="0 0 480 496" aria-hidden="true">
+    <defs>
+      <linearGradient
+        id="sp-witch-crown"
+        gradientUnits="userSpaceOnUse"
+        x1="-70"
+        y1="-120"
+        x2="80"
+        y2="-10"
+      >
+        <stop offset="0" stop-color="#4a3f5e" />
+        <stop offset="0.55" stop-color="#2a2333" />
+        <stop offset="1" stop-color="#151218" />
+      </linearGradient>
+      <linearGradient
+        id="sp-witch-brim"
+        gradientUnits="userSpaceOnUse"
+        x1="0"
+        y1="-26"
+        x2="0"
+        y2="14"
+      >
+        <stop offset="0" stop-color="#3f3550" />
+        <stop offset="1" stop-color="#141117" />
+      </linearGradient>
+      <filter id="sp-soft" x="-20%" y="-50%" width="140%" height="200%">
+        <feGaussianBlur stdDeviation="4" />
+      </filter>
+    </defs>
+    <g transform="translate(308 136) rotate(8)">
+      <ellipse
+        cx="0"
+        cy="16"
+        rx="120"
+        ry="9"
+        fill="#000"
+        opacity="0.35"
+        filter="url(#sp-soft)"
+      />
+      <ellipse cx="0" cy="-6" rx="150" ry="20" fill="url(#sp-witch-brim)" />
+      <path
+        d="M -95 -8 C -72 -60 -40 -110 -12 -140 C 0 -152 15 -160 42 -156 C 28 -150 20 -140 18 -128 C 34 -90 66 -45 95 -8 Q 0 6 -95 -8 Z"
+        fill="url(#sp-witch-crown)"
+      />
+      <path
+        d="M -62 -40 C -48 -80 -28 -115 -8 -138 C -24 -110 -40 -76 -50 -40 Z"
+        fill="#fff"
+        opacity="0.08"
+      />
+      <path
+        d="M -95 -8 Q 0 6 95 -8 L 86 -30 Q 0 -18 -86 -30 Z"
+        fill="#da702c"
+      />
+      <path
+        d="M -86 -30 Q 0 -18 86 -30"
+        fill="none"
+        stroke="#fff"
+        stroke-width="2"
+        opacity="0.25"
+      />
+      <rect
+        x="-12"
+        y="-26"
+        width="24"
+        height="22"
+        rx="3"
+        fill="none"
+        stroke="#d0a215"
+        stroke-width="4"
+      />
+      <path
+        d="M -150 -6 A 150 20 0 0 0 150 -6"
+        fill="none"
+        stroke="#5a4d70"
+        stroke-width="2"
+        opacity="0.7"
+      />
+    </g>
+  </svg>}
+  {season === "spring" && <svg viewBox="0 0 480 496" aria-hidden="true">
+    <defs>
+      <g id="sp-flower">
+        <circle cx="0" cy="-7" r="6.5" />
+        <circle cx="6.7" cy="-2.2" r="6.5" />
+        <circle cx="4.1" cy="5.7" r="6.5" />
+        <circle cx="-4.1" cy="5.7" r="6.5" />
+        <circle cx="-6.7" cy="-2.2" r="6.5" />
+        <circle cx="-2.5" cy="-3" r="5" fill="#fff" opacity="0.3" />
+        <circle cx="0" cy="0" r="3.6" fill="#d0a215" />
+        <circle cx="-0.8" cy="-0.9" r="1.4" fill="#f6e2a0" />
+      </g>
+      <filter id="sp-soft" x="-20%" y="-50%" width="140%" height="200%">
+        <feGaussianBlur stdDeviation="3" />
+      </filter>
+    </defs>
+    <g transform="translate(308 122) rotate(8)">
+      <path
+        d="M -106 4 Q 0 30 106 4"
+        fill="none"
+        stroke="#000"
+        stroke-width="12"
+        opacity="0.25"
+        filter="url(#sp-soft)"
+      />
+      <path
+        d="M -110 -8 Q 0 20 110 -8"
+        fill="none"
+        stroke="#66800b"
+        stroke-width="3"
+      />
+      {flowers.map(([x, y], i) => <g
+        transform={`translate(${x} ${y}) rotate(${i % 2 ? 35 : -35})`}
+      >
+        <path d="M 0 0 C 8 -8 22 -8 30 0 C 22 8 8 8 0 0 Z" fill="#879a39" />
+        <path
+          d="M 0 0 C -8 -8 -22 -8 -30 0 C -22 8 -8 8 0 0 Z"
+          fill="#66800b"
+        />
+      </g>)}
+      {flowers.map(([x, y, s, colour], i) => (
+        <use
+          href="#sp-flower"
+          fill={colour}
+          transform={`translate(${x} ${y}) rotate(${i * 23}) scale(${s})`}
+        />
+      ))}
+    </g>
+  </svg>}
+  {season === "summer" && <svg viewBox="0 0 480 496" aria-hidden="true">
+    <defs>
+      <linearGradient id="sp-shades" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#2a211d" stop-opacity="0.82" />
+        <stop offset="1" stop-color="#5a4232" stop-opacity="0.62" />
+      </linearGradient>
+    </defs>
+    <g fill="url(#sp-shades)" stroke="#1e1b1f" stroke-width="1.5">
+      <path
+        d="M 229 156 C 250 152 275 155 287 160 C 288 175 286 190 280 196 C 265 200 245 199 235 195 C 228 185 227 168 229 156 Z"
+      />
+      <path
+        d="M 308 164 C 330 164 360 170 378 177 C 380 192 376 206 368 211 C 350 214 325 212 314 206 C 307 195 306 177 308 164 Z"
+      />
+    </g>
+    <g fill="#fff" opacity="0.22">
+      <path
+        d="M 236 162 C 248 159 262 160 270 162 C 254 166 244 172 238 182 C 235 175 235 168 236 162 Z"
+      />
+      <path
+        d="M 316 170 C 330 170 346 172 356 175 C 338 178 326 184 320 194 C 316 186 315 178 316 170 Z"
+      />
+    </g>
+  </svg>}
+  {season === "newyear" && <svg viewBox="0 0 480 496" aria-hidden="true">
+    <defs>
+      <clipPath id="sp-party-cone">
+        <path d="M -44 0 L 0 -92 L 44 0 A 44 9 0 0 1 -44 0 Z" />
+      </clipPath>
+      <linearGradient
+        id="sp-party-shade"
+        gradientUnits="userSpaceOnUse"
+        x1="-44"
+        y1="0"
+        x2="44"
+        y2="0"
+      >
+        <stop offset="0" stop-color="#fff" stop-opacity="0.25" />
+        <stop offset="0.45" stop-color="#fff" stop-opacity="0" />
+        <stop offset="1" stop-color="#000" stop-opacity="0.3" />
+      </linearGradient>
+      <filter id="sp-soft" x="-30%" y="-50%" width="160%" height="200%">
+        <feGaussianBlur stdDeviation="3" />
+      </filter>
+    </defs>
+    <g transform="translate(304 76) rotate(14)">
+      <ellipse
+        cx="0"
+        cy="6"
+        rx="44"
+        ry="8"
+        fill="#000"
+        opacity="0.3"
+        filter="url(#sp-soft)"
+      />
+      <g clip-path="url(#sp-party-cone)">
+        <rect x="-50" y="-100" width="100" height="112" fill="#4385be" />
+        <g fill="#d0a215">
+          <path d="M -50 -60 L 50 -86 L 50 -72 L -50 -46 Z" />
+          <path d="M -50 -22 L 50 -48 L 50 -34 L -50 -8 Z" />
+          <path d="M -50 16 L 50 -10 L 50 4 L -50 30 Z" />
+        </g>
+        <g fill="#f2f0e5">
+          <circle cx="-14" cy="-60" r="3" />
+          <circle cx="10" cy="-40" r="3" />
+          <circle cx="-20" cy="-22" r="3" />
+          <circle cx="24" cy="-14" r="3" />
+          <circle cx="-4" cy="-6" r="3" />
+        </g>
+        <rect
+          x="-50"
+          y="-100"
+          width="100"
+          height="112"
+          fill="url(#sp-party-shade)"
+        />
+      </g>
+      <path
+        d="M -44 0 A 44 9 0 0 0 44 0"
+        fill="none"
+        stroke="#d0a215"
+        stroke-width="4"
+        stroke-linecap="round"
+      />
+      <g stroke="#ce5d97" stroke-width="3.5" stroke-linecap="round">
+        <path d="M 0 -92 L -12 -104" />
+        <path d="M 0 -92 L -4 -110" />
+        <path d="M 0 -92 L 6 -109" />
+        <path d="M 0 -92 L 13 -102" />
+        <path d="M 0 -92 L -14 -94" />
+        <path d="M 0 -92 L 14 -92" />
+      </g>
+      <circle cx="0" cy="-92" r="4" fill="#d0a215" />
+    </g>
+  </svg>}
+</div>
+
+<style>
+  .seasonal {
+    position: relative;
+    display: inline-block;
+  }
+  img {
+    display: block;
+  }
+  /* The drawing uses the photo's own pixels, so it scales with it. It may
+     stick out above the photo a little. */
+  svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    pointer-events: none;
+    animation: accessory-in 250ms var(--ease-out) 5s both;
+  }
+  /* Once the accessory is on (the same 5s), hovering the photo says which
+     day it is, in a small label to its right. */
+  .seasonal[data-greeting]::after {
+    content: attr(data-greeting);
+    position: absolute;
+    top: 18%;
+    left: calc(100% + 0.6rem);
+    padding: 0.2rem 0.6rem;
+    border: 1px solid var(--rule);
+    border-radius: 999px;
+    background: var(--bg);
+    color: var(--fg);
+    font-size: 0.85rem;
+    white-space: nowrap;
+    opacity: 0;
+    transform: translateX(-4px);
+    transition:
+      opacity 150ms ease,
+      transform 200ms var(--ease-out);
+    pointer-events: none;
+    animation: greeting-ready 0s 5s backwards;
+  }
+  @keyframes greeting-ready {
+    from {
+      visibility: hidden;
+    }
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .seasonal[data-greeting]:hover::after {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes accessory-in {
+    from {
+      opacity: 0;
+      transform: translateY(-6px);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    @keyframes accessory-in {
+      from {
+        opacity: 0;
+      }
+    }
+  }
+</style>

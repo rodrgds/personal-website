@@ -15,9 +15,26 @@ function tick(): void {
   if (!long.hidden && !still) window.requestAnimationFrame(tick);
 }
 
+// The long bio comes in as the page does: each paragraph or picture block
+// rises in turn, 60ms apart and capped (fades only with reduced motion).
+function rise(container: HTMLElement): void {
+  const from = still
+    ? { opacity: 0 }
+    : { opacity: 0, transform: "translateY(8px)" };
+  [...container.children].forEach((child, index) => {
+    child.animate([from, { opacity: 1, transform: "none" }], {
+      duration: 500,
+      delay: Math.min(index, 12) * 60,
+      easing: "ease",
+      fill: "backwards",
+    });
+  });
+}
+
 function open(on: boolean): void {
   if (!more || !long) return;
   long.hidden = !on;
+  if (on) rise(long);
   more.setAttribute("aria-expanded", String(on));
   more.textContent = on ? "read less" : "read more";
   const hash = on ? "#about" : "";
