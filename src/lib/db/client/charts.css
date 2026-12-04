@@ -679,7 +679,8 @@
 }
 .db-tile .share {
   font-size: 0.72rem;
-  opacity: 0.75;
+  /* Full strength: any fade drops the yellow tiles below 4.5:1 in dark. */
+  opacity: 1;
 }
 /* A tile too small for its name at this width shows only its colour
    (the hover still names it). */

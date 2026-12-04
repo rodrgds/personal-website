@@ -48,7 +48,7 @@ function levelOf(value: number, quartiles: number[]): number {
 
 /** Pictures: Directus files through /media, or links to image files. */
 const IMAGE =
-  /^((https?:\/\/[^/\s]+)?\/media\/[0-9a-f-]{36}|https?:\/\/\S+\.(png|jpe?g|webp|gif|avif|svg))(\?\S*)?$/i;
+  /^((https?:\/\/[^/\s]+)?\/media\/[0-9a-f-]{36}|\/cover\/[0-9a-f]{32}\.\w+\.webp|https?:\/\/\S+\.(png|jpe?g|webp|gif|avif|svg))(\?\S*)?$/i;
 const MEDIA = /^(https?:\/\/[^/\s]+)?\/media\//;
 
 function isImage(text: string): boolean {
@@ -401,7 +401,10 @@ function renderBar(result: QueryResult, stage: Stage): HTMLElement {
                 class: "bar-img",
                 src: thumbnail(src, 96),
                 alt: "",
+                width: "32",
+                height: "32",
                 loading: "lazy",
+                decoding: "async",
               }),
             )
           : el("span", {

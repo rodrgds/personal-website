@@ -12,34 +12,16 @@ const charts = JSON.parse(source?.textContent ?? "[]") as StatChart[];
 // not today.
 const asOf = Number(source?.dataset.asOf) || Date.now();
 
-const realNow = Date.now;
-Date.now = () => asOf;
-try {
-  for (const host of document.querySelectorAll<HTMLElement>("[data-chart]")) {
-    const chart = charts[Number(host.dataset.chart)];
-    if (!chart) continue;
-    const result = { columns: chart.columns, rows: chart.rows, ms: 0 };
-    // Axis labels and word clouds are spaced for the tile, not the window.
-    setChartWidth(host.clientWidth + 32);
-    host.append(
-      render(result, chart.stages, {
-        hints: columnHints(result, "", [], new Set()),
-      }),
-    );
+// Column names read as words in table and bar headers; cells wrap in a
+// narrow tile, but short ones (dates, names) stay whole.
+const tidy = (host: HTMLElement): void => {
+  for (const head of host.querySelectorAll("th, .db-bars .head")) {
+    head.textContent = (head.textContent ?? "").replaceAll("_", " ");
   }
-} finally {
-  Date.now = realNow;
-  setChartWidth();
-}
-
-// Column names read as words in table and bar headers.
-for (const head of document.querySelectorAll(".out th, .out .db-bars .head")) {
-  head.textContent = (head.textContent ?? "").replaceAll("_", " ");
-}
-// Cells wrap in a narrow tile, but short ones (dates, names) stay whole.
-for (const cell of document.querySelectorAll<HTMLElement>(".out td")) {
-  if ((cell.textContent ?? "").length <= 12) cell.style.whiteSpace = "nowrap";
-}
+  for (const cell of host.querySelectorAll<HTMLElement>("td")) {
+    if ((cell.textContent ?? "").length <= 12) cell.style.whiteSpace = "nowrap";
+  }
+};
 
 // A fill tile shows as many rows as fit the height its row gives it, or its
 // usual number where tiles stack and nothing sets that height.
@@ -80,29 +62,87 @@ const filling = new ResizeObserver((entries) => {
     if (entry.target instanceof HTMLElement) fill(entry.target);
   }
 });
-for (const host of document.querySelectorAll<HTMLElement>(".tile.fill .out")) {
-  filling.observe(host);
-}
 
 // SVG <title> tooltips come late or not at all in some browsers, so their
-// text moves to data-tip and shows at once.
+// text moves to data-tip and shows at once. The chart's own role="img" label
+// names it; the thousands of cells inside carry no label of their own.
 // A calendar day says only its date: the page has its shade, not its number.
+// One formatter for every day: toLocaleDateString builds a new one each
+// call, which for a calendar's thousands of days took 0.75s on a phone.
+const DAY = new Intl.DateTimeFormat("en-GB", {
+  weekday: "short",
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  timeZone: "UTC",
+});
 const dayName = (text: string): string =>
-  new Date(`${text.slice(0, 10)}T00:00:00Z`).toLocaleDateString("en-GB", {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    timeZone: "UTC",
-  });
-for (const title of document.querySelectorAll(".out svg title")) {
-  const text = title.closest(".db-calendar")
-    ? dayName(title.textContent ?? "")
-    : (title.textContent ?? "");
-  title.parentElement?.setAttribute("data-tip", text);
-  title.parentElement?.setAttribute("aria-label", text);
-  title.remove();
-}
+  DAY.format(new Date(`${text.slice(0, 10)}T00:00:00Z`));
+const tips = (host: HTMLElement): void => {
+  for (const title of host.querySelectorAll("svg title")) {
+    const text = title.closest(".db-calendar")
+      ? dayName(title.textContent ?? "")
+      : (title.textContent ?? "");
+    title.parentElement?.setAttribute("data-tip", text);
+    title.remove();
+  }
+};
+
+// Draw one chart. Date.now is fixed while it runs, so the chart sees the
+// week the data ends.
+const draw = (host: HTMLElement, width: number): void => {
+  const chart = charts[Number(host.dataset.chart)];
+  if (!chart) return;
+  const result = { columns: chart.columns, rows: chart.rows, ms: 0 };
+  const realNow = Date.now;
+  Date.now = () => asOf;
+  try {
+    // Axis labels and word clouds are spaced for the tile, not the window.
+    setChartWidth(width + 32);
+    host.append(
+      render(result, chart.stages, {
+        hints: columnHints(result, "", [], new Set()),
+      }),
+    );
+  } finally {
+    Date.now = realNow;
+    setChartWidth();
+  }
+  tidy(host);
+  tips(host);
+  if (host.closest(".tile.fill")) filling.observe(host);
+};
+
+const yieldToMain = (): Promise<void> =>
+  "scheduler" in globalThis && "yield" in scheduler
+    ? scheduler.yield()
+    : new Promise((resolve) => setTimeout(resolve, 0));
+
+// Charts draw a few at a time, those nearest the top of the page first, and
+// the main thread is handed back whenever a slice has run for 12 ms, so no
+// task grows long. Tiles keep their space meanwhile (see the skeleton rules),
+// so nothing shifts as they fill in.
+const hosts = [...document.querySelectorAll<HTMLElement>("[data-chart]")];
+// One layout pass reads every position and width before anything is drawn.
+const measured = hosts
+  .map((host) => ({
+    host,
+    top: host.getBoundingClientRect().top,
+    width: host.clientWidth,
+  }))
+  .sort((a, b) => a.top - b.top);
+const drawAll = async (): Promise<void> => {
+  let sliceStart = performance.now();
+  for (const { host, width } of measured) {
+    draw(host, width);
+    if (performance.now() - sliceStart > 12) {
+      await yieldToMain();
+      sliceStart = performance.now();
+    }
+  }
+};
+void drawAll();
+
 const tip = el("div", { class: "db-tip", role: "tooltip" });
 tip.hidden = true;
 document.body.append(tip);

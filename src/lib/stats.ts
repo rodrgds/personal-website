@@ -321,6 +321,15 @@ function shuffled<T>(items: T[]): T[] {
     .map(({ item }) => item);
 }
 
+const LASTFM_COVER =
+  /^https:\/\/lastfm\.freetls\.fastly\.net\/i\/u\/(?:300x300\/)?([0-9a-f]{32})\.(jpg|jpeg|png|gif|webp)$/;
+
+/** A last.fm cover becomes a small static copy served from this origin. */
+function sameOriginCover(value: StatValue): StatValue {
+  const match = LASTFM_COVER.exec(String(value));
+  return match ? `/cover/${match[1]}.${match[2]}.webp` : value;
+}
+
 /** What a chart sends: its columns and rows. */
 interface SentRows {
   columns: string[];
@@ -481,7 +490,9 @@ export async function getStats(): Promise<Stats> {
             fill: fill ?? false,
             grow: GROWS.has(shown?.name ?? ""),
             columns: sent.columns,
-            rows: sent.rows.slice(0, rowsShown(shown?.name, fill ?? false)),
+            rows: sent.rows
+              .slice(0, rowsShown(shown?.name, fill ?? false))
+              .map((row) => row.map(sameOriginCover)),
             stages: pipeline.stages,
           },
         ];
