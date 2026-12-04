@@ -80,8 +80,11 @@ const columns = [sections.slice(0, 1), sections.slice(1)];
     <main>
       <h1 class="visually-hidden">Uses</h1>
       <div class="columns">
-        {columns.map((column) => <div>
-          {column.map(({ section, groups }) => <section>
+        {columns.map((column, side) => <div>
+          {column.map(({ section, groups }, index) => <section
+            class="cascade"
+            style={`--s: ${index * 2 + side}`}
+          >
             <h2>{section}</h2>
             {groups.map((group) => (
               <>

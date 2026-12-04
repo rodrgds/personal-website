@@ -2,6 +2,7 @@ import type { JsonObject } from "../json";
 import { isJsonString } from "../json";
 import { getPersonalDataDirectus } from "../personal-data/directus";
 import { cachedLoader } from "./content";
+import { assetPath, warmAssets } from "./media-cache";
 
 // Logos are the Directus files in the `Logos` folder. A tag says how a logo
 // keeps its contrast: `white` logos turn black on a light page, `black`
@@ -39,6 +40,15 @@ export const getLogos = cachedLoader(
       },
       retries: 1,
     });
+    // Fetch every logo into the /media cache now, so the first visit after a
+    // restart does not wait on a request per logo.
+    warmAssets(
+      (files ?? []).flatMap((file) =>
+        [file.id, file.dark_variant].flatMap((id) =>
+          id ? assetPath(id, 64) : [],
+        ),
+      ),
+    );
     return new Map(
       (files ?? []).map((file): [string, Logo] => {
         if (file.dark_variant) {

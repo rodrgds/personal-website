@@ -6,8 +6,11 @@ import { fileIdOf, mediaUrl } from "../../lib/cms/media";
 // id or a /media URL (the public database stores URLs).
 export interface Props {
   id: string | null | undefined;
+  /** `eager` for logos that are the content of the page. */
+  loading?: "eager" | "lazy";
 }
 
+const { loading = "lazy" } = Astro.props;
 const id = fileIdOf(Astro.props.id);
 // Only files tagged as logos render, so a screenshot never shows here.
 const logo = id ? (await getLogos()).get(id) : undefined;
@@ -17,7 +20,7 @@ const img = {
   alt: "",
   width: 20,
   height: 20,
-  loading: "lazy",
+  loading,
   decoding: "async",
 } as const;
 ---
@@ -25,13 +28,9 @@ const img = {
 {id &&
   logo &&
   (logo.dark ? (
-    <picture>
-      <source
-        media="(prefers-color-scheme: dark)"
-        srcset={mediaUrl(logo.dark, { width: 64 })}
-      />
-      <img {...img} />
-    </picture>
+    // No whitespace inside the picture: it would show as a gap by the logo.
+    // prettier-ignore
+    <picture><source media="(prefers-color-scheme: dark)" srcset={mediaUrl(logo.dark, { width: 64 })} /><img {...img} /></picture>
   ) : (
     <img {...img} />
   ))}

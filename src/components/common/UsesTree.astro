@@ -14,15 +14,27 @@ export interface UsesNode {
 export interface Props {
   nodes: UsesNode[];
   root?: boolean;
+  /** This level's first row in the page's launch order (`--r`). */
+  start?: number;
 }
 
-const { nodes, root = false } = Astro.props;
+const { nodes, root = false, start = 0 } = Astro.props;
+// Rows cascade in top to bottom, so each row's place counts every row
+// above it, nested ones included.
+const size = (node: UsesNode): number =>
+  1 + node.children.reduce((total, child) => total + size(child), 0);
+const places = nodes.map((_, index) =>
+  nodes.slice(0, index).reduce((total, node) => total + size(node), start),
+);
 ---
 
 <ul class:list={["tree", root && "tree-root"]}>
-  {nodes.map((node) => <li>
+  {nodes.map((node, index) => <li
+    class="cascade"
+    style={`--r: ${places[index]}`}
+  >
     <span class="node">
-      <MediaLogo id={node.logo} />{node.url ? (
+      <MediaLogo id={node.logo} loading="eager" />{node.url ? (
         <a href={node.url}>{node.name}</a>
       ) : (
         <strong>{node.name}</strong>
@@ -31,7 +43,9 @@ const { nodes, root = false } = Astro.props;
       >
         {node.description}</span>}
     </span>
-    {node.children.length > 0 && <Astro.self nodes={node.children} />}
+    {node.children.length > 0 && (
+      <Astro.self nodes={node.children} start={(places[index] ?? 0) + 1} />
+    )}
   </li>)}
 </ul>
 
@@ -69,6 +83,13 @@ const { nodes, root = false } = Astro.props;
     top: 0.9em;
     bottom: 0;
     border-left: 1px solid var(--line);
+  }
+  /* The logos are the point of this page, so they run larger than in text. */
+  .node :global(img.logo) {
+    width: 1.5em;
+    height: 1.5em;
+    vertical-align: -0.35em;
+    margin-right: 0.45em;
   }
   .note {
     color: color-mix(in srgb, currentColor 65%, transparent);
