@@ -1,13 +1,75 @@
 ---
+// The site's links. The current page's link (aria-current) has an orange
+// bar under it that slides to the next page's link through a view
+// transition (`nav-current` in BaseHead.astro). On the first home page of a
+// session the items come in one by one, after the page (src/pages/index.astro).
+const LINKS = [
+  ["/", "me"],
+  ["/cv", "cv"],
+  ["/uses", "uses"],
+  ["/faves", "faves"],
+  ["/stats", "stats"],
+];
+const path = Astro.url.pathname.replace(/\/$/, "") || "/";
+const current = (href: string): boolean =>
+  href === "/" ? path === "/" : path === href || path.startsWith(`${href}/`);
 ---
 
 <header>
   <nav>
-    <a href="/"><b>Rodrigo Dias</b></a> · <a href="/cv">cv</a> ·
-    <a href="/uses">uses</a> · <a href="/faves">faves</a> ·
-    <a href="/stats">stats</a>
-    ·
-    <a href="/rss.xml">rss</a>
+    {LINKS.map(([href, label], index) => <span
+      class="item"
+      style={`--n: ${index}`}
+    >
+      {current(href) ? (
+        <a href={href} aria-current="page"
+          >{label}<span class="bar" aria-hidden="true"></span></a
+        >
+      ) : (
+        <a href={href}>{label}</a>
+      )}
+    </span>)}
   </nav>
   <hr />
 </header>
+
+<style>
+  nav {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .item {
+    display: inline-flex;
+    align-items: baseline;
+  }
+  .item + .item::before {
+    content: "·";
+    padding: 0 0.15em;
+  }
+  nav a {
+    position: relative;
+    margin: 0 0.25em;
+    color: var(--muted);
+    text-decoration: none;
+  }
+  .item:first-child a {
+    margin-left: 0;
+  }
+  nav a[aria-current="page"] {
+    color: var(--fg);
+  }
+  .bar {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -0.1em;
+    height: 2px;
+    background: var(--accent);
+    view-transition-name: nav-current;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    nav a:hover {
+      color: var(--fg);
+    }
+  }
+</style>

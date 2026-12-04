@@ -4,18 +4,18 @@
 .db-tip {
   --edge: color-mix(in srgb, currentColor 18%, transparent);
   --edge-soft: color-mix(in srgb, currentColor 10%, transparent);
-  --surface-soft: color-mix(in srgb, currentColor 4%, Canvas);
+  --surface-soft: color-mix(in srgb, currentColor 4%, var(--bg, Canvas));
 }
 .out {
-  --accent: light-dark(#b45309, #f59e0b);
+  --accent: light-dark(#bc5215, #da702c);
 }
+/* Plain HTML: square corners, no tinted rows or pills. */
 /* Results: a framed table that grows with the page and is paged,
    so the page keeps the only vertical scrollbar. Wide tables scroll
    sideways inside the frame. */
 .out .db-table {
   overflow-x: auto;
   border: 1px solid var(--edge-out);
-  border-radius: 6px;
 }
 .db-pager {
   display: flex;
@@ -46,8 +46,7 @@
   --edge-out: color-mix(in srgb, currentColor 18%, transparent);
 }
 .out table {
-  border-collapse: separate;
-  border-spacing: 0;
+  border-collapse: collapse;
   width: 100%;
   font-size: 0.88rem;
   line-height: 1.4;
@@ -62,16 +61,7 @@
   white-space: nowrap;
 }
 .out th {
-  background: light-dark(#f4f4f5, #232326);
-  font-weight: 600;
-  font-size: 0.8rem;
   border-bottom-color: var(--edge-out);
-}
-.out tbody tr:nth-child(even) {
-  background: color-mix(in srgb, currentColor 3%, transparent);
-}
-.out tbody tr:hover {
-  background: color-mix(in srgb, var(--accent) 10%, transparent);
 }
 .out tbody tr:last-child td {
   border-bottom: 0;
@@ -98,7 +88,6 @@
   width: auto;
   max-width: 5rem;
   object-fit: contain;
-  border-radius: 3px;
   /* Mid grey, so both white and black logos show. */
   padding: 2px;
   background: light-dark(#a1a1aa, #71717a);
@@ -124,7 +113,6 @@
 .db-bars .bar-img {
   width: 2rem;
   height: 2rem;
-  border-radius: 4px;
   object-fit: cover;
   flex-shrink: 0;
   background: color-mix(in srgb, currentColor 8%, transparent);
@@ -140,7 +128,6 @@
 .db-bars .bar {
   display: block;
   height: 0.95rem;
-  border-radius: 2px;
   background: var(--accent);
 }
 .db-bars .value {
@@ -214,7 +201,7 @@
   opacity: 1;
   stroke-width: 10;
 }
-/* Scatter dots: a canvas over the plot (render.ts dotCanvas). */
+/* Scatter dots: a canvas over the plot (render.ts dotvar(--bg, Canvas)). */
 .db-area {
   position: relative;
 }
@@ -270,7 +257,6 @@
   display: inline-block;
   width: 10px;
   height: 10px;
-  border-radius: 2px;
 }
 .axis {
   margin: 0.2rem 0;
@@ -303,25 +289,24 @@
   justify-content: center;
 }
 
+/* Chips are plain words: a legend puts its series colour before each,
+   a table cell separates them with commas. */
 .chip {
-  display: inline-block;
-  padding: 0 0.5em;
-  border-radius: 999px;
-  font-size: 0.78rem;
-  line-height: 1.6;
   white-space: nowrap;
-  text-decoration: none;
-  background: light-dark(
-    hsl(var(--h) calc(var(--sat, 1) * 80%) 91%),
-    hsl(var(--h) calc(var(--sat, 1) * 35%) 24%)
-  );
-  color: light-dark(
-    hsl(var(--h) calc(var(--sat, 1) * 65%) 26%),
-    hsl(var(--h) calc(var(--sat, 1) * 85%) 84%)
-  );
 }
-a.chip:hover {
-  text-decoration: underline;
+.db-groups .chip {
+  margin-right: 0.6em;
+}
+.db-groups .chip::before {
+  content: "";
+  display: inline-block;
+  width: 0.7em;
+  height: 0.7em;
+  margin-right: 0.3em;
+  background: hsl(var(--h) calc(var(--sat, 1) * 65%) 55%);
+}
+.out td.list .chip:not(:last-of-type)::after {
+  content: ",";
 }
 .out td.list {
   white-space: normal;
@@ -362,11 +347,11 @@ a.chip:hover {
   z-index: 10;
   pointer-events: none;
   padding: 0.2rem 0.5rem;
-  border-radius: 4px;
   font-size: 0.8rem;
   white-space: nowrap;
-  background: light-dark(#18181b, #f4f4f5);
-  color: light-dark(#f4f4f5, #18181b);
+  border: 1px solid CanvasText;
+  background: var(--bg, Canvas);
+  color: CanvasText;
 }
 .db-tip[hidden] {
   display: none;
@@ -408,7 +393,6 @@ a.chip:hover {
 .db-legend-list i {
   width: 0.8rem;
   height: 0.8rem;
-  border-radius: 2px;
   background: hsl(var(--h) calc(var(--sat, 1) * 65%) 55%);
 }
 .db-hist rect {
@@ -438,7 +422,6 @@ a.chip:hover {
 .db-heat-cell {
   aspect-ratio: 1;
   min-height: 0.9rem;
-  border-radius: 2px;
   background: color-mix(
     in srgb,
     var(--accent) calc(var(--v) * 100%),
@@ -473,7 +456,6 @@ a.chip:hover {
   place-items: center;
   aspect-ratio: 1;
   min-height: 0.9rem;
-  border-radius: 2px;
   font-variant-numeric: tabular-nums;
   background: color-mix(
     in srgb,
@@ -507,11 +489,9 @@ a.chip:hover {
   position: absolute;
   top: 0;
   bottom: 0;
-  border-radius: 3px;
   background: hsl(var(--h) calc(var(--sat, 1) * 65%) 55%);
 }
 .db-span.ongoing {
-  border-radius: 3px 0 0 3px;
   background: linear-gradient(
     to right,
     hsl(var(--h) calc(var(--sat, 1) * 65%) 55%) 80%,
@@ -569,6 +549,7 @@ a.chip:hover {
 }
 .db-groups {
   margin: 0 0 0.5rem;
+  font-size: 0.85rem;
 }
 /* Charts that colour by series: --h and --sat come from paint(). */
 .db-fill {
@@ -582,7 +563,7 @@ a.chip:hover {
   filter: brightness(1.12);
 }
 .db-band {
-  stroke: Canvas;
+  stroke: var(--bg, Canvas);
   stroke-width: 1;
   vector-effect: non-scaling-stroke;
 }
@@ -642,8 +623,7 @@ a.chip:hover {
   min-width: 2px;
   box-sizing: border-box;
   border: 1.5px solid var(--accent);
-  border-radius: 3px;
-  background: color-mix(in srgb, var(--accent) 22%, Canvas);
+  background: color-mix(in srgb, var(--accent) 22%, var(--bg, Canvas));
 }
 .db-median {
   position: absolute;
@@ -670,7 +650,6 @@ a.chip:hover {
   position: relative;
   width: 100%;
   aspect-ratio: 3 / 2;
-  border-radius: 6px;
   overflow: hidden;
 }
 .db-tile {
@@ -679,7 +658,7 @@ a.chip:hover {
   display: flex;
   flex-direction: column;
   padding: 0.25rem 0.35rem;
-  border: 1px solid Canvas;
+  border: 1px solid var(--bg, Canvas);
   overflow: hidden;
   font-size: 0.78rem;
   line-height: 1.25;
@@ -778,14 +757,12 @@ a.chip:hover {
 .db-meter .bar {
   display: block;
   height: 0.65rem;
-  border-radius: 999px;
   background: color-mix(in srgb, currentColor 10%, transparent);
   overflow: hidden;
 }
 .db-meter .fill {
   display: block;
   height: 100%;
-  border-radius: inherit;
   background: var(--accent);
 }
 .db-meter .fill.done {

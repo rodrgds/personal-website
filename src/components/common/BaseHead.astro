@@ -3,9 +3,14 @@ export interface Props {
   title: string;
   description: string;
   image?: string;
+  /** A logo for link previews of a page with no picture, and its classes. */
+  icon?: { src: string; classes: string };
+  /** Where this page is edited in Directus, as [label, admin path] pairs
+   * under /admin/content (src/lib/admin.ts shows them in admin mode). */
+  edit?: [string, string][];
 }
 
-const { title, description, image = "" } = Astro.props;
+const { title, description, image = "", icon, edit = [] } = Astro.props;
 ---
 
 <meta charset="utf-8" />
@@ -14,14 +19,42 @@ const { title, description, image = "" } = Astro.props;
 <link rel="icon" type="image/webp" sizes="32x32" href="/favicon.webp" />
 <link rel="alternate" type="application/rss+xml" href="/rss.xml" />
 <link rel="sitemap" href="/sitemap-index.xml" />
+<link
+  rel="preload"
+  href="/fonts/geist-serif-regular.woff2"
+  as="font"
+  type="font/woff2"
+  crossorigin
+/>
 
 <title>{title}</title>
+{edit.length > 0 && <meta name="edit" content={JSON.stringify(edit)} />}
 <meta name="description" content={description} />
 <meta property="og:type" content="website" />
 <meta property="og:url" content={Astro.url} />
 <meta property="og:title" content={title} />
 <meta property="og:description" content={description} />
-<meta property="og:image" content={new URL(image, Astro.url)} />
+{image && <meta property="og:image" content={new URL(image, Astro.url)} />}
+{!image && icon && (
+  <meta name="preview-icon" content={icon.src} data-classes={icon.classes} />
+)}
+
+<!-- Pages on this site load while a link is hovered. -->
+<script type="speculationrules" is:inline>
+  {
+    "prefetch": [
+      {
+        "where": {
+          "and": [
+            { "href_matches": "/*" },
+            { "not": { "selector_matches": "a[href*='.'], a[href^='/api']" } }
+          ]
+        },
+        "eagerness": "moderate"
+      }
+    ]
+  }
+</script>
 
 <script
   defer
@@ -29,21 +62,194 @@ const { title, description, image = "" } = Astro.props;
   data-website-id="f8aa3433-d34d-4b3a-9eaa-4b828d2a5338"
 ></script>
 
+<script>
+  import "../../lib/external-links";
+  import "../../lib/lightbox";
+  import "../../lib/peek";
+  import "../../lib/notes";
+  import "../../lib/admin";
+</script>
+
 <style is:global>
   *,
   ::before,
   ::after {
     box-sizing: border-box;
   }
+  @font-face {
+    font-family: "Geist Serif";
+    src: url("/fonts/geist-serif-regular.woff2") format("woff2");
+    /* One weight only; bold is synthesised. */
+    font-weight: 400;
+    font-display: swap;
+  }
+  /* Paper and ink from Flexoki (the old site's palette), with orange as
+     the one accent: link underlines, hover, and the marks in
+     src/lib/notes.ts. */
   :root {
     color-scheme: light dark;
-    font-family: system-ui, sans-serif;
-    line-height: 1.55;
+    font-family: "Geist Serif", Georgia, serif;
+    line-height: 1.65;
+    scrollbar-gutter: stable;
+    --bg: light-dark(#fffcf0, #100f0f);
+    --fg: light-dark(#100f0f, #cecdc3);
+    --muted: light-dark(#6f6e69, #878580);
+    --rule: light-dark(#dad8ce, #343331);
+    --accent: light-dark(#bc5215, #da702c);
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+    background: var(--bg);
+    color: var(--fg);
+    accent-color: var(--accent);
   }
+  /* Pages cross-fade into each other (where the browser supports it).
+     CV entries slide in the direction of travel: their main column is
+     named `entry` (src/pages/cv/[slug].astro) and the header stays still. */
+  @view-transition {
+    navigation: auto;
+  }
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation-duration: 180ms;
+  }
+  /* The bar under the current page's header link slides to the next. */
+  ::view-transition-group(nav-current) {
+    animation-duration: 250ms;
+    animation-timing-function: var(--ease-in-out);
+  }
+  :root:active-view-transition-type(to-older) {
+    &::view-transition-old(entry) {
+      animation: 220ms var(--ease-out) both entry-out-left;
+    }
+    &::view-transition-new(entry) {
+      animation: 260ms var(--ease-out) both entry-in-right;
+    }
+  }
+  :root:active-view-transition-type(to-newer) {
+    &::view-transition-old(entry) {
+      animation: 220ms var(--ease-out) both entry-out-right;
+    }
+    &::view-transition-new(entry) {
+      animation: 260ms var(--ease-out) both entry-in-left;
+    }
+  }
+  @keyframes entry-out-left {
+    to {
+      opacity: 0;
+      transform: translateX(-2rem);
+      filter: blur(2px);
+    }
+  }
+  @keyframes entry-out-right {
+    to {
+      opacity: 0;
+      transform: translateX(2rem);
+      filter: blur(2px);
+    }
+  }
+  @keyframes entry-in-right {
+    from {
+      opacity: 0;
+      transform: translateX(2rem);
+      filter: blur(2px);
+    }
+  }
+  @keyframes entry-in-left {
+    from {
+      opacity: 0;
+      transform: translateX(-2rem);
+      filter: blur(2px);
+    }
+  }
+  /* Reduced motion keeps the fade and drops the slide. */
+  @media (prefers-reduced-motion: reduce) {
+    :root:active-view-transition-type(to-older, to-newer) {
+      &::view-transition-old(entry),
+      &::view-transition-new(entry) {
+        animation: 180ms ease both entry-fade;
+      }
+      &::view-transition-old(entry) {
+        animation-direction: reverse;
+      }
+    }
+  }
+  @keyframes entry-fade {
+    from {
+      opacity: 0;
+    }
+  }
+  ::selection {
+    background: color-mix(in srgb, var(--accent) 30%, transparent);
+  }
+  /* Body text a touch over the default size with room between lines and
+     paragraphs; rem stays 16px, so layouts keep their measures. */
   body {
     max-width: 44rem;
     margin: 0 auto;
     padding: 1rem;
+    font-size: 1.0625rem;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  p {
+    margin-block: 1.2em;
+    text-wrap: pretty;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  article li + li {
+    margin-top: 0.4em;
+  }
+  hr {
+    border: 0;
+    border-top: 1px solid var(--rule);
+  }
+  /* Links read as text with an orange underline; orange on hover. */
+  a {
+    color: inherit;
+    text-decoration-color: color-mix(in srgb, var(--accent) 65%, transparent);
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.18em;
+    transition:
+      color 150ms ease,
+      text-decoration-color 150ms ease;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    a:hover {
+      color: var(--accent);
+      text-decoration-color: currentColor;
+    }
+  }
+  small,
+  time {
+    font-variant-numeric: tabular-nums;
+  }
+  /* Headings in the body face at its one weight, a little tighter. */
+  h1,
+  h2,
+  h3 {
+    font-weight: 400;
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+  }
+  h1 {
+    font-size: 2rem;
+    margin: 1.5rem 0 1rem;
+  }
+  h2 {
+    font-size: 1.35rem;
+    margin: 1.75rem 0 0.75rem;
+  }
+  .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
   img,
   video,
@@ -67,6 +273,189 @@ const { title, description, image = "" } = Astro.props;
     width: auto;
     vertical-align: middle;
     margin-right: 0.5em;
+  }
+  /* The lightbox (src/lib/lightbox.ts): the picture over a paper
+     backdrop, fading in; arrows at the sides and a close button. */
+  [data-zoom] img:not(.logo, a img) {
+    cursor: zoom-in;
+  }
+  html:has(dialog.lightbox[open]) {
+    overflow: hidden;
+  }
+  dialog.lightbox {
+    width: 100vw;
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    /* The dialog fills the screen, so it carries the paper itself. */
+    background: var(--bg);
+    color: var(--fg);
+  }
+  dialog.lightbox[open] {
+    display: grid;
+    place-items: center;
+    animation: lightbox-in 200ms var(--ease-out);
+  }
+  dialog.lightbox::backdrop {
+    background: none;
+  }
+  dialog.lightbox:focus {
+    outline: none;
+  }
+  dialog.lightbox figure {
+    margin: 0;
+    cursor: zoom-out;
+  }
+  dialog.lightbox img {
+    display: block;
+    object-fit: contain;
+  }
+  dialog.lightbox figcaption {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-top: 0.5rem;
+    color: var(--muted);
+    font-size: 0.85rem;
+  }
+  dialog.lightbox .count {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  dialog.lightbox button {
+    position: fixed;
+    display: grid;
+    place-items: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    padding: 0;
+    border: 1px solid var(--rule);
+    border-radius: 50%;
+    background: var(--bg);
+    color: var(--muted);
+    font: inherit;
+    font-size: 1.1rem;
+    cursor: pointer;
+    transition:
+      color 150ms ease,
+      transform 160ms var(--ease-out);
+  }
+  dialog.lightbox button[hidden] {
+    display: none;
+  }
+  dialog.lightbox button:active {
+    transform: scale(0.94);
+  }
+  dialog.lightbox .previous {
+    left: 1rem;
+    top: calc(50% - 1.25rem);
+  }
+  dialog.lightbox .next {
+    right: 1rem;
+    top: calc(50% - 1.25rem);
+  }
+  dialog.lightbox .close {
+    top: 1rem;
+    right: 1rem;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    dialog.lightbox button:hover {
+      color: var(--accent);
+    }
+  }
+  @keyframes lightbox-in {
+    from {
+      opacity: 0;
+      transform: scale(0.98);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    dialog.lightbox[open] {
+      animation: none;
+    }
+  }
+  /* Link previews (src/lib/peek.ts): a plain box under the link. */
+  /* Admin mode (src/lib/admin.ts): links into Directus, bottom right. */
+  .admin-bar {
+    position: fixed;
+    right: 1rem;
+    bottom: 1rem;
+    z-index: 10;
+    display: flex;
+    gap: 0.75rem;
+    padding: 0.4rem 0.75rem;
+    border: 1px solid var(--rule);
+    border-radius: 999px;
+    background: var(--bg);
+    box-shadow: 0 4px 16px rgb(0 0 0 / 0.08);
+    font-size: 0.85rem;
+  }
+  .admin-bar a {
+    text-decoration: none;
+  }
+  .admin-bar a.off {
+    color: var(--muted);
+  }
+  .link-peek {
+    position: fixed;
+    z-index: 10;
+    width: min(20rem, 100vw - 1rem);
+    padding: 0.5rem;
+    border: 1px solid var(--rule);
+    background: var(--bg);
+    font-size: 0.9rem;
+    line-height: 1.4;
+    pointer-events: none;
+    box-shadow: 0 6px 20px -8px rgb(0 0 0 / 0.25);
+    /* Grows out of the link (peek.ts sets the origin); straight in when
+       the pointer moves on from another open preview. */
+    transition:
+      opacity 150ms var(--ease-out),
+      transform 150ms var(--ease-out);
+    @starting-style {
+      opacity: 0;
+      transform: scale(0.97);
+    }
+  }
+  .link-peek[data-instant] {
+    transition: none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .link-peek {
+      @starting-style {
+        transform: none;
+      }
+    }
+  }
+  a[data-peek-loading] {
+    cursor: progress;
+  }
+  .link-peek img {
+    display: block;
+    max-width: 100%;
+    max-height: 10rem;
+    margin-bottom: 0.4rem;
+  }
+  .link-peek b,
+  .link-peek small {
+    display: block;
+  }
+  .link-peek img.logo {
+    display: inline;
+    width: 1.2em;
+    height: 1.2em;
+    margin: 0 0.35em 0 0;
+    object-fit: contain;
+    vertical-align: -0.2em;
+  }
+  .link-peek p {
+    margin: 0.25rem 0;
+  }
+  .link-peek small {
+    color: var(--muted);
   }
   @media (prefers-color-scheme: light) {
     .logo-needs-invert,

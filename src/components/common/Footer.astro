@@ -1,7 +1,7 @@
 ---
 import { getSocials } from "../../lib/cms/content";
 
-// The main accounts show; the rest sit behind "more".
+// The main accounts show; "more" adds the rest on the same line.
 const socials = await getSocials();
 const main = socials.filter((social) => social.primary);
 const rest = socials.filter((social) => !social.primary);
@@ -14,25 +14,73 @@ const rest = socials.filter((social) => !social.primary);
     {main.map((social) => (
       <> · <a href={social.url} rel="me">{social.label}</a> </>
     ))}
+    {rest.length > 0 && (
+      <>
+        <span class="sep"> · </span
+        ><button
+          type="button"
+          class="more"
+          aria-expanded="false"
+          aria-controls="more-socials"
+        >
+          more
+        </button
+        ><span id="more-socials" hidden
+          >{rest.map((social) => (
+            <> {" · "}<a href={social.url} rel="me">{social.label}</a> </>
+          ))}</span
+        >
+      </>
+    )}
   </p>
-  {rest.length > 0 && <details class="more">
-    <summary>more</summary>
-    <p>
-      {rest.map((social, index) => (
-        <>
-          {index > 0 && " · "}<a href={social.url} rel="me">{social.label}</a>
-        </>
-      ))}
-    </p>
-  </details>}
-  <p><small>&copy; {new Date().getFullYear()} Rodrigo Dias</small></p>
+  <p>
+    <small
+      >&copy; {new Date().getFullYear()} Rodrigo Dias ·
+      <a href="/rss.xml">rss</a> · <a href="/ssh.pub">ssh.pub</a></small
+    >
+  </p>
 </footer>
 
+<script is:inline>
+  // "more" gives its place to the rest of the accounts.
+  document
+    .querySelector("footer .more")
+    ?.addEventListener("click", function () {
+      var list = document.getElementById("more-socials");
+      if (!list) return;
+      list.hidden = false;
+      this.previousElementSibling.hidden = true;
+      this.hidden = true;
+      var first = list.querySelector("a");
+      if (first) first.focus();
+    });
+</script>
+
 <style>
-  .more > summary {
-    cursor: pointer;
+  footer {
+    margin-top: 5rem;
+    padding-bottom: 2.5rem;
+    color: var(--muted);
   }
-  .more > p {
-    margin-top: 0.25rem;
+  footer hr {
+    margin-bottom: 1.5rem;
+  }
+  footer p {
+    margin-block: 0.75rem;
+  }
+  .more {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+    text-decoration: underline dotted;
+    text-underline-offset: 0.18em;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .more:hover {
+      color: var(--accent);
+    }
   }
 </style>

@@ -46,6 +46,7 @@
     "perfect-freehand": "^1.2.3",
     "qrcode": "^1.5.4",
     "rehype-pretty-code": "^0.14.6",
+    "rough-notation": "^0.5.1",
     "sanitize-html": "^2.18.2",
     "sharp": "^0.35.5",
     "sql.js": "^1.17.0",
