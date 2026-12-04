@@ -21,6 +21,9 @@ export const GET: APIRoute = async ({ params }) => {
 
   const collections = await getCVCollectionsData();
   const resolvedCV = resolveCVProfile(collections, profile);
+  // No photo: the .typ is a standalone download, and a photo would be a file
+  // the reader does not have. The PDF route adds it. The fonts are in
+  // src/cv/fonts (`typst compile --font-path src/cv/fonts`).
   const typstSource = generateTypst(profile, resolvedCV);
 
   return new Response(typstSource, {

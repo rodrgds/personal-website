@@ -3,6 +3,8 @@ import type { CVSectionKey } from "./types";
 export interface CVProfile {
   label: string;
   headline?: string;
+  /** The home page photo, round, top right of the PDF. On unless false. */
+  photo?: boolean;
   identity?: {
     pronouns?: string;
     location?: string;

@@ -27,12 +27,12 @@ function normalizeLinkValue(link: string): string {
 }
 
 function formatLinkDisplay(link: string): string {
-  return normalizeLinkValue(link).replace(/([/.?&=#_-])/g, "$1\u200B");
+  return normalizeLinkValue(link).replace(/([/.?&=#_-])/g, "$1​");
 }
 
-function bulletList(items: string[]): string {
-  if (items.length === 0) return "";
-  return items.map((item) => `- ${escapeTypstContent(item)}`).join("\n");
+function bulletList(lines: string[]): string {
+  if (lines.length === 0) return "";
+  return lines.map((line) => `- ${escapeTypstContent(line)}`).join("\n");
 }
 
 function buildEducationSection(
@@ -53,7 +53,6 @@ function buildEducationSection(
   dates: "${escapeTypstString(dateRange(entry.startDate, entry.endDate))}",
   degree: "${escapeTypstString(`${entry.degree} in ${entry.area}`)}",
   location: "${escapeTypstString(entry.location)}",
-  consistent: true,
 )
 ${bulletList(lines)}`;
     })
@@ -119,28 +118,22 @@ function buildHonorsSection(
 ): string {
   if (honors.length === 0 && certifications.length === 0) return "";
 
-  const honorLines = honors
-    .map((item) => {
-      const text =
-        item.bullets[0] ??
-        `${item.title} - ${item.issuer} (${formatCVDate(item.date)})`;
-      return `- *${escapeTypstContent(text)}*`;
-    })
-    .join("\n");
+  const honorLines = honors.map(
+    (honor) =>
+      honor.bullets[0] ??
+      `${honor.title} - ${honor.issuer} (${formatCVDate(honor.date)})`,
+  );
+  const certificationLine = certifications
+    .map(
+      (certification) =>
+        certification.bullets[0] ??
+        `${certification.name} (${formatCVDate(certification.issueDate)})`,
+    )
+    .join("; ");
 
-  const certLine =
-    certifications.length > 0
-      ? `- ${certifications
-          .map((certification) => {
-            const text =
-              certification.bullets[0] ??
-              `${certification.name} (${formatCVDate(certification.issueDate)})`;
-            return `*${escapeTypstContent(text)}*`;
-          })
-          .join("; ")}`
-      : "";
-
-  return `== ${title}\n\n${[honorLines, certLine].filter((line) => line.length > 0).join("\n")}`;
+  return `== ${title}\n\n${bulletList(
+    certificationLine ? [...honorLines, certificationLine] : honorLines,
+  )}`;
 }
 
 function buildSkillsSection(profile: CVProfile, title = "Skills"): string {
@@ -165,13 +158,24 @@ function buildSkillsSection(profile: CVProfile, title = "Skills"): string {
   return `== ${title}\n\n${lines.join("\n")}`;
 }
 
-const TEMPLATE = String.raw`#import "@preview/scienceicons:0.1.0": orcid-icon
+// The fonts ship in src/cv/fonts (see compiler.ts). Body text is Public Sans;
+// Gloock sets the name and section titles, IBM Plex Mono the dates.
+const TEMPLATE = String.raw`#let ink = rgb("1C1B1A")
+#let muted = rgb("6F6E69")
+#let faint = rgb("B7B5AC")
+#let hairline = rgb("DAD8CE")
+
+#let dot = text(fill: faint)[#h(0.45em)·#h(0.45em)]
+
+#let cv-fonts = (
+  serif: "${CV_IDENTITY.fonts.serif}",
+  sans: "${CV_IDENTITY.fonts.sans}",
+  mono: "${CV_IDENTITY.fonts.mono}",
+)
 
 #let resume(
   author: "",
   role: "",
-  author-position: left,
-  personal-info-position: left,
   pronouns: "",
   location: "",
   email: "",
@@ -179,175 +183,136 @@ const TEMPLATE = String.raw`#import "@preview/scienceicons:0.1.0": orcid-icon
   github-display: "",
   linkedin: "",
   linkedin-display: "",
-  phone: "",
   personal-site: "",
   personal-site-display: "",
-  orcid: "",
-  accent-color: black,
-  font: "New Computer Modern",
-  paper: "us-letter",
-  author-font-size: 20pt,
-  font-size: 10pt,
+  photo: none,
+  accent-color: ink,
+  paper: "a4",
   lang: "en",
   body,
 ) = {
-  set document(author: author, title: author)
-  set text(font: font, size: font-size, lang: lang, ligatures: false)
-  set page(margin: (0.5in), paper: paper)
-
-  show link: underline
-
-  show heading.where(level: 2): it => [
-    #pad(top: 0pt, bottom: -10pt, [#smallcaps(it.body)])
-    #line(length: 100%, stroke: 1pt)
-  ]
-
-  show heading: set text(fill: accent-color)
+  set document(author: author, title: author + " - CV")
+  set page(paper: paper, margin: (x: 17mm, top: 15mm, bottom: 15mm))
+  set text(font: cv-fonts.sans, size: 9.5pt, fill: ink, lang: lang)
+  set par(leading: 0.58em, spacing: 0.58em)
+  set strong(delta: 200)
+  set list(
+    marker: text(fill: muted)[•],
+    indent: 0.1em,
+    body-indent: 0.6em,
+    spacing: 0.5em,
+  )
+  show list: set block(above: 0.55em)
   show link: set text(fill: accent-color)
 
-  show heading.where(level: 1): it => [
-    #set align(author-position)
-    #set text(weight: 700, size: author-font-size)
-    #it.body
-  ]
-
-  [= #(author) #h(1fr) #text(weight: 400, size: 14pt, role)]
-
-  let contact-item(value, prefix: "", link-type: "", display-value: "") = {
-    if value != "" {
-      if link-type != "" {
-        let label = if display-value != "" {
-          display-value
-        } else {
-          prefix + value
-        }
-        link(link-type + value)[#label]
-      } else {
-        value
-      }
-    }
-  }
-
-  pad(
-    top: 0.25em,
-    align(personal-info-position)[
-      #{
-        let items = (
-          contact-item(pronouns),
-          contact-item(phone, link-type: "tel:"),
-          contact-item(location),
-          contact-item(email, link-type: "mailto:"),
-          contact-item(github, link-type: "https://", display-value: github-display),
-          contact-item(linkedin, link-type: "https://", display-value: linkedin-display),
-          contact-item(personal-site, link-type: "https://", display-value: personal-site-display),
-          contact-item(orcid, prefix: [#orcid-icon(color: rgb("AECD54"))orcid.org/], link-type: "https://orcid.org/"),
-        )
-        items.filter(x => x != none).join("  |  ")
-      }
-    ],
+  show heading.where(level: 2): it => block(
+    above: 1.5em,
+    below: 0.2em,
+    sticky: true,
+    stack(
+      spacing: 0.45em,
+      text(font: cv-fonts.serif, size: 17pt, weight: "regular", it.body),
+      line(length: 100%, stroke: 0.5pt + hairline),
+    ),
   )
 
-  set par(justify: true)
+  let link-or-text(value, href) = if href == "" { value } else { link(href, value) }
+  let contacts = (
+    if pronouns != "" { text(fill: muted, pronouns) },
+    if email != "" { link-or-text(email, "mailto:" + email) },
+    if github != "" { link-or-text(github-display, "https://" + github) },
+    if linkedin != "" { link-or-text(linkedin-display, "https://" + linkedin) },
+    if personal-site != "" { link-or-text(personal-site-display, "https://" + personal-site) },
+  ).filter(entry => entry != none)
+
+  let intro = {
+    block(below: 14pt, text(font: cv-fonts.serif, size: 40pt, tracking: -0.01em, author))
+    block(below: 8pt, text(size: 11pt, (role, location).filter(part => part != "").join(dot)))
+    text(size: 9pt, contacts.join(dot))
+  }
+
+  if photo == none {
+    intro
+  } else {
+    grid(
+      columns: (1fr, auto),
+      column-gutter: 1.5em,
+      align: (left + bottom, right + horizon),
+      intro,
+      box(
+        width: 26mm,
+        height: 26mm,
+        radius: 50%,
+        clip: true,
+        image(photo, width: 100%, height: 100%, fit: "cover"),
+      ),
+    )
+  }
+  block(above: 1.1em, below: 0pt, line(length: 100%, stroke: 0.8pt + ink))
+
   body
 }
 
-#let generic-two-by-two(
-  top-left: "",
-  top-right: "",
-  bottom-left: "",
-  bottom-right: "",
-) = {
-  [
-    #top-left #h(1fr) #top-right \
-    #bottom-left #h(1fr) #bottom-right
-  ]
-}
+#let cv-dates(value) = text(font: cv-fonts.mono, size: 8pt, fill: muted, value)
 
-#let generic-one-by-two(left: "", right: "") = {
-  [
-    #left #h(1fr) #right
-  ]
-}
+#let entry-head(title, dates, subtitle: none, aside: none) = block(
+  above: 1.15em,
+  below: 0pt,
+  breakable: false,
+  sticky: true,
+  {
+    set par(leading: 0.5em)
+    text(size: 10pt, strong(title))
+    h(1fr)
+    cv-dates(dates)
+    if subtitle != none or aside != none {
+      linebreak()
+      subtitle
+      h(1fr)
+      text(size: 8.5pt, fill: muted, aside)
+    }
+  },
+)
 
-#let dates-helper(start-date: "", end-date: "") = {
-  if start-date == "" {
-    end-date
-  } else {
-    start-date + " " + sym.dash.em + " " + end-date
-  }
-}
+#let edu(institution: "", dates: "", degree: "", location: "") = entry-head(
+  institution,
+  dates,
+  subtitle: degree,
+  aside: location,
+)
 
-#let edu(
-  institution: "",
-  dates: "",
-  degree: "",
-  gpa: "",
-  location: "",
-  consistent: false,
-) = {
-  if consistent {
-    generic-two-by-two(
-      top-left: strong(institution),
-      top-right: dates,
-      bottom-left: emph(degree),
-      bottom-right: emph(location),
-    )
-  } else {
-    generic-two-by-two(
-      top-left: strong(institution),
-      top-right: location,
-      bottom-left: emph(degree),
-      bottom-right: emph(dates),
-    )
-  }
-}
-
-#let work(title: "", dates: "", company: "", location: "") = {
-  generic-two-by-two(
-    top-left: strong(title),
-    top-right: dates,
-    bottom-left: company,
-    bottom-right: emph(location),
-  )
-}
+#let work(title: "", dates: "", company: "", location: "") = entry-head(
+  title,
+  dates,
+  subtitle: company,
+  aside: location,
+)
 
 #let project(role: "", name: "", url: "", url-display: "", dates: "") = {
-  generic-one-by-two(
-    left: {
-      let label = if url-display != "" { url-display } else { url }
-      if role == "" {
-        [*#name* #if url != "" and dates != "" [ (#link("https://" + url)[#label])]]
-      } else {
-        [*#name* #text(fill: rgb("6F6E69"), size: 8.6pt)[(#role)] #if url != "" and dates != "" [ (#link("https://" + url)[#label])]]
-      }
-    },
-    right: {
-      if dates == "" and url != "" {
-        let label = if url-display != "" { url-display } else { url }
-        link("https://" + url)[#label]
-      } else {
-        dates
-      }
-    },
+  let label = if url-display != "" { url-display } else { url }
+  let site = if url != "" { link("https://" + url, label) }
+  let details = (
+    if role != "" { text(fill: muted, role) },
+    if dates != "" { site },
+  ).filter(part => part != none)
+  entry-head(
+    name,
+    if dates == "" { site } else { dates },
+    subtitle: if details.len() > 0 { details.join(dot) },
   )
-}
-
-#let certificates(name: "", issuer: "", url: "", date: "") = {
-  [
-    *#name*, #issuer
-    #if url != "" {
-      [ (#link("https://" + url)[#url])]
-    }
-    #h(1fr) #date
-  ]
-}
-
-#let extracurriculars(activity: "", dates: "") = {
-  generic-one-by-two(left: strong(activity), right: dates)
 }
 `;
 
-export function generateTypst(profile: CVProfile, cv: ResolvedCV): string {
+export interface TypstOptions {
+  /** A photo file next to the .typ input, set top right in a circle. */
+  photo?: string;
+}
+
+export function generateTypst(
+  profile: CVProfile,
+  cv: ResolvedCV,
+  options: TypstOptions = {},
+): string {
   const sectionTitles = profile.sectionTitles ?? {};
   const sectionBuilders = {
     education: () =>
@@ -375,6 +340,9 @@ export function generateTypst(profile: CVProfile, cv: ResolvedCV): string {
     .join("\n\n");
 
   const identity = profile.identity ?? {};
+  const photo = options.photo
+    ? `"${escapeTypstString(options.photo)}"`
+    : "none";
 
   return `${TEMPLATE}
 
@@ -390,11 +358,9 @@ export function generateTypst(profile: CVProfile, cv: ResolvedCV): string {
   linkedin-display: "${escapeTypstString(identity.linkedinDisplay ?? formatLinkDisplay(CV_IDENTITY.linkedin))}",
   personal-site: "${escapeTypstString(normalizeLinkValue(CV_IDENTITY.personalSite))}",
   personal-site-display: "${escapeTypstString(identity.personalSiteDisplay ?? formatLinkDisplay(CV_IDENTITY.personalSite))}",
+  photo: ${photo},
   accent-color: rgb("${escapeTypstString(CV_IDENTITY.accentColor.replace("#", ""))}"),
-  font: "${escapeTypstString(CV_IDENTITY.font)}",
   paper: "${escapeTypstString(CV_IDENTITY.paper)}",
-  author-position: left,
-  personal-info-position: left,
   lang: "${escapeTypstString(CV_IDENTITY.lang)}",
 )
 

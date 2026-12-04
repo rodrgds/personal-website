@@ -6,8 +6,14 @@ export const CV_IDENTITY = {
   github: "url.rgo.pt/github",
   linkedin: "url.rgo.pt/linkedin",
   personalSite: "rgo.pt",
-  accentColor: "#e65100",
-  font: "Source Serif",
+  /** Links only; a calmer orange than the site's, for print. */
+  accentColor: "#A8460F",
+  /** Families shipped in src/cv/fonts, so production needs no system fonts. */
+  fonts: {
+    serif: "Gloock",
+    sans: "Public Sans",
+    mono: "IBM Plex Mono",
+  },
   paper: "a4",
   lang: "en",
 };
