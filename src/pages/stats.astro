@@ -11,17 +11,23 @@ const { asOf, groups } = await getStats();
 const charts = groups.flatMap((group) =>
   group.columns.flatMap((column) => column.charts),
 );
+// What a chart will draw, so its tile can hold that space before the script
+// runs (see the skeleton rules below).
+const tileLayout = (chart: (typeof charts)[number]) => {
+  const kind = chart.stages[0]?.name.toLowerCase() ?? "table";
+  const covers = kind === "bar" && chart.columns.length > 2;
+  // A fill tile shows the rows that fit; on a phone that is its usual few.
+  const rows = Math.min(
+    chart.rows.length,
+    chart.fill ? (kind === "bar" ? 8 : 7) : 99,
+  );
+  return { kind: covers ? "bar-cover" : kind, rows };
+};
 const slug = (text: string): string =>
   text
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "");
-const until = new Date(asOf).toLocaleDateString("en-GB", {
-  day: "numeric",
-  month: "long",
-  year: "numeric",
-  timeZone: "UTC",
-});
 ---
 
 <!doctype html>
@@ -35,20 +41,7 @@ const until = new Date(asOf).toLocaleDateString("en-GB", {
   <body>
     <Header />
     <main>
-      <h1>Stats</h1>
-      <p>
-        Patterns from the music I play, my training, my walks and sleep, what I
-        watch and the code I write. They come from apps that log these for me
-        (ListenBrainz, Hevy, Health Connect, WeTrakr and GitHub) and move on
-        once a week: these run until {until}.
-      </p>
-      <nav aria-label="Sections" class="sections">
-        {groups.map((group, index) => (
-          <>{index > 0 && " · "}<a href={`#${slug(group.title)}`}
-              >{group.title}</a
-            ></>
-        ))}
-      </nav>
+      <h1 class="visually-hidden">Stats</h1>
       {groups.map((group) => <section
         id={slug(group.title)}
         aria-label={group.title}
@@ -61,7 +54,12 @@ const until = new Date(asOf).toLocaleDateString("en-GB", {
           >
             <h3><a href={`#${slug(chart.label)}`}>{chart.label}</a></h3>
             {chart.note && <p>{chart.note}</p>}
-            <div class="out" data-chart={charts.indexOf(chart)}></div>
+            <div
+              class="out"
+              data-chart={charts.indexOf(chart)}
+              data-kind={tileLayout(chart).kind}
+              style={`--n:${tileLayout(chart).rows}`}
+            ></div>
           </figure>)}
         </div>)}
       </section>)}
@@ -77,10 +75,6 @@ const until = new Date(asOf).toLocaleDateString("en-GB", {
       import "../lib/db/client/stats";
     </script>
     <style>
-      /* The section links stand apart from the grid, as a paragraph does. */
-      .sections {
-        margin: 1em 0 1.5rem;
-      }
       /* The grid reaches past the text column: six tracks on a wide
          screen (a tile takes a third, half, two thirds or all of a row),
          two on a tablet and one on a phone. */
@@ -116,9 +110,7 @@ const until = new Date(asOf).toLocaleDateString("en-GB", {
       .tile {
         margin: 0;
         padding: 0.875rem 1rem 1rem;
-        border: 1px solid color-mix(in srgb, currentColor 15%, transparent);
-        border-radius: 12px;
-        background: color-mix(in srgb, currentColor 3%, Canvas);
+        border: 1px solid color-mix(in srgb, currentColor 25%, transparent);
         min-width: 0;
         display: flex;
         flex-direction: column;
@@ -138,7 +130,6 @@ const until = new Date(asOf).toLocaleDateString("en-GB", {
       }
       .tile h3 {
         margin: 0;
-        font-size: 1rem;
       }
       .tile h3 a {
         color: inherit;
@@ -146,9 +137,88 @@ const until = new Date(asOf).toLocaleDateString("en-GB", {
       }
       .tile > p {
         margin: -0.35rem 0 0;
-        color: GrayText;
+        color: var(--muted);
         font-size: 0.8rem;
         line-height: 1.4;
+      }
+      /* Skeleton: until the script draws a chart, its slot is a quiet block
+         that holds the space the chart takes, per kind, so nothing moves
+         when it arrives. A tile still grows to its row as before. */
+      .tile .out:empty {
+        background: color-mix(in srgb, currentColor 8%, transparent);
+      }
+      .tile .out {
+        min-height: 8.1rem;
+      }
+      .col > .tile.grow:not(:only-child) .out {
+        min-height: 6.1rem;
+      }
+      /* Charts with a legend under the plot reserve it as well. */
+      .tile .out[data-kind="columns"],
+      .tile .out[data-kind="scatter"],
+      .tile .out[data-kind="histogram"] {
+        min-height: 9.8rem;
+      }
+      .tile .out[data-kind="treemap"] {
+        min-height: 10rem;
+      }
+      .tile .out[data-kind="stream"] {
+        min-height: 11.2rem;
+      }
+      .tile .out[data-kind="table"] {
+        min-height: calc(1.94rem + var(--n) * 1.89rem);
+      }
+      .tile .out[data-kind="bar"] {
+        min-height: calc(1.3rem + var(--n) * 1.63rem);
+      }
+      .tile .out[data-kind="bar-cover"] {
+        min-height: calc(1.2rem + var(--n) * 2.4rem);
+      }
+      .tile .out[data-kind="progress"] {
+        min-height: calc(1.15rem + var(--n) * 3.07rem);
+      }
+      .tile .out[data-kind="calendar"] {
+        min-height: 9.4rem;
+      }
+      .tile .out[data-kind="box"] {
+        min-height: 15rem;
+      }
+      .tile .out[data-kind="bubbles"],
+      .tile .out[data-kind="radial"],
+      .tile .out[data-kind="correlate"] {
+        aspect-ratio: 1;
+      }
+      .tile .out[data-kind="venn"] {
+        aspect-ratio: 8 / 5;
+      }
+      .tile .out[data-kind="muscles"] {
+        aspect-ratio: 3 / 4;
+      }
+      .tile .out[data-kind="heatmap"] {
+        min-height: 9.8rem;
+      }
+      .tile .out[data-kind="words"] {
+        aspect-ratio: 10 / 9;
+      }
+      .tile .out[data-kind="gallery"] {
+        aspect-ratio: 10 / 11;
+      }
+      @media (min-width: 64.01rem) {
+        .tile .out[data-kind="heatmap"] {
+          min-height: 0;
+          aspect-ratio: 33 / 10;
+        }
+        .tile .out[data-kind="words"] {
+          aspect-ratio: 1 / 0.56;
+        }
+        .tile .out[data-kind="gallery"] {
+          aspect-ratio: 1 / 0.55;
+        }
+      }
+      @media (max-width: 40rem) {
+        .tile .out[data-kind="gallery"] {
+          aspect-ratio: 3 / 7;
+        }
       }
       /* Charts on axes and treemaps grow to fill the tile, so a row is as
          tall as its tallest fixed chart and nothing leaves a gap. */
@@ -205,6 +275,11 @@ const until = new Date(asOf).toLocaleDateString("en-GB", {
       .col > .tile.grow:not(:only-child) :global(.db-treemap) {
         min-height: 6rem;
       }
+      /* Posters in a fixed number of columns that divides the twelve sent,
+         so no row is left part empty: six across here, three below. */
+      .tile :global(.db-gallery) {
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+      }
       /* Calendars a little larger, to fill their row. */
       .tile :global(.db-cal) {
         zoom: 1.2;
@@ -230,7 +305,10 @@ const until = new Date(asOf).toLocaleDateString("en-GB", {
         .col.l {
           grid-column: span 1;
         }
-        /* Six posters fill a half-width tile. */
+        /* Six posters, in two rows of three, fill a half-width tile. */
+        .tile :global(.db-gallery) {
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
         .tile :global(.db-gallery figure:nth-child(n + 7)) {
           display: none;
         }
@@ -247,6 +325,14 @@ const until = new Date(asOf).toLocaleDateString("en-GB", {
         .tile.fill .out {
           flex: 1 1 auto;
           contain: none;
+        }
+        /* On a phone a fill tile shows its usual rows, so it reserves them. */
+        .tile.fill .out[data-kind="table"] {
+          min-height: calc(1.94rem + var(--n) * 1.89rem);
+        }
+        .tile.fill .out[data-kind="bar"],
+        .tile.fill .out[data-kind="bar-cover"] {
+          min-height: calc(1.2rem + var(--n) * 2.4rem);
         }
         .tile :global(.db-bars) {
           align-content: start;

@@ -62,27 +62,55 @@ for (const row of await queryPublicDatabase(SQL)) {
   }
   group.nodes.push(node);
 }
+// The first section (apps) fills the left column; the rest go right.
+const columns = [sections.slice(0, 1), sections.slice(1)];
 ---
 
 <!doctype html>
 <html lang="en">
   <head>
-    <BaseHead title="Uses" description="The apps, services and tools I use." />
+    <BaseHead
+      title="Uses"
+      description="The apps, services and tools I use."
+      edit={[["uses", "uses"]]}
+    />
   </head>
   <body>
     <Header />
     <main>
-      <h1>Uses</h1>
-      {sections.map(({ section, groups }) => <section>
-        <h2>{section}</h2>
-        {groups.map((group) => (
-          <>
-            {group.subsection && <h3>{group.subsection}</h3>}
-            <UsesTree nodes={group.nodes} root />
-          </>
-        ))}
-      </section>)}
+      <h1 class="visually-hidden">Uses</h1>
+      <div class="columns">
+        {columns.map((column) => <div>
+          {column.map(({ section, groups }) => <section>
+            <h2>{section}</h2>
+            {groups.map((group) => (
+              <>
+                {group.subsection && <h3>{group.subsection}</h3>}
+                <UsesTree nodes={group.nodes} root />
+              </>
+            ))}
+          </section>)}
+        </div>)}
+      </div>
     </main>
     <Footer />
+    <style>
+      /* Apps on the left, services and the rest on the right, reaching
+         past the text column; one column on narrow screens. */
+      .columns {
+        position: relative;
+        left: 50%;
+        translate: -50%;
+        width: min(100vw - 2rem, 68rem);
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0 2.5rem;
+      }
+      @media (max-width: 48rem) {
+        .columns {
+          grid-template-columns: minmax(0, 1fr);
+        }
+      }
+    </style>
   </body>
 </html>

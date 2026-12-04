@@ -17,7 +17,7 @@ const SQL = `SELECT
     WHEN 'videos' THEN 'Videos'
     ELSE 'Cool stuff'
   END AS section,
-  title, creator, year, url, image_url, icon, comment
+  title, creator, year, rating, url, image_url, icon, comment
 FROM faves
 ORDER BY
   CASE kind
@@ -32,7 +32,9 @@ const rows = (await queryPublicDatabase(SQL)).map((row) => ({
   title: textOf(row.title) ?? "",
   byline: [textOf(row.creator), textOf(row.year)].filter(Boolean).join(", "),
   url: textOf(row.url),
-  image: imageSrc(textOf(row.image_url), 96),
+  rating: Math.min(5, Math.max(0, Number(row.rating) || 0)),
+  image: imageSrc(textOf(row.image_url), 96, "webp"),
+  poster: imageSrc(textOf(row.image_url), 256, "webp"),
   icon: textOf(row.icon),
   comment: textOf(row.comment),
 }));
@@ -51,36 +53,158 @@ const sections = [...new Set(rows.map((row) => row.section))].map(
     <BaseHead
       title="Favorites"
       description="Movies, shows, podcasts, books, blogs and other things I like."
+      edit={[["faves", "faves"]]}
     />
   </head>
   <body>
     <Header />
     <main>
-      <h1>Favorites</h1>
-      {sections.map((section) => <section id={section.id}>
-        <h2>{section.section}</h2>
-        <ul>
-          {section.rows.map((item) => <li>
-            {item.image && (
-              <img
-                class="cover"
-                src={item.image}
-                alt=""
-                width="32"
-                height="48"
-                loading="lazy"
-                decoding="async"
-              />
-            )}
-            {!item.image && item.icon && <span aria-hidden="true">{item.icon}
-            </span>}
-            {item.url ? <a href={item.url}>{item.title}</a> : item.title}
-            {item.byline && <small>{item.byline}</small>}
-            {item.comment && <> - {item.comment}</>}
-          </li>)}
-        </ul>
-      </section>)}
+      <h1 class="visually-hidden">Favorites</h1>
+      <div class="shelves" data-no-peek>
+        {sections.map((section) => <section id={section.id}>
+          <h2>{section.section} <small>{section.rows.length}</small></h2>
+          <ul>
+            {section.rows.map((item) => <li>
+              {item.image && (
+                <img
+                  class="cover"
+                  src={item.image}
+                  alt=""
+                  width="32"
+                  height="48"
+                  decoding="async"
+                />
+              )}
+              {!item.image && item.icon && <span aria-hidden="true">{item.icon}
+              </span>}
+              {item.url ? <a href={item.url}>{item.title}</a> : item.title}
+              {item.byline && <small>{item.byline}</small>}
+              <span class="peek">
+                {item.poster && (
+                  <img
+                    src={item.poster}
+                    alt=""
+                    loading="lazy"
+                    decoding="async"
+                  />
+                )}
+                <b aria-hidden="true">{item.title}</b>
+                {item.byline && <small aria-hidden="true">{item.byline}</small>}
+                {item.rating > 0 && <span
+                  role="img"
+                  aria-label={`${item.rating} out of 5`}
+                  >{"★".repeat(item.rating)}{"☆".repeat(5 - item.rating)}</span
+                >}
+                {item.comment && <span class="note">{item.comment}</span>}
+              </span>
+            </li>)}
+          </ul>
+        </section>)}
+      </div>
     </main>
     <Footer />
+    <style>
+      /* Three columns of sections on a wide screen, reaching past the text
+         column as /stats does; one on a phone. */
+      .shelves {
+        position: relative;
+        left: 50%;
+        translate: -50%;
+        width: min(100vw - 2rem, 80rem);
+        columns: 3 18rem;
+        column-gap: 1rem;
+      }
+      section {
+        break-inside: avoid;
+        margin-bottom: 1rem;
+        padding: 0.75rem 1rem;
+        border: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+      }
+      h2 {
+        margin: 0 0 0.5rem;
+      }
+      h2 small {
+        color: var(--muted);
+        font-weight: normal;
+      }
+      ul {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+      /* The cover or emoji hangs to the left, so wrapped titles line up. */
+      li {
+        display: flow-root;
+        position: relative;
+        padding: 0.15rem 0 0.15rem 2.1em;
+      }
+      li > .cover,
+      li > [aria-hidden] {
+        float: left;
+        width: 1.6em;
+        margin: 0 0 0 -2.1em;
+        object-fit: contain;
+        text-align: center;
+      }
+      .peek b,
+      .peek small {
+        display: none;
+      }
+      /* Without hover, the stars and the note follow the title. */
+      @media not (hover: hover) {
+        .peek img {
+          display: none;
+        }
+        .peek:has(> span)::before {
+          content: " - ";
+        }
+        .peek [role="img"] + .note::before {
+          content: " · ";
+        }
+      }
+      /* With hover, they move into a box under the row with the cover,
+         shown while the row is hovered or its link has focus. The cover
+         loads only then. */
+      @media (hover: hover) {
+        .peek {
+          position: absolute;
+          top: 100%;
+          left: 0;
+          z-index: 1;
+          width: min(22rem, 100%);
+          padding: 0.5rem;
+          border: 1px solid var(--rule);
+          background: var(--bg);
+          /* Hidden but still read by screen readers, in place. */
+          clip-path: inset(50%);
+          pointer-events: none;
+        }
+        .peek img {
+          display: none;
+          float: left;
+          width: 6rem;
+          height: auto;
+          margin-right: 0.6rem;
+        }
+        li:hover .peek,
+        li:focus-within .peek {
+          clip-path: none;
+        }
+        li:hover .peek img,
+        li:focus-within .peek img {
+          display: block;
+        }
+        .peek b,
+        .peek small,
+        .peek > span {
+          display: block;
+        }
+        .peek::after {
+          content: "";
+          display: block;
+          clear: both;
+        }
+      }
+    </style>
   </body>
 </html>
