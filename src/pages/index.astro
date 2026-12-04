@@ -152,6 +152,48 @@ const AFTER_BIO = 8;
       .bio :global(li + li) {
         margin-top: 0.2rem;
       }
+      /* Centred lines break evenly, not one long and one stub. */
+      .bio :global(li) {
+        text-wrap: balance;
+      }
+      /* On a phone the intro reads from the left: a small photo beside the
+         name, like a profile, and the bio as plain lines under them. */
+      @media (max-width: 40rem) {
+        .intro {
+          min-height: 0;
+          padding-top: 1.5rem;
+          display: grid;
+          grid-template-columns: auto minmax(0, 1fr);
+          align-items: center;
+          align-content: end;
+          column-gap: 1rem;
+          text-align: left;
+        }
+        .intro h1 {
+          grid-column: 2;
+          grid-row: 1;
+          margin: 0;
+          font-size: 2rem;
+          line-height: 1.15;
+        }
+        .intro > :global(.seasonal) {
+          grid-column: 1;
+          grid-row: 1;
+        }
+        .intro :global(.seasonal .photo) {
+          width: 5.5rem;
+        }
+        .bio,
+        .read-more {
+          grid-column: 1 / -1;
+        }
+        .bio :global(li) {
+          text-wrap: pretty;
+        }
+        .read-more {
+          justify-self: start;
+        }
+      }
       .read-more {
         padding: 0.3rem 0.9rem;
         border: 1px solid var(--rule);
@@ -206,8 +248,11 @@ const AFTER_BIO = 8;
       .posts li + li.first-of-year a {
         background-position: 0 0;
       }
+      /* Top-aligned, so a title that wraps keeps the year and date on
+         its first line. */
       .name {
         display: inline-block;
+        vertical-align: top;
       }
       .year,
       .posts time {

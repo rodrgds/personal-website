@@ -91,6 +91,13 @@ const places = nodes.map((_, index) =>
     vertical-align: -0.35em;
     margin-right: 0.45em;
   }
+  /* A line that wraps carries on under the name, not under the logo
+     (1.5em wide and 0.45em from the name). */
+  .node:has(> :global(img.logo), > :global(picture)) {
+    display: block;
+    padding-left: 1.95em;
+    text-indent: -1.95em;
+  }
   .note {
     color: color-mix(in srgb, currentColor 65%, transparent);
   }

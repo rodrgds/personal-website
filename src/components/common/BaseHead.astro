@@ -649,6 +649,10 @@ const pageUrl = new URL(
   .link-peek small {
     color: var(--muted);
   }
+  /* A logo and the name after it break as one (src/lib/cms/logos.ts). */
+  .logo-word {
+    white-space: nowrap;
+  }
   /* Logos keep their contrast in the system's scheme, or the one chosen
      in the command menu (html[data-theme], src/lib/theme.ts). */
   @media (prefers-color-scheme: light) {

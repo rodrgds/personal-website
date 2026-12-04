@@ -74,17 +74,27 @@ export function logoPicture(img: string, dark: string | undefined): string {
 
 /**
  * Give logo images in rendered Markdown their classes, so a logo written as
- * `![](/media/<id>)` sits in the line like the ones on other pages.
+ * `![](/media/<id>)` sits in the line like the ones on other pages. A logo
+ * right before a link is kept on one line with it (.logo-word), so a narrow
+ * screen never leaves the logo at the end of one line and its name on the
+ * next.
  */
 export function markLogos(html: string, logos: Map<string, Logo>): string {
-  return html.replace(/<img\b[^>]*>/g, (tag) => {
-    const src = /\ssrc="\/media\/([0-9a-f-]{36})([^"]*)"/.exec(tag);
-    const logo = src ? logos.get(src[1] ?? "") : undefined;
-    if (!src || !logo) return tag;
-    const sized = src[2]
-      ? src[0]
-      : `${src[0].slice(0, -1)}?width=64&format=webp"`;
-    const img = tag.replace(src[0], `${sized} class="${logo.classes}"`);
-    return logoPicture(img, logo.dark);
-  });
+  return html.replace(
+    /<img\b[^>]*>(<a\b[^>]*>[^<]*<\/a>)?/g,
+    (match: string, link: string | undefined) => {
+      const tag = link ? match.slice(0, -link.length) : match;
+      const src = /\ssrc="\/media\/([0-9a-f-]{36})([^"]*)"/.exec(tag);
+      const logo = src ? logos.get(src[1] ?? "") : undefined;
+      if (!src || !logo) return match;
+      const sized = src[2]
+        ? src[0]
+        : `${src[0].slice(0, -1)}?width=64&format=webp"`;
+      const img = tag.replace(src[0], `${sized} class="${logo.classes}"`);
+      const picture = logoPicture(img, logo.dark);
+      return link
+        ? `<span class="logo-word">${picture}${link}</span>`
+        : picture;
+    },
+  );
 }

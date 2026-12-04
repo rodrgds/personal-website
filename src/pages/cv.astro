@@ -285,8 +285,18 @@ const restCount = rows.filter((row) => !row.featured).length;
         opacity: 1;
         transform: none;
       }
-      /* On a phone the dates go under the kind. */
+      /* On a phone the year is a heading over its entries, which take the
+         full width, and the dates go under the kind. */
       @media (max-width: 30rem) {
+        section {
+          display: block;
+        }
+        h2 {
+          position: static;
+          margin-bottom: 0.25rem;
+          color: var(--muted);
+          font-size: 1rem;
+        }
         .row {
           flex-wrap: wrap;
           gap: 0 1rem;
