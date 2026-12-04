@@ -281,13 +281,13 @@ const AFTER_BIO = 8;
         }
       }
       /* On load each item rises in turn, 60ms apart, the bio line by line
-         (after benji.org). The writing and the footer wait 1.2s more,
+         (after benji.org). The writing and the footer wait 1s more,
          so the centred intro has the screen to itself for a moment. When
          the home is where you land (html.landing, set in the head), the
          header links follow once the page is in, left to right. */
       .writing,
       :global(body.home > footer) {
-        --wait: 1200ms;
+        --wait: 1000ms;
       }
       .bio :global(li) {
         --i: 2;
@@ -315,13 +315,13 @@ const AFTER_BIO = 8;
       }
       :global(html.landing body.home header .item) {
         animation: rise 400ms ease both;
-        animation-delay: calc(2400ms + var(--n) * 80ms);
+        animation-delay: calc(2200ms + var(--n) * 80ms);
       }
       /* The header's rule draws in from the left after its links. */
       :global(html.landing body.home header hr) {
         transform-origin: left;
         animation: rule-in 600ms var(--ease-out) both;
-        animation-delay: calc(2400ms + 6 * 80ms);
+        animation-delay: calc(2200ms + 6 * 80ms);
       }
       @keyframes rule-in {
         from {
