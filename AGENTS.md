@@ -58,13 +58,77 @@ The production build prerenders CV PDFs and therefore genuinely requires Typst.
 
 ## UI direction and browser QA
 
-The site is plain HTML (Dec 2026): the system font, a 44rem column and about
-35 lines of global CSS in `BaseHead.astro` (layout, light and dark through
-`color-scheme`, logo inversion). Old pages (/csfloat, /donate, the
-services page) use system colours (`CanvasText`, `GrayText`, `LinkText`,
-`light-dark()`); there are no theme variables. No client router, no global scripts beyond
-analytics. Write pages as semantic HTML with the browser's defaults; add CSS
-only for layout a page cannot do without (the /stats charts are the exception).
+The site started as plain HTML (Dec 2026) and is now lightly styled, not
+HTML-only: a 44rem column and a short global stylesheet in
+`BaseHead.astro`. All text, headings included, is Geist Serif (the static
+Regular file; it has one weight, so bold is synthesised, and the variable
+file would block that). Headings keep that weight with slightly tight
+tracking; no handwriting or display faces, they were too much. Colours are
+tokens on `:root` from Flexoki (the old site's palette): `--bg` paper,
+`--fg` ink, `--muted`, `--rule` and `--accent` (orange). Links are ink
+with an orange underline and turn orange on hover; keep orange an accent,
+not a fill.
+
+Motion follows Emil Kowalski's rules (github.com/emilkowalski/skills):
+`--ease-out`/`--ease-in-out` curves, UI transitions under 300ms, transform
+and opacity only, hover effects behind `(hover: hover) and (pointer:
+fine)`, and reduced motion keeps fades only. Animations must never get in
+the way: nothing that plays on every page or on keyboard actions, and one
+hover effect per thing (the home's post list opts out of previews).
+
+The header is the same on every page: "me" (home), cv, uses, faves,
+stats. The current page's link has an orange bar under it (`nav-current`)
+that slides to the next page's link through the view transition. Pages
+linked from the header keep their `h1` for screen readers only
+(`.visually-hidden`), with no intro text; only the home shows its title.
+Keep the home page simple, one narrow centred column a little way down:
+the name, the photo and the few lines of the `homepage` singleton (its
+Markdown can put logos before links with `![](/media/<logo id>)`), a
+"read more" button (`src/lib/home.ts`) that opens the Directus `about` page
+under them (also `/#about`), then every post after benji.org (year once on
+the left, dd/mm on the right, other rows dim on hover, posts under 76 days
+old circled "New"), about three of them in the first screen. A post's
+title shares a view transition name with its page's `h1`, so it moves
+there. Every load of the home rises in item by item, the bio line by line
+(after benji.org); when you land on it (`html.landing`, not arriving from
+another page of the site) the header links follow left to right after it. The footer shows the main accounts,
+"more" for the rest, then rss and `ssh.pub`.
+
+Admin mode is per browser: `/admin` stores the Directus address in
+localStorage, and `src/lib/admin.ts` then shows links to where the page is
+edited (the `edit` prop of `BaseHead.astro`, `[label, path under
+/admin/content]`) and to a new post. It only links; give new pages an
+`edit` prop when they show Directus content.
+
+Pages cross-fade with native view transitions (`@view-transition`, no
+client router), and same-site links prefetch on hover (speculation rules
+in `BaseHead.astro`). CV entry pages have newer/older arrows at the sides
+of the screen and the arrow keys (`src/lib/cv-flip.ts`); a click slides
+the column (`entry`) in the direction of travel, set by the head script
+on `pagereveal`, and a key press skips the transition. On /cv, featured
+entries get an orange star, and entry links use an "i" cursor because
+they open their page here, not the company's site. Pictures inside
+`[data-zoom]` (the long bio, posts, CV entries) open in a lightbox
+(`src/lib/lightbox.ts`) sized from the picture's shape before the sharp
+copy loads, with arrows and keys through the block's other pictures.
+Links to other sites open in a new tab (`src/lib/external-links.ts`).
+
+The other global scripts are analytics, the link previews
+(`src/lib/peek.ts`) and the marks. Previews are a plain box under a
+hovered or keyboard-focused link with the page's picture, title and
+description. Site pages are read from their own meta tags (so a page's
+`BaseHead` `image` and `description` are its preview), other sites
+through `/api/link-preview`, which fetches public hosts only. Previews
+load early: when the pointer comes within 100px of a link on screen,
+three at a time, the hovered link first. A page with no picture can pass
+`BaseHead` an `icon` (`preview-icon` meta, a logo with its logo classes)
+to show beside the title; pictures that are a thin strip or sliver are
+dropped. Opt a block out with `data-no-peek`. `src/lib/notes.ts` draws
+Rough Notation marks on `data-note` elements (`underline` under "present"
+on /cv, `circle` round a post's "New"), drawn in only the first time a
+page is seen in a session; its `COLOURS` mirror `--accent`. Write pages as
+semantic HTML with the browser's defaults; add CSS only for layout a page
+cannot do without (the /stats charts are the exception).
 Keep it useful: real content, real photos, no decoration for its own sake.
 Show only counts that are true: a partial feed is not a total.
 
@@ -120,7 +184,10 @@ Directus returns booleans as `0`/`1`: read them with `isTrue()` from
   footer stay text only. CV entry bodies put a logo, with no space, before
   the first bold mention of a tool, `![](/media/<id>)**Immich**`. Markdown
   that may hold logos goes through `markLogos()`, or the logo shows full
-  size. Fave covers, posters included, are Directus files
+  size. A logo file with a `dark_variant` (a second transparent logo, set
+  on the file in Directus) needs no tag: `MediaLogo` and `markLogos()` render
+  a `<picture>` that swaps to it under `prefers-color-scheme: dark`. Fave
+  covers, posters included, are Directus files
   too, never outside links. Every `img.logo` fits a 1em square.
 - The blog and CV MDX files, `src/assets/cv`, `src/data/about.md` and
   `uses.mdx` were migrated into Directus (Dec 2026) and deleted, and the
@@ -132,13 +199,17 @@ Directus returns booleans as `0`/`1`: read them with `isTrue()` from
   `daily_activity` view sums them.
 - `rgo.sqlite` is the public database, built in memory from Directus by
   `src/lib/db/export.ts` (rebuilt at most every ten minutes, no longer
-  served). Only the tables and columns in `src/lib/db/schema.ts` are
+  served). It reads at most four Directus collections at once; more in
+  parallel made the big reads time out. Only the tables and columns in `src/lib/db/schema.ts` are
   public; add new public data there, never by exposing Directus' own
   database.
 - `/stats` shows charts from the /db presets: `STAT_GROUPS` in
   `src/lib/stats.ts` names each by label with a tile size on a six-track
   grid (`s` a third to `w` all) and a short `note` only where the title
   needs one; sections have no titles and chart captions are hidden.
+  Tiles and charts stay plain HTML: square corners, a thin border, no
+  tinted backgrounds, zebra rows or pills (legends are a colour square
+  and a word); colour belongs only to the data.
   Charts on axes and treemaps stretch to fill their tile (`GROWS`), so
   pair each fixed-height chart (bars, tables, venns, calendars, the body
   map) with ones that stretch, or with others of its height. Put tiles
@@ -160,10 +231,20 @@ Directus returns booleans as `0`/`1`: read them with `isTrue()` from
   shuffles the rows of charts that draw in any order. Directus keeps
   everything. Scatter dots are drawn on a canvas (`dotCanvas` in
   `render.ts`); a thousand SVG nodes lagged.
+- `/cv` lists every entry under the year it started, newest first
+  (`src/cv/list.ts`); entry pages link newer and older in that order.
+  Projects show their `blurb` (a few words, set in Directus) instead of
+  "Personal project"; `featured` entries get a star. A `hidden`
+  entry is left out of the site and the public database (both readers
+  filter it), to pull one for a while without deleting it.
 - `/cv`, `/uses` and `/faves` are each one query over `rgo.sqlite`. Change
   what a page shows by changing its SQL; add any column it needs to
   `src/lib/db/schema.ts` first. Entry pages (`/cv/<id>`) still read
   Directus.
+- /faves sets its sections in up to three columns past the text column.
+  Its hover preview is CSS only: each row's `.peek` (cover, stars, note)
+  is clipped until the row is hovered or focused, and on touch screens
+  the stars and note follow the title inline.
 - The /db SQL explorer is parked, unrouted, in `src/pages/_db/` and
   `src/pages/api/_db-query.ts`; `/db` redirects to `/stats`. The notes
   below describe it and the chart renderer it shares with /stats.
