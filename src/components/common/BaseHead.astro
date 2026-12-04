@@ -11,6 +11,13 @@ export interface Props {
 }
 
 const { title, description, image = "", icon, edit = [] } = Astro.props;
+// Absolute URLs use the public site: behind the proxy Astro.url is the
+// Node server's own address (localhost), which link previews would then
+// load, and browsers ask before a public page reaches a local one.
+const pageUrl = new URL(
+  Astro.url.pathname + Astro.url.search,
+  Astro.site ?? Astro.url,
+);
 ---
 
 <meta charset="utf-8" />
@@ -31,10 +38,10 @@ const { title, description, image = "", icon, edit = [] } = Astro.props;
 {edit.length > 0 && <meta name="edit" content={JSON.stringify(edit)} />}
 <meta name="description" content={description} />
 <meta property="og:type" content="website" />
-<meta property="og:url" content={Astro.url} />
+<meta property="og:url" content={pageUrl} />
 <meta property="og:title" content={title} />
 <meta property="og:description" content={description} />
-{image && <meta property="og:image" content={new URL(image, Astro.url)} />}
+{image && <meta property="og:image" content={new URL(image, pageUrl)} />}
 {!image && icon && (
   <meta name="preview-icon" content={icon.src} data-classes={icon.classes} />
 )}

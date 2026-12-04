@@ -175,7 +175,17 @@ export async function linkPreview(url: URL): Promise<LinkPreview> {
   if (rawImage) {
     try {
       const imageUrl = new URL(rawImage, url);
-      if (imageUrl.protocol === "https:" || imageUrl.protocol === "http:") {
+      const imageHost = imageUrl.hostname.replace(/^\[|\]$/g, "");
+      // A picture on a private host would have the visitor's browser reach
+      // into their own network (and ask them first), so it is dropped.
+      const privateHost =
+        imageHost === "localhost" ||
+        imageHost.endsWith(".local") ||
+        (isIP(imageHost) !== 0 && isPrivateAddress(imageHost));
+      if (
+        !privateHost &&
+        (imageUrl.protocol === "https:" || imageUrl.protocol === "http:")
+      ) {
         image = imageUrl.toString();
       }
     } catch {

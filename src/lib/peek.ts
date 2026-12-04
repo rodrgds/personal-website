@@ -64,10 +64,30 @@ async function readOwnPage(url: URL): Promise<Preview | null> {
     // Without the " | Rodrigo Dias" every page title ends with.
     title: (page.title || meta("og:title"))?.replace(/ \| Rodrigo Dias$/, ""),
     description: meta("description"),
-    image: meta("og:image"),
+    image: ownImage(meta("og:image")),
     icon: iconOf(page),
     source: url.pathname,
   };
+}
+
+/** Another site's picture, only over https: a preview cached before the
+ * server dropped local addresses may still name http://localhost. */
+function httpsImage(value: string | undefined): string | undefined {
+  if (!value?.startsWith("https://")) return undefined;
+  return value;
+}
+
+/** A page of this site's picture, loaded from this origin: only its path
+ * is kept, so an absolute URL with another host (once the server's own
+ * localhost) never has the browser reach elsewhere. */
+function ownImage(value: string | undefined): string | undefined {
+  if (!value) return undefined;
+  try {
+    const parsed = new URL(value, window.location.href);
+    return parsed.pathname + parsed.search;
+  } catch {
+    return undefined;
+  }
 }
 
 function iconOf(page: Document): Preview["icon"] {
@@ -92,7 +112,7 @@ async function readOtherSite(url: URL): Promise<Preview | null> {
   return {
     title: text("title"),
     description: text("description"),
-    image: text("image"),
+    image: httpsImage(text("image")),
     source: text("domain") ?? url.hostname,
   };
 }
