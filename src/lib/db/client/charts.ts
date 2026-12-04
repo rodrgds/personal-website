@@ -1080,7 +1080,7 @@ export function renderCorrelate(result: QueryResult): HTMLElement {
   return chart(
     grid,
     caption(
-      `Orange: the two rise together. Blue: one falls as the other rises. r runs from -1 to 1, over the rows where both have a value (blank below ${MIN_PAIRS}).${
+      `Orange: directly proportional. Blue: inversely proportional. r runs from -1 to 1, over the rows where both have a value (blank below ${MIN_PAIRS}).${
         strongest.length > 0 ? ` Strongest: ${strongest.join(", ")}.` : ""
       }`,
     ),

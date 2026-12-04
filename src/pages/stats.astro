@@ -51,6 +51,7 @@ const slug = (text: string): string =>
           {column.charts.map((chart) => <figure
             id={slug(chart.label)}
             class:list={["tile", { grow: chart.grow, fill: chart.fill }]}
+            style={`--i:${Math.min(charts.indexOf(chart), 12)}`}
           >
             <h3><a href={`#${slug(chart.label)}`}>{chart.label}</a></h3>
             {chart.note && <p>{chart.note}</p>}
@@ -115,6 +116,11 @@ const slug = (text: string): string =>
         display: flex;
         flex-direction: column;
         gap: 0.5rem;
+        /* The tiles rise in turn like the home page, 60ms apart and capped
+           at 12 steps. The tile moves, not its late-filling chart, and
+           opacity and transform leave the layout alone. */
+        animation: rise 500ms ease backwards;
+        animation-delay: calc(var(--i, 0) * 60ms);
       }
       .col.s {
         grid-column: span 2;

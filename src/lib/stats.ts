@@ -206,7 +206,7 @@ export const STAT_GROUPS: Array<{
           {
             label: "What goes with what",
             size: "s",
-            note: "Orange: they rise together. Blue: one falls as the other rises.",
+            note: "Orange: directly proportional. Blue: inversely proportional.",
           },
           {
             label: "Resting heart rate",

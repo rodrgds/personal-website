@@ -205,7 +205,7 @@ const COMMAND_TABLE = {
     optionalNumbers: 0,
     renders: true,
     usage: "CORRELATE()",
-    info: "A grid of how every pair of number columns moves together (Pearson r, -1 to 1), each pair over the rows where both have a value. Orange cells rise together, blue ones move opposite.",
+    info: "A grid of how every pair of number columns moves together (Pearson r, -1 to 1), each pair over the rows where both have a value. Orange cells are directly proportional, blue ones inversely proportional.",
   },
   GALLERY: {
     columns: 2,

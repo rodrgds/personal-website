@@ -274,6 +274,112 @@ const { title, description, image = "", icon, edit = [] } = Astro.props;
     vertical-align: middle;
     margin-right: 0.5em;
   }
+  /* Galleries (src/lib/cms/markdown.ts): a paragraph of pictures in a
+     post, CV entry or the long bio is a wrapping row of thumbnails at
+     one height, each keeping its shape, so phone shots stand narrow and
+     landscape ones run wider. An optional muted label sits above; "large"
+     makes a thumbnail half again as tall, "full" spans the
+     column. A YouTube link is its thumbnail with a play button. */
+  .gallery {
+    --thumb: 132px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 0.6rem;
+    margin-block: 1.2em;
+  }
+  .gallery-label {
+    flex-basis: 100%;
+    margin: 0 0 -0.25rem;
+    font-size: 0.85rem;
+    color: var(--muted);
+  }
+  .gallery figure {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    min-width: 0;
+    max-width: 100%;
+    margin: 0;
+  }
+  .gallery img {
+    display: block;
+    height: var(--thumb);
+    width: auto;
+    max-width: 100%;
+    object-fit: cover;
+    border: 1px solid var(--rule);
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--rule) 40%, transparent);
+  }
+  .gallery figure.large {
+    --thumb: 220px;
+  }
+  @media (max-width: 30rem) {
+    .gallery figure.large {
+      --thumb: 160px;
+    }
+  }
+  .gallery figure.full {
+    width: 100%;
+  }
+  .gallery figure.full img {
+    width: 100%;
+    height: auto;
+  }
+  /* No width of its own, so it wraps under the picture. */
+  .gallery figcaption {
+    width: 0;
+    min-width: 100%;
+    font-size: 0.8rem;
+    line-height: 1.3;
+    color: var(--muted);
+  }
+  .gallery a.video {
+    position: relative;
+    display: block;
+    text-decoration: none;
+  }
+  /* The play button: a paper disc (after) with an ink triangle (before)
+     at the middle of the thumbnail. */
+  .gallery a.video::before,
+  .gallery a.video::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    translate: -50% -50%;
+    transition: scale 160ms var(--ease-out);
+  }
+  .gallery a.video::after {
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--bg) 90%, transparent);
+    box-shadow: 0 0 0 1px var(--rule);
+  }
+  .gallery a.video::before {
+    z-index: 1;
+    width: 0.8rem;
+    height: 0.95rem;
+    margin-left: 0.1rem;
+    background: var(--fg);
+    clip-path: polygon(0 0, 100% 50%, 0 100%);
+  }
+  .gallery a.video:active::before,
+  .gallery a.video:active::after {
+    scale: 0.94;
+  }
+  /* With several pictures, the others step back under the pointer, like
+     the home's post list and the /cv rows, so each reads as clickable. */
+  .gallery figure {
+    transition: opacity 140ms ease;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .gallery:has(figure ~ figure):has(img:hover) figure:not(:has(img:hover)) {
+      opacity: 0.35;
+    }
+  }
   /* The lightbox (src/lib/lightbox.ts): the picture over a paper
      backdrop, fading in; arrows at the sides and a close button. */
   [data-zoom] img:not(.logo, a img) {
@@ -378,6 +484,35 @@ const { title, description, image = "", icon, edit = [] } = Astro.props;
     }
   }
   /* Link previews (src/lib/peek.ts): a plain box under the link. */
+  /* The entrance: on load, items rise in turn, 60ms apart (after
+     benji.org). Pages give each item its step as --i and the animation
+     `rise` (the home, /cv, /stats, /uses, /faves). Reduced motion fades. */
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    @keyframes rise {
+      from {
+        opacity: 0;
+      }
+    }
+  }
+  .rise {
+    animation: rise 500ms ease backwards;
+    animation-delay: calc(min(var(--i, 0), 12) * 60ms);
+  }
+  /* The quicker launch for long lists (/uses, /faves): each box comes in
+     (--s, 50ms apart), then its rows (--r, 20ms apart), all capped. The
+     rows inherit their box's --s. */
+  .cascade {
+    animation: rise 300ms var(--ease-out) backwards;
+    animation-delay: calc(
+      min(var(--s, 0), 8) * 50ms + min(var(--r, 0), 16) * 20ms
+    );
+  }
   /* Admin mode (src/lib/admin.ts): links into Directus, bottom right. */
   .admin-bar {
     position: fixed;

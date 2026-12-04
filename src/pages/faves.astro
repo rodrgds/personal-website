@@ -61,10 +61,17 @@ const sections = [...new Set(rows.map((row) => row.section))].map(
     <main>
       <h1 class="visually-hidden">Favorites</h1>
       <div class="shelves" data-no-peek>
-        {sections.map((section) => <section id={section.id}>
+        {sections.map((section, index) => <section
+          id={section.id}
+          class="cascade"
+          style={`--s: ${index}`}
+        >
           <h2>{section.section} <small>{section.rows.length}</small></h2>
           <ul>
-            {section.rows.map((item) => <li>
+            {section.rows.map((item, row) => <li
+              class="cascade"
+              style={`--r: ${row + 1}`}
+            >
               {item.image && (
                 <img
                   class="cover"
@@ -118,7 +125,7 @@ const sections = [...new Set(rows.map((row) => row.section))].map(
         break-inside: avoid;
         margin-bottom: 1rem;
         padding: 0.75rem 1rem;
-        border: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+        border: 1px solid var(--rule);
       }
       h2 {
         margin: 0 0 0.5rem;
