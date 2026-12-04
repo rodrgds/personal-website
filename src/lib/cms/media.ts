@@ -7,15 +7,24 @@ export function isFileId(value: string): boolean {
   return UUID.test(value);
 }
 
+/** Options for a resized copy; Directus keeps the original. */
+export interface MediaOptions {
+  width?: number;
+  /** WebP for photos and covers; leave unset for logos, which may be SVG. */
+  format?: "webp";
+}
+
 /** The site URL for a Directus file id, optionally resized to `width`. */
 export function mediaUrl(
   id: string | null | undefined,
-  options: { width?: number } = {},
+  options: MediaOptions = {},
 ): string | undefined {
   if (!id) return undefined;
   if (!isFileId(id)) return id;
-  const query = options.width ? `?width=${options.width}` : "";
-  return `/media/${id}${query}`;
+  const query = new URLSearchParams();
+  if (options.width) query.set("width", String(options.width));
+  if (options.format) query.set("format", options.format);
+  return `/media/${id}${query.size ? `?${query}` : ""}`;
 }
 
 /**
@@ -42,7 +51,8 @@ export function fileIdOf(value: string | null | undefined): string | null {
 export function imageSrc(
   value: string | null | undefined,
   width: number,
+  format?: MediaOptions["format"],
 ): string | undefined {
   const id = fileIdOf(value);
-  return id ? mediaUrl(id, { width }) : (value ?? undefined);
+  return id ? mediaUrl(id, { width, format }) : (value ?? undefined);
 }
