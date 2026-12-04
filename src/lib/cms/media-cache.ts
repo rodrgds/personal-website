@@ -73,8 +73,8 @@ export async function load(
 }
 
 /** The upstream path the /media proxy uses for a file at a width. */
-export function assetPath(id: string, width: number): string {
-  return `/assets/${id}?width=${width}&withoutEnlargement=true`;
+export function assetPath(id: string, width: number, format?: string): string {
+  return `/assets/${id}?width=${width}&withoutEnlargement=true${format ? `&format=${format}` : ""}`;
 }
 
 /**

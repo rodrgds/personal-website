@@ -28,9 +28,11 @@ export const GET: APIRoute = async ({ params, url, request }) => {
   if (entry === "failed") return new Response("Bad gateway", { status: 502 });
 
   const out = new Headers(entry.headers);
+  // A file keeps its id when replaced in Directus, so not immutable: a
+  // month, then served while it checks again.
   out.set(
     "Cache-Control",
-    "public, max-age=86400, stale-while-revalidate=604800",
+    "public, max-age=2592000, stale-while-revalidate=31536000",
   );
   out.set("X-Content-Type-Options", "nosniff");
   // SVGs are drawings; they may not run scripts when opened directly.

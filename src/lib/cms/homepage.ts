@@ -16,6 +16,8 @@ interface HomepageRecord extends JsonObject {
 export interface HomepageContent {
   title: string;
   imageSrc?: string;
+  /** The photo at 1x, 2x and 3x of its 160px, as WebP. */
+  imageSrcset?: string;
   imageAlt: string;
   bioHtml: string;
   writingsHeading: string;
@@ -37,7 +39,15 @@ export const getHomepageContent = cachedLoader(
     const title = record?.title?.trim() || "Rodrigo Dias";
     return {
       title,
-      imageSrc: mediaUrl(record?.image, { width: 480 }),
+      imageSrc: mediaUrl(record?.image, { width: 320, format: "webp" }),
+      imageSrcset: record?.image
+        ? [160, 320, 480]
+            .map(
+              (width) =>
+                `${mediaUrl(record.image, { width, format: "webp" })} ${width}w`,
+            )
+            .join(", ")
+        : undefined,
       imageAlt: record?.image_alt?.trim() || title,
       bioHtml: markLogos(
         renderMarkdown(record?.bio_markdown),

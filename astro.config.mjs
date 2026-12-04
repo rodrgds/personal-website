@@ -39,6 +39,9 @@ export default defineConfig({
     "/db": "/stats",
   },
   compressHTML: false,
+  // Each page's CSS (a few KB) goes in its HTML: no request before the
+  // first paint.
+  build: { inlineStylesheets: "always" },
   // The node build serves images through a cached wrapper of Astro's default
   // endpoint (src/pages/_image-cache.ts); dev keeps Astro's own.
   image: isNodeBuild

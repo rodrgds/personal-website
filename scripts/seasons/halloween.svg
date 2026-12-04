@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-40 -80 560 616" width="560" height="616">
+    <defs data-astro-source-file="/Users/rgo/dev/personal-website/src/components/home/SeasonalPhoto.astro" data-astro-source-loc="217:11">
+      <linearGradient id="sp-witch-crown" gradientUnits="userSpaceOnUse" x1="-70" y1="-120" x2="80" y2="-10" data-astro-source-file="/Users/rgo/dev/personal-website/src/components/home/SeasonalPhoto.astro" data-astro-source-loc="225:8">
+        <stop offset="0" stop-color="#4a3f5e" data-astro-source-file="/Users/rgo/dev/personal-website/src/components/home/SeasonalPhoto.astro" data-astro-source-loc="226:10"></stop>
+        <stop offset="0.55" stop-color="#2a2333" data-astro-source-file="/Users/rgo/dev/personal-website/src/components/home/SeasonalPhoto.astro" data-astro-source-loc="227:10"></stop>
+        <stop offset="1" stop-color="#151218" data-astro-source-file="/Users/rgo/dev/personal-website/src/components/home/SeasonalPhoto.astro" data-astro-source-loc="228:10"></stop>
+      </linearGradient>
+      <linearGradient id="sp-witch-brim" gradientUnits="userSpaceOnUse" x1="0" y1="-26" x2="0" y2="14" data-astro-source-file="/Users/rgo/dev/personal-website/src/components/home/SeasonalPhoto.astro" data-astro-source-loc="237:8">
+        <stop offset="0" stop-color="#3f3550" data-astro-source-file="/Users/rgo/dev/personal-website/src/components/home/SeasonalPhoto.astro" data-astro-source-loc="238:10"></stop>
+        <stop offset="1" stop-color="#141117" data-astro-source-file="/Users/rgo/dev/personal-website/src/components/home/SeasonalPhoto.astro" data-astro-source-loc="239:10"></stop>
+      </linearGradient>
+      <filter id="sp-soft" x="-20%" y="-50%" width="140%" height="200%" data-astro-source-file="/Users/rgo/dev/personal-website/src/components/home/SeasonalPhoto.astro" data-astro-source-loc="241:73">
+        <feGaussianBlur stdDeviation="4" data-astro-source-file="/Users/rgo/dev/personal-website/src/components/home/SeasonalPhoto.astro" data-astro-source-loc="242:10"></feGaussianBlur>
+      </filter>
+    </defs>
+    <g transform="translate(308 136) rotate(8)" data-astro-source-file="/Users/rgo/dev/personal-website/src/components/home/SeasonalPhoto.astro" data-astro-source-loc="245:49">
+      <ellipse cx="0" cy="16" rx="120" ry="9" fill="#000" opacity="0.35" filter="url(#sp-soft)" data-astro-source-file="/Users/rgo/dev/personal-website/src/components/home/SeasonalPhoto.astro" data-astro-source-loc="246:8"></ellipse>
+      <ellipse cx="0" cy="-6" rx="150" ry="20" fill="url(#sp-witch-brim)" data-astro-source-file="/Users/rgo/dev/personal-website/src/components/home/SeasonalPhoto.astro" data-astro-source-loc="255:8"></ellipse>
+      <path d="M -95 -8 C -72 -60 -40 -110 -12 -140 C 0 -152 15 -160 42 -156 C 28 -150 20 -140 18 -128 C 34 -90 66 -45 95 -8 Q 0 6 -95 -8 Z" fill="url(#sp-witch-crown)" data-astro-source-file="/Users/rgo/dev/personal-website/src/components/home/SeasonalPhoto.astro" data-astro-source-loc="256:8"></path>
+      <path d="M -62 -40 C -48 -80 -28 -115 -8 -138 C -24 -110 -40 -76 -50 -40 Z" fill="#fff" opacity="0.08" data-astro-source-file="/Users/rgo/dev/personal-website/src/components/home/SeasonalPhoto.astro" data-astro-source-loc="260:8"></path>
+      <path d="M -95 -8 Q 0 6 95 -8 L 86 -30 Q 0 -18 -86 -30 Z" fill="#da702c" data-astro-source-file="/Users/rgo/dev/personal-website/src/components/home/SeasonalPhoto.astro" data-astro-source-loc="265:8"></path>
+      <path d="M -86 -30 Q 0 -18 86 -30" fill="none" stroke="#fff" stroke-width="2" opacity="0.25" data-astro-source-file="/Users/rgo/dev/personal-website/src/components/home/SeasonalPhoto.astro" data-astro-source-loc="269:8"></path>
+      <rect x="-12" y="-26" width="24" height="22" rx="3" fill="none" stroke="#d0a215" stroke-width="4" data-astro-source-file="/Users/rgo/dev/personal-website/src/components/home/SeasonalPhoto.astro" data-astro-source-loc="276:8"></rect>
+      <path d="M -150 -6 A 150 20 0 0 0 150 -6" fill="none" stroke="#5a4d70" stroke-width="2" opacity="0.7" data-astro-source-file="/Users/rgo/dev/personal-website/src/components/home/SeasonalPhoto.astro" data-astro-source-loc="286:8"></path>
+    </g>
+  </svg>

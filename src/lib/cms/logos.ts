@@ -8,7 +8,8 @@ import { assetPath, warmAssets } from "./media-cache";
 // keeps its contrast: `white` logos turn black on a light page, `black`
 // logos turn white on a dark one, `monochrome` ones follow the text colour.
 // A logo with a `dark_variant` file swaps to it on a dark page and needs no
-// tone class.
+// tone class. They are served 64px wide as WebP (SVGs come back as they
+// are).
 
 interface FileRow extends JsonObject {
   id: string;
@@ -45,7 +46,7 @@ export const getLogos = cachedLoader(
     warmAssets(
       (files ?? []).flatMap((file) =>
         [file.id, file.dark_variant].flatMap((id) =>
-          id ? assetPath(id, 64) : [],
+          id ? assetPath(id, 64, "webp") : [],
         ),
       ),
     );
@@ -67,7 +68,7 @@ export const getLogos = cachedLoader(
 /** The `<img>` of a logo, inside a `<picture>` when it has a dark variant. */
 export function logoPicture(img: string, dark: string | undefined): string {
   return dark
-    ? `<picture><source media="(prefers-color-scheme: dark)" srcset="/media/${dark}?width=64">${img}</picture>`
+    ? `<picture><source media="(prefers-color-scheme: dark)" srcset="/media/${dark}?width=64&format=webp">${img}</picture>`
     : img;
 }
 
@@ -80,7 +81,9 @@ export function markLogos(html: string, logos: Map<string, Logo>): string {
     const src = /\ssrc="\/media\/([0-9a-f-]{36})([^"]*)"/.exec(tag);
     const logo = src ? logos.get(src[1] ?? "") : undefined;
     if (!src || !logo) return tag;
-    const sized = src[2] ? src[0] : `${src[0].slice(0, -1)}?width=64"`;
+    const sized = src[2]
+      ? src[0]
+      : `${src[0].slice(0, -1)}?width=64&format=webp"`;
     const img = tag.replace(src[0], `${sized} class="${logo.classes}"`);
     return logoPicture(img, logo.dark);
   });

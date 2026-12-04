@@ -47,21 +47,6 @@ const AFTER_BIO = 8;
         ["long bio", "pages/about"],
       ]}
     />
-    <script is:inline>
-      // Landing here (a new tab, a link from elsewhere, a reload) rather than
-      // coming from another page of the site, where the header is already
-      // on screen: the header links come in after the page.
-      (function () {
-        var nav = performance.getEntriesByType("navigation")[0];
-        var fromSite = false;
-        try {
-          fromSite = new URL(document.referrer).origin === location.origin;
-        } catch {}
-        if (!fromSite || (nav && nav.type === "reload")) {
-          document.documentElement.classList.add("landing");
-        }
-      })();
-    </script>
   </head>
   <body class="home" style={`--last: ${AFTER_BIO + 2 + rows.length}`}>
     <Header />
@@ -73,8 +58,8 @@ const AFTER_BIO = 8;
             class="in"
             style="--i: 1"
             src={homepage.imageSrc}
+            srcset={homepage.imageSrcset}
             alt={homepage.imageAlt}
-            width={160}
           />
         )}
         <div class="bio">
@@ -277,9 +262,9 @@ const AFTER_BIO = 8;
       .bio :global(li:nth-child(n + 6)) {
         --i: 7;
       }
-      .in,
-      .bio :global(li),
-      :global(body.home > footer) {
+      :global(html.landing) .in,
+      :global(html.landing) .bio :global(li),
+      :global(html.landing body.home > footer) {
         animation: rise 500ms ease both;
         animation-delay: calc(var(--wait, 0ms) + var(--i, var(--last)) * 60ms);
       }

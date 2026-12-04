@@ -154,7 +154,7 @@ const image =
 // Without a picture, link previews show the entry's logo.
 const logoId = fileIdOf(item.logo);
 const logoClass = logoId ? logos.get(logoId)?.classes : undefined;
-const logoSrc = mediaUrl(logoId, { width: 64 });
+const logoSrc = mediaUrl(logoId, { width: 64, format: "webp" });
 const icon =
   logoSrc && logoClass ? { src: logoSrc, classes: logoClass } : undefined;
 ---

@@ -166,12 +166,15 @@ const restCount = rows.filter((row) => !row.featured).length;
           color: var(--fg);
         }
       }
-      /* Years and entries rise in turn on load (as on the home page), and
-         the rest do when they are shown. */
+      /* Years and entries rise in turn on landing (as on the home page),
+         and the rest do whenever they are shown. */
       h2,
       li {
         animation: rise 500ms ease both;
         animation-delay: calc(var(--i, 0) * 60ms);
+      }
+      :global(html:not(.landing)) :is(h2, li):not(.rest, .rest *) {
+        animation: none;
       }
       /* Each entry is a card that opens its page here (not the company's
          site). Under a pointer the other entries step back, as the home's

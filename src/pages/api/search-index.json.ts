@@ -123,8 +123,8 @@ const buildIndex = cachedLoader("search-index", async () => {
     const logo = id ? logos.get(id) : undefined;
     if (!id || !logo) return {};
     return {
-      logo: mediaUrl(id, { width: 64 }),
-      logoDark: mediaUrl(logo.dark, { width: 64 }),
+      logo: mediaUrl(id, { width: 64, format: "webp" }),
+      logoDark: mediaUrl(logo.dark, { width: 64, format: "webp" }),
       logoClasses: logo.classes,
     };
   };

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-40 -80 560 616" width="560" height="616">
+    <defs data-astro-source-file="/Users/rgo/dev/personal-website/src/components/home/SeasonalPhoto.astro" data-astro-source-loc="345:11">
+      <linearGradient id="sp-shades" x1="0" y1="0" x2="0" y2="1" data-astro-source-file="/Users/rgo/dev/personal-website/src/components/home/SeasonalPhoto.astro" data-astro-source-loc="346:66">
+        <stop offset="0" stop-color="#2a211d" stop-opacity="0.82" data-astro-source-file="/Users/rgo/dev/personal-website/src/components/home/SeasonalPhoto.astro" data-astro-source-loc="347:10"></stop>
+        <stop offset="1" stop-color="#5a4232" stop-opacity="0.62" data-astro-source-file="/Users/rgo/dev/personal-website/src/components/home/SeasonalPhoto.astro" data-astro-source-loc="348:10"></stop>
+      </linearGradient>
+    </defs>
+    <g fill="url(#sp-shades)" stroke="#1e1b1f" stroke-width="1.5" data-astro-source-file="/Users/rgo/dev/personal-website/src/components/home/SeasonalPhoto.astro" data-astro-source-loc="351:67">
+      <path d="M 229 156 C 250 152 275 155 287 160 C 288 175 286 190 280 196 C 265 200 245 199 235 195 C 228 185 227 168 229 156 Z" data-astro-source-file="/Users/rgo/dev/personal-website/src/components/home/SeasonalPhoto.astro" data-astro-source-loc="352:8"></path>
+      <path d="M 308 164 C 330 164 360 170 378 177 C 380 192 376 206 368 211 C 350 214 325 212 314 206 C 307 195 306 177 308 164 Z" data-astro-source-file="/Users/rgo/dev/personal-website/src/components/home/SeasonalPhoto.astro" data-astro-source-loc="355:8"></path>
+    </g>
+    <g fill="#fff" opacity="0.22" data-astro-source-file="/Users/rgo/dev/personal-website/src/components/home/SeasonalPhoto.astro" data-astro-source-loc="359:35">
+      <path d="M 236 162 C 248 159 262 160 270 162 C 254 166 244 172 238 182 C 235 175 235 168 236 162 Z" data-astro-source-file="/Users/rgo/dev/personal-website/src/components/home/SeasonalPhoto.astro" data-astro-source-loc="360:8"></path>
+      <path d="M 316 170 C 330 170 346 172 356 175 C 338 178 326 184 320 194 C 316 186 315 178 316 170 Z" data-astro-source-file="/Users/rgo/dev/personal-website/src/components/home/SeasonalPhoto.astro" data-astro-source-loc="363:8"></path>
+    </g>
+  </svg>

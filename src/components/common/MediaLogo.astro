@@ -16,7 +16,7 @@ const id = fileIdOf(Astro.props.id);
 const logo = id ? (await getLogos()).get(id) : undefined;
 const img = {
   class: logo?.classes,
-  src: mediaUrl(id, { width: 64 }),
+  src: mediaUrl(id, { width: 64, format: "webp" }),
   alt: "",
   width: 20,
   height: 20,
@@ -30,7 +30,7 @@ const img = {
   (logo.dark ? (
     // No whitespace inside the picture: it would show as a gap by the logo.
     // prettier-ignore
-    <picture><source media="(prefers-color-scheme: dark)" srcset={mediaUrl(logo.dark, { width: 64 })} /><img {...img} /></picture>
+    <picture><source media="(prefers-color-scheme: dark)" srcset={mediaUrl(logo.dark, { width: 64, format: "webp" })} /><img {...img} /></picture>
   ) : (
     <img {...img} />
   ))}
