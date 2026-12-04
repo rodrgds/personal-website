@@ -40,7 +40,7 @@ gate; `verify-full` additionally runs the secret-dependent production build.
 
 There is no test framework or code linter configured. Here, `lint` means the
 existing formatting and Astro diagnostics; do not claim or add a fake test suite.
-The production build prerenders CV PDFs and therefore genuinely requires Typst.
+CV PDFs render on request (src/pages/cv/[profile].pdf.ts), so the server, not only the build, needs Typst and the fonts in src/cv/fonts.
 
 ## Default task workflow
 
@@ -133,6 +133,19 @@ cannot do without (the /stats charts are the exception).
 Keep it useful: real content, real photos, no decoration for its own sake.
 Show only counts that are true: a partial feed is not a total.
 
+Command menu: Cmd+K, Ctrl+K, "/" outside a field, or the header's last
+item, "search" (its `⌘K` hint shows only with a fine pointer), opens a
+native `<dialog>` (`src/components/common/CommandMenu.astro`, behaviour and
+the small scorer in `src/lib/command-menu.ts`). It searches one prebuilt
+list, `/api/search-index.json`, built from the pages' own loaders (pages,
+CV rows, published posts, /uses and /faves rows, socials, email, RSS and
+the CV PDF) and fetched on first open or when the trigger is hovered or
+focused; Directus `?search=` was not used, it is a per-collection substring
+filter with no ranking. Results are links: same-site ones open in the tab
+with the usual view transition, /uses and /faves items through a text
+fragment, other sites (and the PDF and feed) in a new tab. Give a new
+page or collection an entry in that endpoint.
+
 Start UI work with `dev-browser` and inspect the real rendered surface early.
 Before calling a UI change complete, cover the relevant subset of:
 
@@ -160,6 +173,14 @@ with `bun run personal-data schema`. Pages read them through `src/lib/cms/`
 (one-minute cache that keeps the last good copy) and are rendered per request,
 so an edit shows without a deploy. The CV PDF is compiled with Typst on
 request and cached until its source changes, so the runtime needs Typst too.
+Its fonts (Gloock, Public Sans, IBM Plex Mono, all OFL, licences alongside)
+are committed in `src/cv/fonts`; `src/cv/compiler.ts` passes that folder,
+resolved from the working directory, with `--ignore-system-fonts`, so local
+and production PDFs match. Production's Nix Typst (0.14) rejects variable
+fonts: add static files only. The PDF route puts the home page photo
+(`homepage.image`, a 400px JPEG via the media cache) next to the `.typ`; the
+`.typ` download has no photo, and a profile can turn it off with
+`photo: false`.
 `src/cv/data.ts` maps `cv_entries` rows back to the per-kind CV types.
 
 The Directus admin is laid out from the same file: a `content` folder
@@ -316,6 +337,36 @@ with Typst from the same data.
   repository name.
 - Do not publish a repository link for a private project.
 - After CV edits, check `/cv`, the affected entry pages and the PDFs.
+
+## Pictures in Markdown
+
+Bodies of posts, CV entries and the `about` page lay pictures out as
+galleries (`src/lib/cms/markdown.ts`, styled in `BaseHead.astro`):
+
+- A paragraph whose lines are only pictures is one row of small thumbnails
+  at a fixed height (132px, three 16:10 shots to a row), each keeping its
+  shape. Clicking one opens the lightbox, whose arrows step through that
+  row only, so a row is a group.
+  A blank line starts a new row and group.
+- A plain text first line in that paragraph is the row's muted label
+  ("Screenshots", "Team"). Leave it out when a heading already names it.
+- A picture's title sets its size: `"large"` (taller, for charts and
+  diagrams) or `"full"` (column width, alone in its row). Any other title
+  is a caption under the thumbnail; `"large: caption"` sets both.
+- A YouTube link on its own line in the row is a video thumbnail with a
+  play button that opens YouTube; its text is the caption. A CV entry's
+  `demo_video` leads its first row the same way.
+- Logos stay inline with text (see above); a paragraph mixing text and
+  pictures on one line is not a gallery.
+
+```markdown
+Screenshots
+![Offline map](/media/<id>)
+![Knowledge library](/media/<id>)
+[Walkthrough](https://youtu.be/<id>)
+
+![Efficiency against baud rate](/media/<id> "large")
+```
 
 ## Personal data
 
