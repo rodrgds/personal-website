@@ -123,14 +123,70 @@ const sections = [...new Set(rows.map((row) => row.section))].map(
       </script>
     </main>
     <Footer />
+    <script>
+      // The hover box follows the pointer, 18px below and to the right, or
+      // to its left and higher up where the window ends. Moving straight
+      // from one row to the next skips the entrance, as link previews do.
+      const shelves = document.querySelector<HTMLElement>(".shelves");
+      if (shelves && window.matchMedia("(hover: hover)").matches) {
+        let row: Element | null = null;
+        let leftAt = Number.NEGATIVE_INFINITY;
+        let frame = 0;
+        let x = 0;
+        let y = 0;
+        const place = (): void => {
+          frame = 0;
+          const peek = row?.querySelector<HTMLElement>(".peek");
+          if (!peek) return;
+          const gap = 18;
+          const margin = 12;
+          const left =
+            x + gap + peek.offsetWidth > window.innerWidth - margin
+              ? x - gap - peek.offsetWidth
+              : x + gap;
+          const top = Math.min(
+            y + gap,
+            window.innerHeight - peek.offsetHeight - margin,
+          );
+          peek.style.setProperty("--x", `${Math.max(margin, left)}px`);
+          peek.style.setProperty("--y", `${Math.max(margin, top)}px`);
+        };
+        shelves.addEventListener("pointermove", (event) => {
+          x = event.clientX;
+          y = event.clientY;
+          const next =
+            event.target instanceof Element ? event.target.closest("li") : null;
+          if (next !== row) {
+            if (next) {
+              shelves.toggleAttribute(
+                "data-instant",
+                row !== null || performance.now() - leftAt < 300,
+              );
+            }
+            if (!next && row) leftAt = performance.now();
+            row = next;
+            // The box is placed before its first frame, so it never shows
+            // where the last one was.
+            place();
+            return;
+          }
+          frame ||= window.requestAnimationFrame(place);
+        });
+        shelves.addEventListener("pointerleave", () => {
+          if (row) leftAt = performance.now();
+          row = null;
+        });
+      }
+    </script>
     <style>
       /* Three columns of sections on a wide screen, reaching past the text
          column as /stats does; one on a phone. */
       .shelves {
-        position: relative;
-        left: 50%;
-        translate: -50%;
-        width: min(100vw - 2rem, 80rem);
+        /* Centred by margin, not a transform, which would hold the fixed
+           hover boxes inside it. */
+        --wide: min(100vw - 2rem, 80rem);
+        width: var(--wide);
+        margin-left: calc(50% - var(--wide) / 2);
         columns: 3 18rem;
         column-gap: 1rem;
       }
@@ -182,19 +238,22 @@ const sections = [...new Set(rows.map((row) => row.section))].map(
           content: " · ";
         }
       }
-      /* With hover, they move into a box under the row with the cover,
-         shown while the row is hovered or its link has focus. The cover
-         loads only then. */
+      /* With hover, they move into a box beside the pointer (placed by the
+         script below), with the cover, while the row is hovered; with
+         keyboard focus, under the row. The cover loads only then. Mouse
+         focus left on a row after following its link opens nothing. */
       @media (hover: hover) {
         .peek {
-          position: absolute;
-          top: 100%;
+          position: fixed;
+          top: 0;
           left: 0;
-          z-index: 1;
-          width: min(22rem, 100%);
+          z-index: 10;
+          width: min(22rem, 100vw - 1.5rem);
           padding: 0.5rem;
           border: 1px solid var(--rule);
           background: var(--bg);
+          box-shadow: 0 6px 20px -8px rgb(0 0 0 / 0.25);
+          translate: var(--x, 0) var(--y, 0);
           /* Hidden but still read by screen readers, in place. */
           clip-path: inset(50%);
           pointer-events: none;
@@ -207,11 +266,20 @@ const sections = [...new Set(rows.map((row) => row.section))].map(
           margin-right: 0.6rem;
         }
         li:hover .peek,
-        li:focus-within .peek {
+        li:has(a:focus-visible) .peek {
           clip-path: none;
+          animation: peek-in 150ms var(--ease-out);
+        }
+        .shelves[data-instant] .peek {
+          animation: none;
+        }
+        li:has(a:focus-visible):not(:hover) .peek {
+          position: absolute;
+          top: 100%;
+          translate: none;
         }
         li:hover .peek img,
-        li:focus-within .peek img {
+        li:has(a:focus-visible) .peek img {
           display: block;
         }
         .peek b,
@@ -223,6 +291,20 @@ const sections = [...new Set(rows.map((row) => row.section))].map(
           content: "";
           display: block;
           clear: both;
+        }
+      }
+      /* As link previews come in (.link-peek in BaseHead.astro). */
+      @keyframes peek-in {
+        from {
+          opacity: 0;
+          scale: 0.97;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        @keyframes peek-in {
+          from {
+            opacity: 0;
+          }
         }
       }
     </style>
