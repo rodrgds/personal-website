@@ -173,6 +173,10 @@ function file(name: string): FieldDefinition {
 const markdown = (name: string, required = false): FieldDefinition =>
   field(name, "text", { interface: "input-rich-text-md", required });
 
+/** Field note for Markdown bodies: the gallery syntax (AGENTS.md). */
+const PICTURES_NOTE =
+  'Pictures: a paragraph of only images (one per line) is a row of thumbnails; a plain first line above them is its label. A title sets the size, "large" or "full", or else is the caption: ![Map](/media/<id> "large: the offline map"). A YouTube link on its own line in the row is a video thumbnail.';
+
 const tags = (name: string): FieldDefinition =>
   field(name, "json", { interface: "tags" });
 
@@ -606,7 +610,7 @@ export const PERSONAL_DATA_SCHEMA: CollectionDefinition[] = [
       half(field("updated_at", "date")),
       half(tags("tags")),
       half(file("cover_image")),
-      markdown("body", true),
+      form(markdown("body", true), { note: PICTURES_NOTE }),
       half(
         field("katex", "boolean", { required: true, defaultValue: false }),
         "Turn on for $math$ in the body.",
@@ -624,7 +628,7 @@ export const PERSONAL_DATA_SCHEMA: CollectionDefinition[] = [
       half(primarySlug("id", 64)),
       half(field("title", "string", { required: true })),
       field("description", "text"),
-      markdown("body", true),
+      form(markdown("body", true), { note: PICTURES_NOTE }),
       half(file("image"), "Optional picture above the text."),
       half(field("image_alt", "string")),
       field("image_caption", "string"),
@@ -776,12 +780,9 @@ export const PERSONAL_DATA_SCHEMA: CollectionDefinition[] = [
         note: "The peek picture. Defaults to the body's first image.",
         ...onlyFor("project"),
       }),
-      form(
+      half(
         field("featured", "boolean", { required: true, defaultValue: false }),
-        {
-          width: "half",
-          ...onlyFor("experience", "project"),
-        },
+        'A main one: /cv shows these first; the rest wait behind "show all".',
       ),
       half(
         field("hidden", "boolean", { required: true, defaultValue: false }),
@@ -796,7 +797,7 @@ export const PERSONAL_DATA_SCHEMA: CollectionDefinition[] = [
       form(tags("related"), {
         note: "Ids of other CV entries to link.",
       }),
-      markdown("body"),
+      form(markdown("body"), { note: PICTURES_NOTE }),
       dateUpdated,
     ],
   },

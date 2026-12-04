@@ -1,9 +1,11 @@
 // Pictures inside [data-zoom] (the long bio, posts, CV entries) open in a
 // lightbox: the picture as large as the screen allows, its caption, and
 // arrows (and the arrow keys) through the other pictures of the same
-// block. Its size is set from the picture's shape before the sharper copy
+// gallery (a `.gallery` row from src/lib/cms/markdown.ts) or, outside one,
+// the same block. Its size is set from the picture's shape before the sharper copy
 // loads, so it never jumps. Click outside, Escape or the close button shut
-// it. Logos, linked pictures and small icons are left alone.
+// it. Logos, linked pictures (video thumbnails) and small icons are left
+// alone; gallery thumbnails are small on purpose and always open.
 const MIN_WIDTH = 120;
 
 interface Box {
@@ -36,7 +38,7 @@ function zoomable(image: HTMLImageElement): boolean {
     Boolean(image.closest("[data-zoom]")) &&
     !image.closest("a") &&
     !image.classList.contains("logo") &&
-    image.clientWidth >= MIN_WIDTH
+    (Boolean(image.closest(".gallery")) || image.clientWidth >= MIN_WIDTH)
   );
 }
 
@@ -127,7 +129,7 @@ function show(at: number): void {
 
 function open(image: HTMLImageElement): void {
   box ??= build();
-  const block = image.closest("[data-zoom]");
+  const block = image.closest(".gallery") ?? image.closest("[data-zoom]");
   group = block
     ? [...block.querySelectorAll("img")].filter((each) => zoomable(each))
     : [image];
