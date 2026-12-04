@@ -6,10 +6,19 @@ import { cachedLoader } from "./content";
 // Logos are the Directus files in the `Logos` folder. A tag says how a logo
 // keeps its contrast: `white` logos turn black on a light page, `black`
 // logos turn white on a dark one, `monochrome` ones follow the text colour.
+// A logo with a `dark_variant` file swaps to it on a dark page and needs no
+// tone class.
 
 interface FileRow extends JsonObject {
   id: string;
   tags: string[] | null;
+  dark_variant: string | null;
+}
+
+export interface Logo {
+  classes: string;
+  /** File id of the version for a dark page, when the logo has one. */
+  dark?: string;
 }
 
 const TONES = new Map([
@@ -18,40 +27,51 @@ const TONES = new Map([
   ["monochrome", "logo-exact-monochrome"],
 ]);
 
-/** Class names for every logo file, by file id. */
-export const getLogoClasses = cachedLoader(
+/** Every logo file by id: its class names and dark variant. */
+export const getLogos = cachedLoader(
   "logos",
-  async (): Promise<Map<string, string>> => {
+  async (): Promise<Map<string, Logo>> => {
     const files = await getPersonalDataDirectus().request<FileRow[]>("/files", {
       query: {
-        fields: "id,tags",
+        fields: "id,tags,dark_variant",
         filter: { folder: { name: { _eq: "Logos" } } },
         limit: -1,
       },
       retries: 1,
     });
     return new Map(
-      (files ?? []).map((file) => {
+      (files ?? []).map((file): [string, Logo] => {
+        if (file.dark_variant) {
+          return [file.id, { classes: "logo", dark: file.dark_variant }];
+        }
         const tags = Array.isArray(file.tags)
           ? file.tags.filter(isJsonString)
           : [];
         const tone = tags.flatMap((tag) => TONES.get(tag) ?? []);
-        return [file.id, ["logo", ...tone].join(" ")];
+        return [file.id, { classes: ["logo", ...tone].join(" ") }];
       }),
     );
   },
 );
 
+/** The `<img>` of a logo, inside a `<picture>` when it has a dark variant. */
+export function logoPicture(img: string, dark: string | undefined): string {
+  return dark
+    ? `<picture><source media="(prefers-color-scheme: dark)" srcset="/media/${dark}?width=64">${img}</picture>`
+    : img;
+}
+
 /**
  * Give logo images in rendered Markdown their classes, so a logo written as
  * `![](/media/<id>)` sits in the line like the ones on other pages.
  */
-export function markLogos(html: string, classes: Map<string, string>): string {
+export function markLogos(html: string, logos: Map<string, Logo>): string {
   return html.replace(/<img\b[^>]*>/g, (tag) => {
     const src = /\ssrc="\/media\/([0-9a-f-]{36})([^"]*)"/.exec(tag);
-    const names = src ? classes.get(src[1] ?? "") : undefined;
-    if (!src || !names) return tag;
+    const logo = src ? logos.get(src[1] ?? "") : undefined;
+    if (!src || !logo) return tag;
     const sized = src[2] ? src[0] : `${src[0].slice(0, -1)}?width=64"`;
-    return tag.replace(src[0], `${sized} class="${names}"`);
+    const img = tag.replace(src[0], `${sized} class="${logo.classes}"`);
+    return logoPicture(img, logo.dark);
   });
 }

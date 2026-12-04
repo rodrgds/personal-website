@@ -1,5 +1,5 @@
 ---
-import { getLogoClasses } from "../../lib/cms/logos";
+import { getLogos } from "../../lib/cms/logos";
 import { fileIdOf, mediaUrl } from "../../lib/cms/media";
 
 // A logo from Directus, sized to the line of text it sits in. Takes a file
@@ -10,17 +10,28 @@ export interface Props {
 
 const id = fileIdOf(Astro.props.id);
 // Only files tagged as logos render, so a screenshot never shows here.
-const classes = id ? (await getLogoClasses()).get(id) : undefined;
+const logo = id ? (await getLogos()).get(id) : undefined;
+const img = {
+  class: logo?.classes,
+  src: mediaUrl(id, { width: 64 }),
+  alt: "",
+  width: 20,
+  height: 20,
+  loading: "lazy",
+  decoding: "async",
+} as const;
 ---
 
-{id && classes && (
-  <img
-    class={classes}
-    src={mediaUrl(id, { width: 64 })}
-    alt=""
-    width="20"
-    height="20"
-    loading="lazy"
-    decoding="async"
-  />
-)}
+{id &&
+  logo &&
+  (logo.dark ? (
+    <picture>
+      <source
+        media="(prefers-color-scheme: dark)"
+        srcset={mediaUrl(logo.dark, { width: 64 })}
+      />
+      <img {...img} />
+    </picture>
+  ) : (
+    <img {...img} />
+  ))}
