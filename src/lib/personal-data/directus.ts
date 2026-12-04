@@ -157,10 +157,14 @@ export class PersonalDataDirectus {
           throw error;
         }
 
+        // A body cut off (a timeout mid-download) is a failed read, not an
+        // empty one, so it is retried like a server error.
+        if (!body) {
+          throw new DirectusError("Directus sent an unreadable body", 502);
+        }
         // SAFETY: T describes the requested collection, and Directus returns
-        // that collection's items for a well-formed read. A missing body
-        // yields undefined data rather than a failed request.
-        return body?.data as T;
+        // that collection's items for a well-formed read.
+        return body.data as T;
       } catch (error) {
         lastError = error instanceof Error ? error : new Error(String(error));
         if (
