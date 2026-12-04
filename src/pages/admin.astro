@@ -1,0 +1,67 @@
+---
+import BaseHead from "../components/common/BaseHead.astro";
+import Header from "../components/common/Header.astro";
+import Footer from "../components/common/Footer.astro";
+
+// Turns admin mode (src/lib/admin.ts) on or off for this browser. The
+// Directus address is what the edit links point at.
+const directus = process.env.DIRECTUS_URL ?? import.meta.env.DIRECTUS_URL ?? "";
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <BaseHead title="Admin" description="Edit links for this browser." />
+    <meta name="robots" content="noindex" />
+  </head>
+  <body>
+    <Header />
+    <main>
+      <p>
+        Admin mode adds links to each page that open it in
+        <a href={directus}>Directus</a>, plus one for a new post. It is kept in
+        this browser only.
+      </p>
+      <p>
+        <button type="button" id="admin-toggle" data-directus={directus}>
+          Turn on
+        </button>
+      </p>
+    </main>
+    <Footer />
+    <script>
+      const button = document.querySelector<HTMLButtonElement>("#admin-toggle");
+      const read = (): string | null => {
+        try {
+          return localStorage.getItem("admin");
+        } catch {
+          return null;
+        }
+      };
+      const label = (): void => {
+        if (button) button.textContent = read() ? "Turn off" : "Turn on";
+      };
+      button?.addEventListener("click", () => {
+        try {
+          if (read()) localStorage.removeItem("admin");
+          else localStorage.setItem("admin", button.dataset.directus ?? "");
+        } catch {
+          return;
+        }
+        window.location.reload();
+      });
+      label();
+    </script>
+    <style>
+      #admin-toggle {
+        padding: 0.35rem 0.9rem;
+        border: 1px solid var(--rule);
+        border-radius: 999px;
+        background: none;
+        color: inherit;
+        font: inherit;
+        cursor: pointer;
+      }
+    </style>
+  </body>
+</html>
