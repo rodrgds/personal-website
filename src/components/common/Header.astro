@@ -3,6 +3,9 @@
 // bar under it that slides to the next page's link through a view
 // transition (`nav-current` in BaseHead.astro). On the first home page of a
 // session the items come in one by one, after the page (src/pages/index.astro).
+// "search" opens the command menu (CommandMenu.astro), and joins that stagger.
+import CommandMenu from "./CommandMenu.astro";
+
 const LINKS = [
   ["/", "me"],
   ["/cv", "cv"],
@@ -29,9 +32,21 @@ const current = (href: string): boolean =>
         <a href={href}>{label}</a>
       )}
     </span>)}
+    <span class="item" style={`--n: ${LINKS.length}`}>
+      <button
+        type="button"
+        class="search"
+        data-cmdk-open
+        aria-haspopup="dialog"
+        aria-keyshortcuts="Meta+K Control+K /"
+      >
+        search<kbd class="cmdk-key" aria-hidden="true">⌘K</kbd>
+      </button>
+    </span>
   </nav>
   <hr />
 </header>
+<CommandMenu />
 
 <style>
   nav {
@@ -46,7 +61,8 @@ const current = (href: string): boolean =>
     content: "·";
     padding: 0 0.15em;
   }
-  nav a {
+  nav a,
+  .search {
     position: relative;
     margin: 0 0.25em;
     color: var(--muted);
@@ -58,6 +74,22 @@ const current = (href: string): boolean =>
   nav a[aria-current="page"] {
     color: var(--fg);
   }
+  .search {
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    cursor: pointer;
+    transition: color 150ms ease;
+  }
+  .search kbd {
+    display: none;
+    margin-left: 0.35em;
+    font: inherit;
+    font-size: 0.75em;
+    color: var(--muted);
+    opacity: 0.8;
+  }
   .bar {
     position: absolute;
     left: 0;
@@ -68,8 +100,12 @@ const current = (href: string): boolean =>
     view-transition-name: nav-current;
   }
   @media (hover: hover) and (pointer: fine) {
-    nav a:hover {
+    nav a:hover,
+    .search:hover {
       color: var(--fg);
+    }
+    .search kbd {
+      display: inline;
     }
   }
 </style>

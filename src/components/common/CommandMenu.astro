@@ -1,0 +1,266 @@
+---
+// The command menu: a search over the site's pages, CV, posts, /uses,
+// /faves and links, opened with Cmd+K, Ctrl+K, "/" or the header's
+// "search". Behaviour and the matcher are in src/lib/command-menu.ts.
+---
+
+<dialog class="cmdk" aria-label="Search the site" data-no-peek>
+  <div class="cmdk-box">
+    <div class="cmdk-field">
+      <input
+        type="text"
+        role="combobox"
+        aria-expanded="true"
+        aria-controls="cmdk-list"
+        aria-autocomplete="list"
+        aria-label="Search"
+        placeholder="Search pages, CV, writing, uses…"
+        autocomplete="off"
+        autocapitalize="off"
+        spellcheck="false"
+        enterkeyhint="go"
+      />
+      <kbd class="cmdk-hint">esc</kbd>
+    </div>
+    <div
+      class="cmdk-list"
+      id="cmdk-list"
+      role="listbox"
+      aria-label="Results"
+    ></div>
+    <p class="cmdk-status" role="status"></p>
+    <p class="cmdk-footer cmdk-hint" aria-hidden="true">
+      <span><kbd>↑</kbd><kbd>↓</kbd> move</span>
+      <span><kbd>↵</kbd> open</span>
+      <span><kbd>esc</kbd> close</span>
+    </p>
+  </div>
+</dialog>
+
+<script>
+  import "../../lib/command-menu";
+</script>
+
+<style is:global>
+  /* Near the top, like a palette; the box carries the paper and the
+     backdrop dims the page. Opens with a quick scale and fade, closes
+     faster with a fade. */
+  dialog.cmdk {
+    width: min(38rem, 100vw - 2rem);
+    max-width: none;
+    max-height: none;
+    margin: 12vh auto auto;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--fg);
+    overflow: visible;
+    opacity: 0;
+    scale: 0.97;
+    transition:
+      opacity 100ms ease-out,
+      scale 100ms ease-out,
+      overlay 100ms allow-discrete,
+      display 100ms allow-discrete;
+  }
+  dialog.cmdk[open] {
+    opacity: 1;
+    scale: 1;
+    transition:
+      opacity 150ms var(--ease-out),
+      scale 150ms var(--ease-out),
+      overlay 150ms allow-discrete,
+      display 150ms allow-discrete;
+    @starting-style {
+      opacity: 0;
+      scale: 0.97;
+    }
+  }
+  dialog.cmdk::backdrop {
+    background: light-dark(rgb(16 15 15 / 0.18), rgb(0 0 0 / 0.5));
+    opacity: 0;
+    transition:
+      opacity 100ms ease-out,
+      overlay 100ms allow-discrete,
+      display 100ms allow-discrete;
+  }
+  dialog.cmdk[open]::backdrop {
+    opacity: 1;
+    transition-duration: 150ms;
+    @starting-style {
+      opacity: 0;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    dialog.cmdk,
+    dialog.cmdk[open] {
+      scale: 1;
+      @starting-style {
+        scale: 1;
+      }
+    }
+  }
+  .cmdk-box {
+    display: flex;
+    flex-direction: column;
+    border: 1px solid var(--rule);
+    border-radius: 10px;
+    background: var(--bg);
+    box-shadow:
+      0 1px 2px rgb(0 0 0 / 0.04),
+      0 16px 48px -12px rgb(0 0 0 / 0.28);
+    overflow: hidden;
+  }
+  .cmdk-field {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0 1rem;
+    border-bottom: 1px solid var(--rule);
+  }
+  .cmdk-field input {
+    flex: 1;
+    min-width: 0;
+    padding: 0.9rem 0;
+    border: 0;
+    background: none;
+    color: var(--fg);
+    font: inherit;
+    font-size: 1.125rem;
+    outline: none;
+  }
+  .cmdk-field input::placeholder {
+    color: var(--muted);
+    opacity: 1;
+  }
+  .cmdk kbd {
+    font: inherit;
+    font-size: 0.75rem;
+    color: var(--muted);
+    padding: 0.05rem 0.35rem;
+    border: 1px solid var(--rule);
+    border-radius: 4px;
+  }
+  .cmdk-list {
+    max-height: min(26rem, 60dvh);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 0.25rem 0.5rem 0.5rem;
+    scroll-padding-block: 2rem 0.5rem;
+  }
+  .cmdk-list:empty {
+    display: none;
+  }
+  .cmdk-heading {
+    padding: 0.6rem 0.5rem 0.2rem;
+    font-size: 0.8rem;
+    color: var(--muted);
+  }
+  /* One row per result: the logo, the title over its subtitle, then the
+     kind and year on the right. The active row is shaded at once, with
+     a thin orange mark at its edge; nothing moves. */
+  .cmdk [role="option"] {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    padding: 0.4rem 0.5rem;
+    border-radius: 6px;
+    color: var(--fg);
+    text-decoration: none;
+    line-height: 1.35;
+    transition: none;
+    scroll-margin-block: 1.75rem 0.5rem;
+  }
+  .cmdk [role="option"][aria-selected="true"] {
+    background: color-mix(in srgb, var(--rule) 55%, transparent);
+  }
+  .cmdk [role="option"][aria-selected="true"]::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 0.55rem;
+    bottom: 0.55rem;
+    width: 2px;
+    border-radius: 2px;
+    background: var(--accent);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .cmdk [role="option"]:hover {
+      color: var(--fg);
+    }
+  }
+  .cmdk-logo {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+  .cmdk-logo img.logo {
+    width: 1.1rem;
+    height: 1.1rem;
+    margin: 0;
+    vertical-align: 0;
+  }
+  .cmdk-text {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .cmdk-title,
+  .cmdk-subtitle {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .cmdk-subtitle {
+    font-size: 0.85rem;
+    color: var(--muted);
+  }
+  .cmdk-meta,
+  .cmdk-out {
+    flex: none;
+    font-size: 0.8rem;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .cmdk mark {
+    background: none;
+    color: var(--accent);
+  }
+  .cmdk-status {
+    margin: 0;
+    padding: 0 1rem;
+    font-size: 0.9rem;
+    color: var(--muted);
+  }
+  .cmdk-status:not(:empty) {
+    padding-block: 1rem;
+  }
+  .cmdk-footer {
+    display: flex;
+    gap: 1rem;
+    margin: 0;
+    padding: 0.5rem 1rem;
+    border-top: 1px solid var(--rule);
+    font-size: 0.8rem;
+    color: var(--muted);
+  }
+  .cmdk-footer kbd + kbd {
+    margin-left: 0.15rem;
+  }
+  .cmdk-footer kbd {
+    margin-right: 0.3rem;
+  }
+  /* Key hints only where there is a keyboard to go with the pointer. */
+  @media not ((hover: hover) and (pointer: fine)) {
+    .cmdk-hint {
+      display: none;
+    }
+    dialog.cmdk {
+      margin-top: 0.75rem;
+    }
+  }
+</style>
