@@ -42,6 +42,7 @@ export const PUBLIC_TABLES: PublicTable[] = [
       ["name", "TEXT", "Company, project, school, course or award"],
       ["short", "TEXT", "Compact name"],
       ["tagline", "TEXT", "One line on a project"],
+      ["blurb", "TEXT", "A few words on a project, for the /cv list"],
       ["role", "TEXT", "Job title, role on a project, or degree"],
       ["area", "TEXT", "Field of study"],
       ["org", "TEXT", "Issuer of a certification or honor"],

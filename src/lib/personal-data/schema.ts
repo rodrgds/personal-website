@@ -663,6 +663,10 @@ export const PERSONAL_DATA_SCHEMA: CollectionDefinition[] = [
         note: "One line on what it is.",
         ...onlyFor("project"),
       }),
+      form(field("blurb", "string"), {
+        note: "A few words for the /cv list, like 'Open-source social media scheduler'.",
+        ...onlyFor("project"),
+      }),
       form(field("role", "string"), {
         width: "half",
         note: "Job title, degree, or your role on the project.",
@@ -778,6 +782,10 @@ export const PERSONAL_DATA_SCHEMA: CollectionDefinition[] = [
           width: "half",
           ...onlyFor("experience", "project"),
         },
+      ),
+      half(
+        field("hidden", "boolean", { required: true, defaultValue: false }),
+        "Left off the site and the public database for now.",
       ),
       half(tags("tags")),
       form(list("bullets"), {

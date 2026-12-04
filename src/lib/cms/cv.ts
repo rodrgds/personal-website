@@ -213,6 +213,7 @@ function groupCVRows(rows: CVEntryRow[]): CVEntriesByKind {
 const getCVRows = cachedLoader("cv_entries", () =>
   getPersonalDataDirectus().readAll<CVEntryRow>("cv_entries", {
     fields: ["*"],
+    filter: { hidden: { _neq: true } },
     limit: 500,
   }),
 );

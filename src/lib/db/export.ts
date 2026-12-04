@@ -19,7 +19,30 @@ import { PUBLIC_TABLES, VIEWS, type PublicTable } from "./schema";
 
 type Row = Record<string, SqlValue>;
 
+// A few reads at a time: all of them at once slowed Directus past the
+// client's timeout on the large collections.
+const MAX_READS = 4;
+let reading = 0;
+const queued: Array<() => void> = [];
+
 async function readAll(
+  collection: string,
+  fields: string[],
+  filter?: JsonObject,
+): Promise<JsonObject[]> {
+  // A finished read hands its slot straight to the next one waiting.
+  if (reading < MAX_READS) reading += 1;
+  else await new Promise<void>((resolve) => queued.push(resolve));
+  try {
+    return await readNow(collection, fields, filter);
+  } finally {
+    const next = queued.shift();
+    if (next) next();
+    else reading -= 1;
+  }
+}
+
+function readNow(
   collection: string,
   fields: string[],
   filter?: JsonObject,
@@ -118,7 +141,7 @@ async function loadRows(): Promise<Record<string, Row[]>> {
   ] = await Promise.all([
     readAll("posts", ["*"], { status: { _eq: "published" } }),
     readAll("pages", ["*"]),
-    readAll("cv_entries", ["*"]),
+    readAll("cv_entries", ["*"], { hidden: { _neq: true } }),
     readAll("faves", ["*"]),
     readAll("uses", ["*"]),
     readAll("socials", ["*"]),
@@ -396,6 +419,7 @@ async function loadRows(): Promise<Record<string, Row[]>> {
       name: text(row.name),
       short: text(row.short),
       tagline: text(row.tagline),
+      blurb: text(row.blurb),
       role: text(row.role),
       area: text(row.area),
       org: text(row.org),
