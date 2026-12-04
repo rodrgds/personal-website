@@ -10,13 +10,14 @@ import {
   getCVCollectionsData,
   getCVRelatedItems,
 } from "../../cv/data";
-import { getLogoClasses, markLogos } from "../../lib/cms/logos";
+import { getLogos, markLogos } from "../../lib/cms/logos";
+import { fileIdOf, imageSrc, mediaUrl } from "../../lib/cms/media";
+import { getCVRows } from "../../cv/list";
 import { renderMarkdown } from "../../lib/cms/markdown";
 import {
   formatTimelineDuration,
   getTimelineEntries,
   type TimelineCategory,
-  type TimelineEntry,
 } from "../../cv/timeline";
 
 type Collection =
@@ -32,18 +33,21 @@ const COLLECTION = {
 } satisfies Record<TimelineCategory, Collection>;
 
 const data = await getCVCollectionsData();
-// Newest first, the order /cv lists them in.
-const entries = getTimelineEntries(data).reverse();
-const index = entries.findIndex((other) => other.slug === Astro.params.slug);
-if (index < 0) return Astro.rewrite("/404");
-const entry: TimelineEntry = entries[index];
-const newer = entries[index - 1];
-const older = entries[index + 1];
+const entry = getTimelineEntries(data).find(
+  (other) => other.slug === Astro.params.slug,
+);
+if (!entry) return Astro.rewrite("/404");
+// Newer and older entries in the order /cv lists them.
+const list = await getCVRows();
+const position = list.findIndex((row) => row.id === entry.slug);
+const newer = position > 0 ? list[position - 1] : undefined;
+const older = position >= 0 ? list[position + 1] : undefined;
 const source = data[COLLECTION[entry.category]].find(
   (other) => other.id === entry.slug,
 );
 if (!source) return Astro.rewrite("/404");
-const html = markLogos(renderMarkdown(source.body), await getLogoClasses());
+const logos = await getLogos();
+const html = markLogos(renderMarkdown(source.body), logos);
 const item = source.data;
 
 /** One flag in the SYNOPSIS: `--name value`, optionally linked. */
@@ -179,6 +183,24 @@ const related = getCVRelatedItems(data, entry.slug, item.related).flatMap(
   },
 );
 const description = entry.summary ?? summary;
+// The picture link previews and shared links show: a project's cover, the
+// entry's image, or the first picture in its text.
+const image =
+  imageSrc("cover" in item ? item.cover : undefined, 640) ??
+  imageSrc(item.image, 640) ??
+  [...html.matchAll(/<img\b[^>]*>/g)]
+    .map(([tag]) => tag)
+    // Logos (class "logo", with or without more classes) are not pictures.
+    .filter((tag) => !/\bclass="[^"]*\blogo\b/.test(tag))
+    .map((tag) => /\bsrc="([^"]+)"/.exec(tag)?.[1])
+    .find(Boolean)
+    ?.replace(/^(\/media\/[^?]+)$/, "$1?width=640");
+// Without a picture, link previews show the entry's logo.
+const logoId = fileIdOf(item.logo);
+const logoClass = logoId ? logos.get(logoId)?.classes : undefined;
+const logoSrc = mediaUrl(logoId, { width: 64 });
+const icon =
+  logoSrc && logoClass ? { src: logoSrc, classes: logoClass } : undefined;
 ---
 
 <!doctype html>
@@ -187,7 +209,32 @@ const description = entry.summary ?? summary;
     <BaseHead
       title={`${entry.title} | Rodrigo Dias`}
       description={description}
+      image={image}
+      icon={icon}
+      edit={[["entry", `cv_entries/${entry.slug}`]]}
     />
+    <script
+      is:inline
+      define:vars={{
+        newerPath: newer && `/cv/${newer.id}`,
+        olderPath: older && `/cv/${older.id}`,
+      }}
+    >
+      // Which way the entries slide (BaseHead.astro): coming from the older
+      // entry is a step towards newer ones, and the other way round. Runs
+      // in the head so it is listening before the page is first shown.
+      window.addEventListener("pagereveal", function (event) {
+        var from =
+          window.navigation &&
+          navigation.activation &&
+          navigation.activation.from &&
+          navigation.activation.from.url;
+        if (!event.viewTransition || !from) return;
+        var path = new URL(from).pathname;
+        if (path === olderPath) event.viewTransition.types.add("to-newer");
+        if (path === newerPath) event.viewTransition.types.add("to-older");
+      });
+    </script>
   </head>
   <body>
     <Header />
@@ -223,7 +270,7 @@ const description = entry.summary ?? summary;
 
       {demoVideo && <p><a href={demoVideo}>Watch the walkthrough</a></p>}
 
-      <article set:html={html} />
+      <article data-zoom set:html={html} />
 
       {tags.length > 0 && <p><small>{tags.join(", ")}</small></p>}
 
@@ -241,11 +288,148 @@ const description = entry.summary ?? summary;
       )}
 
       <p>
-        {newer && <a href={newer.href} rel="prev">&larr; {newer.title}</a>}
+        {newer && <a href={`/cv/${newer.id}`}>&larr; {newer.title}</a>}
         {newer && older && " · "}
-        {older && <a href={older.href} rel="next">{older.title} &rarr;</a>}
+        {older && <a href={`/cv/${older.id}`}>{older.title} &rarr;</a>}
       </p>
     </main>
+    {newer && <a
+      class="side newer"
+      href={`/cv/${newer.id}`}
+      rel="prev"
+      data-no-peek
+      aria-label={`Newer: ${newer.title}`}
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M15 5l-7 7 7 7"></path>
+      </svg>
+      <span>{newer.title}</span>
+    </a>}
+    {older && <a
+      class="side older"
+      href={`/cv/${older.id}`}
+      rel="next"
+      data-no-peek
+      aria-label={`Older: ${older.title}`}
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M9 5l7 7-7 7"></path>
+      </svg>
+      <span>{older.title}</span>
+    </a>}
     <Footer />
+    <script>
+      import "../../lib/cv-flip";
+    </script>
+    <script
+      type="speculationrules"
+      is:inline
+      set:html={JSON.stringify({
+        prefetch: [
+          {
+            urls: [newer, older].flatMap((row) =>
+              row ? [`/cv/${row.id}`] : [],
+            ),
+            eagerness: "immediate",
+          },
+        ],
+      })}
+    />
+    <style>
+      /* The column slides between entries (BaseHead.astro). */
+      main {
+        view-transition-name: entry;
+      }
+      /* Newer and older entries at the middle of each side of the screen,
+         where there is room beside the column; the links under the page
+         do the job on narrower screens. */
+      .side {
+        display: none;
+      }
+      @media (min-width: 64rem) {
+        .side {
+          position: fixed;
+          top: 50%;
+          display: grid;
+          place-items: center;
+          width: 2.75rem;
+          height: 2.75rem;
+          margin-top: -1.375rem;
+          border: 1px solid var(--rule);
+          border-radius: 50%;
+          background: var(--bg);
+          color: var(--muted);
+          text-decoration: none;
+          transition:
+            color 150ms ease,
+            border-color 150ms ease,
+            transform 160ms var(--ease-out);
+        }
+        .newer {
+          left: max(1rem, calc(50% - 22rem - 5rem));
+        }
+        .older {
+          right: max(1rem, calc(50% - 22rem - 5rem));
+        }
+        .side svg {
+          width: 1.25rem;
+          height: 1.25rem;
+          fill: none;
+          stroke: currentColor;
+          stroke-width: 1.75;
+          stroke-linecap: round;
+          stroke-linejoin: round;
+        }
+        .side:active {
+          transform: scale(0.94);
+        }
+        /* The entry's name, outside the arrow while it is hovered, where
+           the screen is wide enough to keep it off the text. */
+        .side span {
+          display: none;
+          position: absolute;
+          top: 50%;
+          width: max-content;
+          max-width: 12rem;
+          font-size: 0.85rem;
+          line-height: 1.3;
+          color: var(--fg);
+          opacity: 0;
+          translate: 0 -50%;
+          pointer-events: none;
+          transition:
+            opacity 150ms ease,
+            translate 200ms var(--ease-out);
+        }
+        .newer span {
+          right: calc(100% + 0.6rem);
+          text-align: right;
+          translate: 0.4rem -50%;
+        }
+        .older span {
+          left: calc(100% + 0.6rem);
+          translate: -0.4rem -50%;
+        }
+        @media (min-width: 84rem) {
+          .side span {
+            display: block;
+          }
+        }
+        .side:focus-visible span {
+          opacity: 1;
+          translate: 0 -50%;
+        }
+        @media (hover: hover) and (pointer: fine) {
+          .side:hover {
+            color: var(--accent);
+            border-color: currentColor;
+          }
+          .side:hover span {
+            opacity: 1;
+            translate: 0 -50%;
+          }
+        }
+      }
+    </style>
   </body>
 </html>

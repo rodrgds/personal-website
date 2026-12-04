@@ -3,60 +3,18 @@ import BaseHead from "../components/common/BaseHead.astro";
 import Footer from "../components/common/Footer.astro";
 import Header from "../components/common/Header.astro";
 import MediaLogo from "../components/common/MediaLogo.astro";
-import { cvProfiles } from "../cv/profiles";
-import { queryPublicDatabase, textOf } from "../lib/db/server";
+import { cvEnd, getCVRows, monthName } from "../cv/list";
 
-// The page is this query over the public database (src/lib/db), grouped by section.
-const SQL = `SELECT
-  CASE kind
-    WHEN 'experience' THEN 'Work'
-    WHEN 'project' THEN iif(category = 'university', 'University projects', 'Projects')
-    WHEN 'education' THEN 'Education'
-    WHEN 'honor' THEN 'Awards'
-    ELSE 'Courses and certifications'
-  END AS section,
-  id,
-  iif(kind = 'experience', role, name) AS title,
-  CASE kind
-    WHEN 'experience' THEN name
-    WHEN 'project' THEN coalesce(role, iif(category = 'university', 'University project', 'Personal project'))
-    WHEN 'education' THEN role || ' in ' || area
-    ELSE org
-  END AS subtitle,
-  start_date,
-  iif(kind IN ('honor', 'certification'), NULL, coalesce(end_date, 'now')) AS end_date,
-  logo_url
-FROM cv
-ORDER BY
-  CASE kind
-    WHEN 'experience' THEN 1
-    WHEN 'project' THEN iif(category = 'university', 3, 2)
-    WHEN 'education' THEN 4
-    WHEN 'honor' THEN 5
-    ELSE 6
-  END,
-  start_date DESC`;
-
-const rows = (await queryPublicDatabase(SQL)).map((row) => ({
-  section: textOf(row.section) ?? "",
-  id: textOf(row.id) ?? "",
-  title: textOf(row.title) ?? "",
-  subtitle: textOf(row.subtitle),
-  startDate: textOf(row.start_date) ?? "",
-  endDate: textOf(row.end_date),
-  logo: textOf(row.logo_url),
-}));
-const sections = [...new Set(rows.map((row) => row.section))].map(
-  (section) => ({
-    section,
-    rows: rows.filter((row) => row.section === section),
+// The page is one query over the public database (src/cv/list.ts): every
+// entry under the year it started, newest first. Featured entries are
+// marked and ongoing ones end in "present" (src/lib/notes.ts draws both).
+const rows = await getCVRows();
+const years = [...new Set(rows.map((row) => row.startDate.slice(0, 4)))].map(
+  (year) => ({
+    year,
+    rows: rows.filter((row) => row.startDate.startsWith(year)),
   }),
 );
-
-const profileDownloads = Object.entries(cvProfiles).map(([slug, profile]) => ({
-  slug,
-  label: profile.label.replace("Rodrigo Dias - ", ""),
-}));
 ---
 
 <!doctype html>
@@ -64,7 +22,8 @@ const profileDownloads = Object.entries(cvProfiles).map(([slug, profile]) => ({
   <head>
     <BaseHead
       title="CV | Rodrigo Dias"
-      description="My work, projects, education, awards, and courses."
+      description="My work, projects, education, awards, and courses, year by year."
+      edit={[["cv", "cv_entries"]]}
     />
     <script is:inline>
       // The old list view linked entries as /cv?view=list#project-openpost.
@@ -79,35 +38,125 @@ const profileDownloads = Object.entries(cvProfiles).map(([slug, profile]) => ({
   </head>
   <body>
     <Header />
-    <main>
-      <h1>CV</h1>
-      <p>
-        PDF:
-        {profileDownloads.map((profile, index) => (
-          <>
-            {index > 0 && " · "}<a href={`/cv/${profile.slug}.pdf`}
-              >{profile.label}</a
-            >
-          </>
-        ))}
-      </p>
-      {sections.map(({ section, rows }) => <section
-        id={section.toLowerCase().replace(/\W+/g, "-")}
-      >
-        <h2>{section}</h2>
+    <main data-no-peek>
+      <h1 class="visually-hidden">CV</h1>
+      {years.map(({ year, rows }) => <section id={year}>
+        <h2>{year}</h2>
         <ul>
           {rows.map((row) => <li>
-            <MediaLogo id={row.logo} /><a href={`/cv/${row.id}`}>{row.title}</a
-            >{row.subtitle && <>, {row.subtitle}</>}
-            <small
-              >({row.endDate
-                ? `${row.startDate} to ${row.endDate}`
-                : row.startDate})</small
-            >
+            <a class="row" href={`/cv/${row.id}`}>
+              <span>
+                <MediaLogo id={row.logo} /><b class="title">{row.title}</b
+                >{row.featured && <span class="star" title="One I am proud of"
+                  ><span aria-hidden="true">✦</span
+                  ><span class="visually-hidden">(featured)</span></span
+                >}{row.subtitle && <>, {row.subtitle}</>}
+                <br />
+                <small
+                  >{row.kind},
+                  {monthName(row.startDate)}{cvEnd(row) && " to "}{cvEnd(
+                    row,
+                  ) === "present" ? (
+                    <span data-note="underline">present</span>
+                  ) : (
+                    cvEnd(row)
+                  )}</small
+                >
+              </span>
+              <span class="more" aria-hidden="true">more →</span>
+            </a>
           </li>)}
         </ul>
       </section>)}
     </main>
     <Footer />
+    <style>
+      /* The year in a narrow column on the left, staying in view while its
+         entries scroll past. */
+      section {
+        display: grid;
+        grid-template-columns: 4.5rem minmax(0, 1fr);
+        border-top: 1px solid var(--rule);
+        padding-top: 0.75rem;
+        margin-top: 0.75rem;
+      }
+      /* The header's rule already sits above the first year. */
+      section:first-of-type {
+        border-top: 0;
+      }
+      h2 {
+        margin: 0;
+        align-self: start;
+        position: sticky;
+        top: 0.5rem;
+        font-size: 1.1rem;
+        color: var(--muted);
+      }
+      ul {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+      li + li {
+        margin-top: 0.15rem;
+      }
+      small {
+        color: var(--muted);
+      }
+      .star {
+        margin-left: 0.3em;
+        color: var(--accent);
+        font-size: 0.8em;
+      }
+      /* Each entry is a card that opens its page here (not the company's
+         site). Under a pointer the other entries step back, as the home's
+         writing list does, and the card shows where it leads. */
+      .row {
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+        margin: 0 -0.75rem;
+        padding: 0.45rem 0.75rem;
+        border-radius: 0.6rem;
+        text-decoration: none;
+        transition:
+          opacity 140ms ease,
+          background-color 140ms ease;
+      }
+      .row > span:first-child {
+        flex: 1;
+        min-width: 0;
+      }
+      .title {
+        font-weight: 400;
+      }
+      .more {
+        flex: none;
+        color: var(--muted);
+        font-size: 0.85rem;
+        opacity: 0;
+        transform: translateX(-4px);
+        transition:
+          opacity 140ms ease,
+          transform 200ms var(--ease-out);
+      }
+      @media (hover: hover) and (pointer: fine) {
+        main:has(.row:hover) .row:not(:hover) {
+          opacity: 0.35;
+        }
+        .row:hover {
+          background: color-mix(in oklab, var(--rule) 40%, transparent);
+          color: inherit;
+        }
+        .row:hover .more {
+          opacity: 1;
+          transform: none;
+        }
+      }
+      .row:focus-visible .more {
+        opacity: 1;
+        transform: none;
+      }
+    </style>
   </body>
 </html>
