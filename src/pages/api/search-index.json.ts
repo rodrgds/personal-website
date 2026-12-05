@@ -6,6 +6,7 @@
 import type { APIRoute } from "astro";
 
 import { getCVRows } from "../../cv/list";
+import { anchorOf } from "../../lib/anchor";
 import { cachedLoader, getPosts, getSocials } from "../../lib/cms/content";
 import { getLogos } from "../../lib/cms/logos";
 import { fileIdOf, mediaUrl } from "../../lib/cms/media";
@@ -157,7 +158,7 @@ const buildIndex = cachedLoader("search-index", async () => {
       subtitle: textOf(row.description) ?? undefined,
       meta: textOf(row.subsection) ?? textOf(row.section) ?? undefined,
       keywords: textOf(row.section) ?? undefined,
-      url: textFragment("/uses", name),
+      url: `/uses#${anchorOf(name)}`,
       ...logoOf(textOf(row.logo_url)),
     });
   }

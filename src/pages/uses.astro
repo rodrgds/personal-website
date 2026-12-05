@@ -97,6 +97,23 @@ const columns = [sections.slice(0, 1), sections.slice(1)];
       </div>
     </main>
     <Footer />
+    <script>
+      // An item picked in the command menu (/uses#<its anchor>) is
+      // scrolled to when it is off screen and highlighted.
+      import { markTarget } from "../lib/notes";
+
+      const mark = (): void => {
+        const anchor = decodeURIComponent(window.location.hash.slice(1));
+        if (!anchor) return;
+        const name = document.querySelector(
+          `[data-anchor="${CSS.escape(anchor)}"] > :is(a, strong)`,
+        );
+        if (name instanceof HTMLElement) markTarget(name);
+      };
+      if (document.readyState === "complete") mark();
+      else window.addEventListener("load", mark, { once: true });
+      window.addEventListener("hashchange", mark);
+    </script>
     <style>
       /* Apps on the left, services and the rest on the right, reaching
          past the text column; one column on narrow screens. */

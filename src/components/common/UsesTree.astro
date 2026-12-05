@@ -1,4 +1,5 @@
 ---
+import { anchorOf } from "../../lib/anchor";
 import MediaLogo from "./MediaLogo.astro";
 
 // One level of the /uses tree; nested levels render through Astro.self.
@@ -33,7 +34,7 @@ const places = nodes.map((_, index) =>
     class="cascade"
     style={`--r: ${places[index]}`}
   >
-    <span class="node">
+    <span class="node" data-anchor={anchorOf(node.name)}>
       <MediaLogo id={node.logo} loading="eager" />{node.url ? (
         <a href={node.url}>{node.name}</a>
       ) : (
@@ -50,6 +51,12 @@ const places = nodes.map((_, index) =>
 </ul>
 
 <style>
+  /* Positioned, so the name sits over the mark when the command menu
+     points here (markTarget in src/lib/notes.ts). */
+  .node > a,
+  .node > strong {
+    position: relative;
+  }
   /* Tree lines: each item draws its elbow, and every item but the last
      carries the trunk down to its next sibling. */
   .tree {
