@@ -40,7 +40,7 @@ gate; `verify-full` additionally runs the secret-dependent production build.
 
 There is no test framework or code linter configured. Here, `lint` means the
 existing formatting and Astro diagnostics; do not claim or add a fake test suite.
-The CV PDF (/cv.pdf) renders on request (src/pages/cv.pdf.ts), so the server, not only the build, needs Typst and the fonts in src/cv/fonts.
+The CV PDFs (/cv.pdf, and the one-page /resume.pdf) render on request (src/cv/pdf.ts), so the server, not only the build, needs Typst and the fonts in src/cv/fonts.
 
 ## Default task workflow
 
@@ -189,8 +189,14 @@ fonts: add static files only. The PDF route puts the home page photo
 `src/pages/favicon.png.ts`, is cut round from the same photo) next to the `.typ`; the
 `.typ` download has no photo, and a profile can turn it off with
 `photo: false`. Entry logos go next to it too (the `Logos` folder files, as
-PNG; `white` and `monochrome` ones turned black by Directus, as the site's CSS does). The default
-profile lists only projects marked Featured.
+PNG; `white` and `monochrome` ones turned black by Directus, as the site's CSS does).
+`src/cv/profiles.ts` picks each PDF's entries and their order (strongest
+first, not newest), and PDF-only bullets in `overrides`; a new entry shows
+on a PDF only once listed there. /resume.pdf has no photo or logos, for
+applicant tracking systems, and must stay one page. Check text order with
+`pdftotext` after layout changes: an entry's head is one font size, since
+poppler splits lines of different sizes into separate blocks and reorders
+them.
 `src/cv/data.ts` maps `cv_entries` rows back to the per-kind CV types. The PDF's Skills lines are the `cv_skills`
 collection (a label and its items, in dragged order). The Typst template is
 a `String.raw` string: write non-ASCII in it as Typst escapes (`\u{00B7}`),

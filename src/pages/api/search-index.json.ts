@@ -82,6 +82,13 @@ const ACTIONS: SearchEntry[] = [
   },
   {
     group: "Links",
+    title: "Resume as PDF",
+    subtitle: "The CV on one page",
+    keywords: "cv",
+    url: "/resume.pdf",
+  },
+  {
+    group: "Links",
     title: "RSS feed",
     subtitle: "Every new post",
     keywords: "feed subscribe",

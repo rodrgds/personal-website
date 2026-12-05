@@ -191,6 +191,8 @@ export interface ResolvedCV {
   skills: CVSkillGroup[];
   education: CVEducation[];
   experience: CVExperience[];
+  /** Experience entries the profile shows apart, as Leadership & Activities. */
+  leadership: CVExperience[];
   projects: CVProject[];
   certifications: CVCertification[];
   honors: CVHonor[];
@@ -199,6 +201,8 @@ export interface ResolvedCV {
 export type CVSectionKey =
   | "education"
   | "experience"
+  | "leadership"
   | "projects"
   | "honors"
+  | "certifications"
   | "skills";

@@ -1,5 +1,6 @@
 import { getCVEntriesByKind, getCVSkills } from "../lib/cms/cv";
 import type {
+  ExperienceData,
   CVCollectionEntry,
   CVCollectionsData,
   CVCertification,
@@ -169,55 +170,29 @@ function filterByInclude<T>(
     .filter(Boolean) as CVCollectionEntry<T>[];
 }
 
-function applySortStrategy<
-  T extends { startDate?: string; issueDate?: string; date?: string },
->(
-  entries: CVCollectionEntry<T>[],
-  strategy?: "date-desc" | "alphabetical",
-): CVCollectionEntry<T>[] {
-  if (strategy === "alphabetical") {
-    return [...entries].sort((a, b) => a.id.localeCompare(b.id));
-  }
-
-  if (strategy === "date-desc") {
-    return [...entries].sort((a, b) => {
-      const dateA = a.data.startDate ?? a.data.issueDate ?? a.data.date ?? "";
-      const dateB = b.data.startDate ?? b.data.issueDate ?? b.data.date ?? "";
-      return dateB.localeCompare(dateA) || a.id.localeCompare(b.id);
-    });
-  }
-
-  return entries;
-}
-
 export function resolveCVProfile(
   data: CVCollectionsData,
   profile: CVProfile,
 ): ResolvedCV {
-  const { include, sortStrategy, overrides, featuredProjectsOnly } = profile;
+  const { include, overrides } = profile;
 
-  let experienceEntries = filterByInclude(data.experience, include?.experience);
-  let projectEntries = filterByInclude(data.projects, include?.projects);
-  if (featuredProjectsOnly) {
-    projectEntries = projectEntries.filter((entry) => entry.data.featured);
-  }
-  let educationEntries = filterByInclude(data.education, include?.education);
-  let certificationEntries = filterByInclude(
+  // A profile's list picks a section's entries in its order, so a CV can lead
+  // with its strongest work; without one, every entry shows, newest first.
+  const experienceEntries = filterByInclude(
+    data.experience,
+    include?.experience,
+  );
+  const leadershipEntries = filterByInclude(
+    data.experience,
+    include?.leadership ?? [],
+  );
+  const projectEntries = filterByInclude(data.projects, include?.projects);
+  const educationEntries = filterByInclude(data.education, include?.education);
+  const certificationEntries = filterByInclude(
     data.certifications,
     include?.certifications,
   );
-  let honorEntries = filterByInclude(data.honors, include?.honors);
-
-  if (sortStrategy) {
-    experienceEntries = applySortStrategy(experienceEntries, sortStrategy);
-    projectEntries = applySortStrategy(projectEntries, sortStrategy);
-    educationEntries = applySortStrategy(educationEntries, sortStrategy);
-    certificationEntries = applySortStrategy(
-      certificationEntries,
-      sortStrategy,
-    );
-    honorEntries = applySortStrategy(honorEntries, sortStrategy);
-  }
+  const honorEntries = filterByInclude(data.honors, include?.honors);
 
   const education: CVEducation[] = educationEntries.map(
     ({ id, data: item }) => ({
@@ -236,22 +211,25 @@ export function resolveCVProfile(
     }),
   );
 
-  const experience: CVExperience[] = experienceEntries.map(
-    ({ id, data: item }) => ({
-      slug: id,
-      logo: item.logo,
-      company: item.company,
-      role: item.role,
-      type: item.type,
-      location: item.location,
-      startDate: item.startDate,
-      endDate: item.endDate,
-      url: item.url,
-      tags: item.tags,
-      bullets: resolveBullets(`experience/${id}`, item.bullets, overrides),
-      related: getCVRelatedItems(data, id, item.related),
-    }),
-  );
+  const toExperience = ({
+    id,
+    data: item,
+  }: CVCollectionEntry<ExperienceData>): CVExperience => ({
+    slug: id,
+    logo: item.logo,
+    company: item.company,
+    role: item.role,
+    type: item.type,
+    location: item.location,
+    startDate: item.startDate,
+    endDate: item.endDate,
+    url: item.url,
+    tags: item.tags,
+    bullets: resolveBullets(`experience/${id}`, item.bullets, overrides),
+    related: getCVRelatedItems(data, id, item.related),
+  });
+  const experience = experienceEntries.map(toExperience);
+  const leadership = leadershipEntries.map(toExperience);
 
   const projects: CVProject[] = projectEntries.map(({ id, data: item }) => ({
     slug: id,
@@ -293,6 +271,7 @@ export function resolveCVProfile(
     skills: data.skills,
     education,
     experience,
+    leadership,
     projects,
     certifications,
     honors,

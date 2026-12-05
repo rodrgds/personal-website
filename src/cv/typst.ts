@@ -31,10 +31,6 @@ function normalizeLinkValue(link: string): string {
   return link.replace(/^https?:\/\//, "").replace(/\/$/, "");
 }
 
-function formatLinkDisplay(link: string): string {
-  return normalizeLinkValue(link).replace(/([/.?&=#_-])/g, "$1​");
-}
-
 /** A project's site as a short label: the host alone when the path is long
  * (a store listing, say). */
 function siteLabel(url: string): string {
@@ -139,36 +135,38 @@ ${bulletList(entry.bullets)}
 
 function buildHonorsSection(
   honors: ResolvedCV["honors"],
-  certifications: ResolvedCV["certifications"],
   title = "Honors & Awards",
 ): string {
-  if (honors.length === 0 && certifications.length === 0) return "";
-
-  const honorLines = honors.map(
+  if (honors.length === 0) return "";
+  const lines = honors.map(
     (honor) =>
       honor.bullets[0] ??
-      `${honor.title} - ${honor.issuer} (${formatCVDate(honor.date)})`,
+      `${honor.title}, ${honor.issuer} (${formatCVDate(honor.date)})`,
   );
-  const certificationLine = certifications
-    .map(
-      (certification) =>
-        certification.bullets[0] ??
-        `${certification.name} (${formatCVDate(certification.issueDate)})`,
-    )
-    .join("; ");
-
-  return `== ${title}\n\n#indented[\n${bulletList(
-    certificationLine ? [...honorLines, certificationLine] : honorLines,
-  )}\n]`;
+  return `== ${title}\n\n#indented[\n${bulletList(lines)}\n]`;
 }
 
+function buildCertificationsSection(
+  certifications: ResolvedCV["certifications"],
+  title = "Certifications",
+): string {
+  if (certifications.length === 0) return "";
+  const lines = certifications.map(
+    (certification) =>
+      `${certification.name} (${formatCVDate(certification.issueDate)})`,
+  );
+  return `== ${title}\n\n#indented[\n${bulletList(lines)}\n]`;
+}
+
+/** Each group is one line, its label then its items, so a parser reads them
+ * together (a two-column table came out as all labels, then all items). */
 function buildSkillsSection(skills: CVSkillGroup[], title = "Skills"): string {
   if (skills.length === 0) return "";
-  const cells = skills.map(
+  const lines = skills.map(
     (group) =>
-      `  strong[${escapeTypstContent(group.label)}], [${escapeTypstContent(group.items.join(", "))}],`,
+      `#strong[${escapeTypstContent(group.label)}:] ${escapeTypstContent(group.items.join(", "))}`,
   );
-  return `== ${title}\n\n#skills(\n${cells.join("\n")}\n)`;
+  return `== ${title}\n\n#indented[\n${lines.join("\n\n")}\n]`;
 }
 
 // Icons from Lucide (ISC licence), the set the site uses (lucide-astro),
@@ -210,6 +208,7 @@ ${ICON_DICTIONARY}
 
 #let resume(
   author: "",
+  title: "",
   role: "",
   pronouns: "",
   location: "",
@@ -226,22 +225,22 @@ ${ICON_DICTIONARY}
   lang: "en",
   body,
 ) = {
-  set document(author: author, title: author + " - CV")
-  set page(paper: paper, margin: (x: 16mm, top: 14mm, bottom: 14mm))
-  set text(font: cv-fonts.body, size: 9.5pt, fill: ink, lang: lang)
-  set par(leading: 0.6em, spacing: 0.6em)
+  set document(author: author, title: title)
+  set page(paper: paper, margin: (x: 15mm, top: 12mm, bottom: 12mm))
+  set text(font: cv-fonts.body, size: 10pt, fill: ink, lang: lang)
+  set par(leading: 0.55em, spacing: 0.55em)
   set strong(delta: 200)
   set list(
     marker: text(fill: faint)[\u{2022}],
     indent: 0pt,
     body-indent: 0.55em,
-    spacing: 0.5em,
+    spacing: 0.42em,
   )
-  show list: set block(above: 0.6em)
+  show list: set block(above: 0.5em)
   show link: set text(fill: accent-color)
 
   show heading.where(level: 2): it => block(
-    above: 1.7em,
+    above: 1.4em,
     below: 0.1em,
     sticky: true,
     grid(
@@ -261,12 +260,12 @@ ${ICON_DICTIONARY}
   ).filter(entry => entry != none)
 
   let intro = {
-    block(below: 12pt, text(font: cv-fonts.heading, size: 38pt, tracking: -0.01em, author))
-    block(below: 9pt, text(size: 11.5pt, {
+    block(below: 12pt, text(font: cv-fonts.heading, size: 30pt, tracking: -0.01em, author))
+    block(below: 8pt, text(size: 11.5pt, {
       (role, location).filter(part => part != "").join(dot)
       if pronouns != "" { text(fill: muted)[#dot#pronouns] }
     }))
-    text(size: 8.75pt, contacts.join(h(1.1em)))
+    text(size: 9pt, contacts.join(h(1.1em)))
   }
 
   if photo == none {
@@ -291,36 +290,40 @@ ${ICON_DICTIONARY}
   body
 }
 
-#let small(value) = text(size: 8.5pt, fill: muted, number-width: "tabular", value)
+#let small(value) = text(size: 10pt, fill: muted, number-width: "tabular", value)
 
 // One entry: its logo, then a head of two lines (title and what sits right
-// of it, subtitle and its aside) and the bullets below.
-#let entry(logo, title, right, subtitle, aside, body) = block(
-  above: 1.25em,
-  below: 0pt,
-  grid(
-    columns: (14pt, 1fr),
-    column-gutter: 9pt, // 23pt in all, as in indented() below
-    if logo != none {
-      box(width: 14pt, height: 14pt, image(logo, width: 100%, height: 100%, fit: "contain"))
-    },
-    {
-      block(below: 0pt, breakable: false, sticky: true, {
-        set par(leading: 0.5em)
-        text(size: 10.5pt, strong(title))
+// of it, subtitle and its aside) and the bullets below. An entry is never
+// split across pages.
+#let entry(logo, title, right, subtitle, aside, body) = {
+  let content = {
+    block(below: 0pt, {
+      set par(leading: 0.5em)
+      text(size: 10pt, strong(title))
+      h(1fr)
+      right
+      if subtitle != none or aside != none {
+        linebreak()
+        subtitle
         h(1fr)
-        right
-        if subtitle != none or aside != none {
-          linebreak()
-          subtitle
-          h(1fr)
-          if aside != none { small(aside) }
-        }
-      })
-      body
-    },
-  ),
-)
+        if aside != none { small(aside) }
+      }
+    })
+    body
+  }
+  block(above: 1.05em, below: 0pt, breakable: false, if show-logos {
+    grid(
+      columns: (14pt, 1fr),
+      column-gutter: 9pt, // 23pt in all, as in indented() below
+      if logo != none {
+        box(width: 14pt, height: 14pt, image(logo, width: 100%, height: 100%, fit: "contain"))
+      },
+      content,
+    )
+  } else {
+    content
+  })
+}
 
 #let edu(logo: none, institution: "", dates: "", degree: "", location: "", body) = entry(
   logo, institution, small(dates), degree, location, body,
@@ -337,7 +340,7 @@ ${ICON_DICTIONARY}
   ).filter(part => part != none)
   // Links and dates share the first line unless a role gives a second line
   // to put the dates on, so no line is left with only one thing on it.
-  let right = text(size: 8.75pt, links.join(h(0.9em)))
+  let right = text(size: 9pt, links.join(h(0.9em)))
   if role != "" and links.len() > 0 {
     entry(logo, name, right, text(fill: muted, role), dates, body)
   } else if role != "" {
@@ -350,12 +353,7 @@ ${ICON_DICTIONARY}
 }
 
 // Lines up with the text of the entries, right of the logo column.
-#let indented(body) = block(above: 0.9em, pad(left: 23pt, body))
-
-#let skills(..cells) = block(
-  above: 1.1em,
-  indented(grid(columns: (auto, 1fr), column-gutter: 1.6em, row-gutter: 0.75em, ..cells)),
-)
+#let indented(body) = block(above: 0.8em, pad(left: if show-logos { 23pt } else { 0pt }, body))
 `;
 
 export interface TypstOptions {
@@ -377,21 +375,33 @@ export function generateTypst(
       buildEducationSection(cv.education, logos, sectionTitles.education),
     experience: () =>
       buildExperienceSection(cv.experience, logos, sectionTitles.experience),
+    leadership: () =>
+      buildExperienceSection(
+        cv.leadership,
+        logos,
+        sectionTitles.leadership ?? "Leadership & Activities",
+      ),
     projects: () =>
       buildProjectsSection(cv.projects, logos, sectionTitles.projects),
-    honors: () =>
-      buildHonorsSection(cv.honors, cv.certifications, sectionTitles.honors),
+    honors: () => buildHonorsSection(cv.honors, sectionTitles.honors),
+    certifications: () =>
+      buildCertificationsSection(
+        cv.certifications,
+        sectionTitles.certifications,
+      ),
     skills: () => buildSkillsSection(cv.skills, sectionTitles.skills),
   } satisfies Record<CVSectionKey, () => string>;
 
   const sections = (
     profile.sectionOrder ??
     ([
-      "education",
       "experience",
       "projects",
-      "honors",
       "skills",
+      "education",
+      "leadership",
+      "honors",
+      "certifications",
     ] satisfies CVSectionKey[])
   )
     .map((section) => sectionBuilders[section]())
@@ -401,20 +411,24 @@ export function generateTypst(
   const identity = profile.identity ?? {};
   const photo = options.photo ? str(options.photo) : "none";
 
-  return `${TEMPLATE}
+  // Defined before the template's functions, which read it.
+  return `#let show-logos = ${profile.logos !== false}
+
+${TEMPLATE}
 
 #show: resume.with(
   author: ${str(CV_IDENTITY.author)},
+  title: ${str(profile.label)},
   role: ${str(profile.headline ?? "")},
   pronouns: ${str(identity.pronouns ?? CV_IDENTITY.pronouns)},
   location: ${str(identity.location ?? CV_IDENTITY.location)},
   email: ${str(CV_IDENTITY.email)},
   github: ${str(normalizeLinkValue(CV_IDENTITY.github))},
-  github-display: ${str(identity.githubDisplay ?? formatLinkDisplay(CV_IDENTITY.github))},
+  github-display: ${str(identity.githubDisplay ?? normalizeLinkValue(CV_IDENTITY.github))},
   linkedin: ${str(normalizeLinkValue(CV_IDENTITY.linkedin))},
-  linkedin-display: ${str(identity.linkedinDisplay ?? formatLinkDisplay(CV_IDENTITY.linkedin))},
+  linkedin-display: ${str(identity.linkedinDisplay ?? normalizeLinkValue(CV_IDENTITY.linkedin))},
   personal-site: ${str(normalizeLinkValue(CV_IDENTITY.personalSite))},
-  personal-site-display: ${str(identity.personalSiteDisplay ?? formatLinkDisplay(CV_IDENTITY.personalSite))},
+  personal-site-display: ${str(identity.personalSiteDisplay ?? normalizeLinkValue(CV_IDENTITY.personalSite))},
   photo: ${photo},
   accent-color: rgb(${str(CV_IDENTITY.accentColor.replace("#", ""))}),
   paper: ${str(CV_IDENTITY.paper)},
