@@ -5,6 +5,7 @@ import BaseHead from "../../components/common/BaseHead.astro";
 import Footer from "../../components/common/Footer.astro";
 import Header from "../../components/common/Header.astro";
 import MediaLogo from "../../components/common/MediaLogo.astro";
+import { ArrowLeft, ArrowRight, ArrowUpRight } from "lucide-astro";
 import {
   formatCVDate,
   getCVCollectionsData,
@@ -195,7 +196,9 @@ const icon =
   <body>
     <Header />
     <main>
-      <p><a href="/cv">&larr; CV</a></p>
+      <p>
+        <a href="/cv"><ArrowLeft class="inline" aria-hidden="true" />CV</a>
+      </p>
       <h1><MediaLogo id={entry.visual} />{entry.title}</h1>
       <p class="summary">{summary}</p>
       <p class="facts">
@@ -211,7 +214,9 @@ const icon =
         {status && <span>{status}</span>}
       </p>
       {links.length > 0 && <p class="links">
-        {links.map((link) => <a href={link.href}>{link.label} &nearr;</a>)}
+        {links.map((link) => <a href={link.href}
+          >{link.label}<ArrowUpRight class="inline" aria-hidden="true"
+        /></a>)}
       </p>}
 
       {bullets.length > 0 && (
@@ -254,9 +259,13 @@ const icon =
       )}
 
       <p>
-        {newer && <a href={`/cv/${newer.id}`}>&larr; {newer.title}</a>}
+        {newer && <a href={`/cv/${newer.id}`}
+          ><ArrowLeft class="inline" aria-hidden="true" />{newer.title}</a
+        >}
         {newer && older && " · "}
-        {older && <a href={`/cv/${older.id}`}>{older.title} &rarr;</a>}
+        {older && <a href={`/cv/${older.id}`}
+          >{older.title}<ArrowRight class="inline" aria-hidden="true"
+        /></a>}
       </p>
     </main>
     {newer && <a
@@ -286,6 +295,7 @@ const icon =
     <Footer />
     <script>
       import "../../lib/cv-flip";
+      import "../../lib/cv-swipe";
     </script>
     <script
       type="speculationrules"
@@ -340,9 +350,12 @@ const icon =
       .links {
         margin-bottom: 1.5rem;
       }
-      /* The column slides between entries (BaseHead.astro). */
+      /* The column slides between entries (BaseHead.astro). Sideways
+         swipes on it open the neighbouring entries (src/lib/cv-swipe.ts);
+         the browser keeps scrolling and zooming. */
       main {
         view-transition-name: entry;
+        touch-action: pan-y pinch-zoom;
       }
       /* Newer and older entries at the middle of each side of the screen,
          where there is room beside the column; the links under the page
