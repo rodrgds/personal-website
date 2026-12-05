@@ -1,6 +1,9 @@
 /// <reference path="../.astro/types.d.ts" />
 /// <reference types="astro/client" />
 
+/** This build's id (astro.config.mjs). */
+declare const __BUILD__: string;
+
 declare global {
   interface Window {
     /** Set by the KaTeX auto-render CDN bundle on posts that enable math. */

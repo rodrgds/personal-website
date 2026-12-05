@@ -263,7 +263,7 @@ function toEntries(value: JsonValue | null): SearchEntry[] {
 let index: Promise<SearchEntry[]> | undefined;
 
 function loadIndex(): Promise<SearchEntry[]> {
-  index ??= fetch("/api/search-index.json")
+  index ??= fetch(`/api/search-index.json?v=${__BUILD__}`)
     .then(async (response) => {
       if (!response.ok) throw new Error(`search index: ${response.status}`);
       return toEntries(await response.json());

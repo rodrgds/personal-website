@@ -103,10 +103,6 @@ const FAVE_KINDS = new Map([
 ]);
 
 /** A text fragment link, so the page scrolls to the name and marks it. */
-function textFragment(path: string, text: string): string {
-  return `${path}#:~:text=${encodeURIComponent(text).replace(/-/g, "%2D")}`;
-}
-
 const buildIndex = cachedLoader("search-index", async () => {
   const [logos, cvRows, posts, socials, usesRows, faveRows] = await Promise.all(
     [
@@ -172,7 +168,7 @@ const buildIndex = cachedLoader("search-index", async () => {
         [textOf(row.creator), textOf(row.year)].filter(Boolean).join(", ") ||
         undefined,
       meta: FAVE_KINDS.get(kind) ?? "Cool stuff",
-      url: textFragment("/faves", title),
+      url: `/faves#${anchorOf(title)}`,
     });
   }
   for (const social of socials) {

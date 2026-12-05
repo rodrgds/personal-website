@@ -3,6 +3,7 @@ import BaseHead from "../components/common/BaseHead.astro";
 import Header from "../components/common/Header.astro";
 import Footer from "../components/common/Footer.astro";
 import { Star } from "lucide-astro";
+import { anchorOf } from "../lib/anchor";
 import { imageSrc } from "../lib/cms/media";
 import { queryPublicDatabase, textOf } from "../lib/db/server";
 
@@ -85,7 +86,13 @@ const sections = [...new Set(rows.map((row) => row.section))].map(
               )}
               {!item.image && item.icon && <span aria-hidden="true">{item.icon}
               </span>}
-              {item.url ? <a href={item.url}>{item.title}</a> : item.title}
+              {item.url ? (
+                <a href={item.url} data-anchor={anchorOf(item.title)}
+                  >{item.title}</a
+                >
+              ) : (
+                <span data-anchor={anchorOf(item.title)}>{item.title}</span>
+              )}
               {item.byline && <small>{item.byline}</small>}
               <span class="peek">
                 {item.poster && (
@@ -127,6 +134,9 @@ const sections = [...new Set(rows.map((row) => row.section))].map(
       </script>
     </main>
     <Footer />
+    <script>
+      import "../lib/mark-anchor";
+    </script>
     <script>
       // The hover box follows the pointer, 18px below and to the right, or
       // to its left and higher up where the window ends. Moving straight

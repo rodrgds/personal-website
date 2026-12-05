@@ -258,6 +258,11 @@ const pageUrl = new URL(
     vertical-align: -0.1em;
     stroke-width: 1.75;
   }
+  /* An item a link can point to (src/lib/mark-anchor.ts), positioned so
+     its text sits over the highlight. */
+  [data-anchor] {
+    position: relative;
+  }
   /* Links read as text with an orange underline; orange on hover. */
   a {
     color: inherit;

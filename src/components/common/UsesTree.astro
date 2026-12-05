@@ -34,11 +34,11 @@ const places = nodes.map((_, index) =>
     class="cascade"
     style={`--r: ${places[index]}`}
   >
-    <span class="node" data-anchor={anchorOf(node.name)}>
+    <span class="node">
       <MediaLogo id={node.logo} loading="eager" />{node.url ? (
-        <a href={node.url}>{node.name}</a>
+        <a href={node.url} data-anchor={anchorOf(node.name)}>{node.name}</a>
       ) : (
-        <strong>{node.name}</strong>
+        <strong data-anchor={anchorOf(node.name)}>{node.name}</strong>
       )}{node.referral && <sup>ref</sup>}{node.description && <span
         class="note"
       >
@@ -51,12 +51,6 @@ const places = nodes.map((_, index) =>
 </ul>
 
 <style>
-  /* Positioned, so the name sits over the mark when the command menu
-     points here (markTarget in src/lib/notes.ts). */
-  .node > a,
-  .node > strong {
-    position: relative;
-  }
   /* Tree lines: each item draws its elbow, and every item but the last
      carries the trunk down to its next sibling. */
   .tree {

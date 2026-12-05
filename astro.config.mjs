@@ -91,6 +91,9 @@ export default defineConfig({
     }),
   },
   vite: {
+    // Changes with every build: the command menu asks for its index under
+    // it, so a browser's cached copy never outlives a deploy.
+    define: { __BUILD__: JSON.stringify(Date.now().toString(36)) },
     plugins: [raiseWatcherListenerLimit()],
     server: {
       watch: {
