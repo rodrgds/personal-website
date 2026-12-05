@@ -248,6 +248,16 @@ const pageUrl = new URL(
     border: 0;
     border-top: 1px solid var(--rule);
   }
+  /* An icon in a line of text (lucide-astro, class="inline"): the text's
+     size and colour, a little lighter than its default stroke. Written
+     without a space beside it, so a link's underline stops at its text. */
+  svg.lucide.inline {
+    margin-inline: 0.2em;
+    width: 0.85em;
+    height: 0.85em;
+    vertical-align: -0.1em;
+    stroke-width: 1.75;
+  }
   /* Links read as text with an orange underline; orange on hover. */
   a {
     color: inherit;

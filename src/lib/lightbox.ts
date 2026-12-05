@@ -6,6 +6,8 @@
 // loads, so it never jumps. Click outside, Escape or the close button shut
 // it. Logos, linked pictures (video thumbnails) and small icons are left
 // alone; gallery thumbnails are small on purpose and always open.
+import { icon, type IconName } from "./icons";
+
 const MIN_WIDTH = 120;
 
 interface Box {
@@ -47,12 +49,12 @@ function captionOf(image: HTMLImageElement): string {
   return figure?.querySelector("figcaption")?.textContent?.trim() || image.alt;
 }
 
-function button(label: string, text: string, className: string) {
+function button(label: string, glyph: IconName, className: string) {
   const element = document.createElement("button");
   element.type = "button";
   element.className = className;
   element.setAttribute("aria-label", label);
-  element.textContent = text;
+  element.append(icon(glyph));
   return element;
 }
 
@@ -69,9 +71,9 @@ function build(): Box {
   count.className = "count";
   caption.append(count);
   figure.append(image, caption);
-  const previous = button("Previous picture", "←", "step previous");
-  const next = button("Next picture", "→", "step next");
-  const close = button("Close", "×", "close");
+  const previous = button("Previous picture", "arrow-left", "step previous");
+  const next = button("Next picture", "arrow-right", "step next");
+  const close = button("Close", "x", "close");
   dialog.append(figure, previous, next, close);
   previous.addEventListener("click", () => show(index - 1));
   next.addEventListener("click", () => show(index + 1));

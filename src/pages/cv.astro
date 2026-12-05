@@ -3,6 +3,7 @@ import BaseHead from "../components/common/BaseHead.astro";
 import Footer from "../components/common/Footer.astro";
 import Header from "../components/common/Header.astro";
 import MediaLogo from "../components/common/MediaLogo.astro";
+import { ArrowRight } from "lucide-astro";
 import { cvEnd, getCVRows, monthName } from "../cv/list";
 
 // The page is one query over the public database (src/cv/list.ts): every
@@ -83,7 +84,9 @@ const restCount = rows.filter((row) => !row.featured).length;
                   cvEnd(row, year)
                 )}</small
               >
-              <span class="go" aria-hidden="true">→</span>
+              <span class="go" aria-hidden="true"
+                ><ArrowRight class="inline"
+              /></span>
             </a>
           </li>)}
         </ul>

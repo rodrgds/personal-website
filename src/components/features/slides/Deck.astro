@@ -13,6 +13,9 @@ import {
   Square,
   Type,
   Wand,
+  ArrowLeft,
+  ArrowRight,
+  X,
 } from "lucide-astro";
 import "./deck.css";
 
@@ -218,7 +221,9 @@ const tools = [
         >
           <header>
             <h2 id="deck-help-title">Shortcuts</h2>
-            <button type="button" data-help-close aria-label="Close">×</button>
+            <button type="button" data-help-close aria-label="Close">
+              <X size={16} />
+            </button>
           </header>
           <dl>
             {shortcuts.map(([keys, action]) => (
@@ -258,7 +263,7 @@ const tools = [
               data-speaker-action="prev"
               aria-label="Previous"
             >
-              ←
+              <ArrowLeft size={16} />
             </button>
             <button
               type="button"
@@ -276,7 +281,7 @@ const tools = [
               reset
             </button>
             <button type="button" data-speaker-action="next" aria-label="Next">
-              →
+              <ArrowRight size={16} />
             </button>
           </div>
         </section>

@@ -1,5 +1,6 @@
 import type { SqlValue } from "sql.js";
 
+import { icon, type IconName } from "../../icons";
 import { onThemeChange } from "../../theme";
 import { el, svg } from "./dom";
 import {
@@ -325,16 +326,16 @@ function renderTable(
   };
   show();
   if (pages <= 1) return container;
-  const button = (text: string, label: string): HTMLButtonElement =>
+  const button = (glyph: IconName, label: string): HTMLButtonElement =>
     el(
       "button",
       { type: "button", class: "tool-btn", "aria-label": label },
-      text,
+      icon(glyph),
     );
-  const first = button("«", "First page");
-  const prev = button("‹ Prev", "Previous page");
-  const next = button("Next ›", "Next page");
-  const last = button("»", "Last page");
+  const first = button("chevrons-left", "First page");
+  const prev = button("chevron-left", "Previous page");
+  const next = button("chevron-right", "Next page");
+  const last = button("chevrons-right", "Last page");
   const where = el("span", { class: "db-page", "aria-live": "polite" });
   const go = (to: number): void => {
     page = Math.min(pages - 1, Math.max(0, to));

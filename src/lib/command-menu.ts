@@ -5,6 +5,7 @@
 // when the pointer or focus reaches the header's "search" link. Results are
 // links, so Enter clicks the active one: same-site pages open in this tab
 // (with the usual view transition), other sites in a new one.
+import { icon } from "./icons";
 import { isJsonObject, isJsonString, type JsonValue } from "./json";
 import {
   currentTheme,
@@ -388,7 +389,7 @@ if (dialog && input && list && status) {
     if (option.target) {
       const arrow = document.createElement("span");
       arrow.className = "cmdk-out";
-      arrow.textContent = "↗";
+      arrow.append(icon("arrow-up-right"));
       arrow.setAttribute("aria-hidden", "true");
       option.append(arrow);
     }

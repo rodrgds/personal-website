@@ -2,6 +2,7 @@
 import BaseHead from "../components/common/BaseHead.astro";
 import Header from "../components/common/Header.astro";
 import Footer from "../components/common/Footer.astro";
+import { Star } from "lucide-astro";
 import { imageSrc } from "../lib/cms/media";
 import { queryPublicDatabase, textOf } from "../lib/db/server";
 
@@ -100,7 +101,10 @@ const sections = [...new Set(rows.map((row) => row.section))].map(
                 {item.rating > 0 && <span
                   role="img"
                   aria-label={`${item.rating} out of 5`}
-                  >{"★".repeat(item.rating)}{"☆".repeat(5 - item.rating)}</span
+                  class="stars"
+                  >{[1, 2, 3, 4, 5].map((n) => (
+                    <Star class:list={["inline", { on: n <= item.rating }]} />
+                  ))}</span
                 >}
                 {item.comment && <span class="note">{item.comment}</span>}
               </span>
@@ -225,6 +229,16 @@ const sections = [...new Set(rows.map((row) => row.section))].map(
       .peek b,
       .peek small {
         display: none;
+      }
+      /* Five stars, the rating's filled. */
+      .stars {
+        white-space: nowrap;
+      }
+      .stars :global(svg) {
+        margin: 0 0.05em 0 0;
+      }
+      .stars :global(svg.on) {
+        fill: currentColor;
       }
       /* Without hover, the stars and the note follow the title. */
       @media not (hover: hover) {
