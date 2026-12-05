@@ -132,30 +132,53 @@ const yieldToMain = (): Promise<void> =>
     ? scheduler.yield()
     : new Promise((resolve) => setTimeout(resolve, 0));
 
-// Charts draw a few at a time, those nearest the top of the page first, and
-// the main thread is handed back whenever a slice has run for 12 ms, so no
-// task grows long. Tiles keep their space meanwhile (see the skeleton rules),
-// so nothing shifts as they fill in.
-const hosts = [...document.querySelectorAll<HTMLElement>("[data-chart]")];
-// One layout pass reads every position and width before anything is drawn.
-const measured = hosts
-  .map((host) => ({
-    host,
-    top: host.getBoundingClientRect().top,
-    width: host.clientWidth,
-  }))
-  .sort((a, b) => a.top - b.top);
-const drawAll = async (): Promise<void> => {
+// Charts draw as they come near: those on screen first, the rest when the
+// page scrolls within a screen of them, so opening the page draws a handful
+// rather than all of them. A queue draws a few at a time and hands the main
+// thread back whenever a slice has run for 12 ms, so no task grows long.
+// Tiles keep their space meanwhile (see the skeleton rules), so nothing
+// shifts as they fill in.
+const queue: { host: HTMLElement; width: number }[] = [];
+let draining = false;
+const drain = async (): Promise<void> => {
+  if (draining) return;
+  draining = true;
   let sliceStart = performance.now();
-  for (const { host, width } of measured) {
-    draw(host, width);
+  for (let next = queue.shift(); next; next = queue.shift()) {
+    draw(next.host, next.width);
     if (performance.now() - sliceStart > 12) {
       await yieldToMain();
       sliceStart = performance.now();
     }
   }
+  draining = false;
 };
-void drawAll();
+const near = new IntersectionObserver(
+  (entries) => {
+    // Widths are read here, before any drawing, in one layout pass.
+    const coming = entries
+      .filter((entry) => entry.isIntersecting)
+      .map((entry) => ({
+        host: entry.target,
+        top: entry.boundingClientRect.top,
+      }))
+      .flatMap(({ host, top }) =>
+        host instanceof HTMLElement
+          ? [{ host, top, width: host.clientWidth }]
+          : [],
+      )
+      .sort((a, b) => a.top - b.top);
+    for (const { host, width } of coming) {
+      near.unobserve(host);
+      queue.push({ host, width });
+    }
+    void drain();
+  },
+  { rootMargin: "100% 0px" },
+);
+for (const host of document.querySelectorAll<HTMLElement>("[data-chart]")) {
+  near.observe(host);
+}
 
 const tip = el("div", { class: "db-tip", role: "tooltip" });
 tip.hidden = true;

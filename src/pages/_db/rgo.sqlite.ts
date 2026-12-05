@@ -1,5 +1,6 @@
 // The public database behind /db. See src/lib/db/server.ts for how it is
 // built and cached.
+import { gzipSync } from "node:zlib";
 import type { APIRoute } from "astro";
 
 import { getPublicDatabase } from "../../lib/db/server";
@@ -18,5 +19,8 @@ export const GET: APIRoute = async ({ request }) => {
     return new Response(null, { status: 304, headers });
   }
   if (gzip) headers.set("Content-Encoding", "gzip");
-  return new Response(gzip ? current.gzip : current.bytes, { headers });
+  return new Response(
+    gzip ? new Uint8Array(gzipSync(current.bytes)) : current.bytes,
+    { headers },
+  );
 };

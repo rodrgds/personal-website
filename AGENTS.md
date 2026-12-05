@@ -251,7 +251,14 @@ dragged. Short keyword sets (tags, categories) keep the `tags` chips.
   `daily_activity` view sums them.
 - `rgo.sqlite` is the public database, built in memory from Directus by
   `src/lib/db/export.ts` (rebuilt at most every ten minutes, no longer
-  served). It reads at most four Directus collections at once; more in
+  served). Building it takes several seconds, so each build and the
+  worked-out /stats rows are also saved in the service's cache directory
+  (`src/lib/disk-cache.ts`, `$CACHE_DIRECTORY` under systemd): after a
+  restart, which every deploy is, the saved copies serve at once and a fresh
+  database builds behind them. The middleware starts both at boot. Saved
+  stats are named by the week and a hash of `STAT_GROUPS` and `PRESETS`, so
+  editing a chart works them out again. In the browser, /stats draws each
+  chart only when it comes within a screen of view. It reads at most four Directus collections at once; more in
   parallel made the big reads time out. Only the tables and columns in `src/lib/db/schema.ts` are
   public; add new public data there, never by exposing Directus' own
   database.

@@ -1,20 +1,24 @@
 // The public database, built from Directus at most every ten minutes and kept
 // in memory. /cv, /uses, /faves and /stats query it on the server;
 // its bytes are no longer served (the /db explorer is parked in src/pages/_db).
+// Each build is also kept on disk: after a restart the last one serves at
+// once while a fresh one builds (building takes several seconds).
 
-import { gzipSync } from "node:zlib";
 import type { Database, SqlValue } from "sql.js";
 
+import { readCache, writeCache } from "../disk-cache";
 import { registerFunctions } from "./client/functions";
 import { buildPublicDatabase, sql } from "./export";
+
+const SNAPSHOT = "public-db.sqlite";
 
 const FRESH_MS = 10 * 60 * 1000;
 const WAIT_MS = 8000;
 
 export interface PublicDatabase {
   bytes: Uint8Array<ArrayBuffer>;
-  gzip: Uint8Array<ArrayBuffer>;
   etag: string;
+  /** When its data was read from Directus. */
   at: number;
   db: Database;
 }
@@ -22,24 +26,46 @@ export interface PublicDatabase {
 let current: PublicDatabase | undefined;
 let building: Promise<PublicDatabase> | undefined;
 
-async function rebuild(): Promise<PublicDatabase> {
-  const bytes = new Uint8Array(await buildPublicDatabase());
+async function open(
+  bytes: Uint8Array<ArrayBuffer>,
+  at: number,
+): Promise<PublicDatabase> {
   const digest = await crypto.subtle.digest("SHA-256", bytes);
   const SQL = await sql();
   const db = new SQL.Database(bytes);
   registerFunctions(db);
   db.run("PRAGMA query_only = ON");
-  const next: PublicDatabase = {
+  return {
     bytes,
-    // About a fifth of the size; most of it is text.
-    gzip: new Uint8Array(gzipSync(bytes, { level: 9 })),
     etag: `"${Buffer.from(digest).toString("hex").slice(0, 32)}"`,
-    at: Date.now(),
+    at,
     db,
   };
+}
+
+async function rebuild(): Promise<PublicDatabase> {
+  const bytes = new Uint8Array(await buildPublicDatabase());
+  const next = await open(bytes, Date.now());
   current?.db.close();
   current = next;
+  void writeCache(SNAPSHOT, bytes);
   return next;
+}
+
+/** The copy kept on disk, made current, or a fresh build if there is none. */
+let restoring: Promise<PublicDatabase> | undefined;
+async function restore(): Promise<PublicDatabase> {
+  const saved = await readCache(SNAPSHOT);
+  if (!saved) return refresh();
+  try {
+    const restored = await open(saved.data, saved.at);
+    current ??= restored;
+    if (current !== restored) restored.db.close();
+    return current;
+  } catch (error) {
+    console.error("[db] the saved copy did not open", error);
+    return refresh();
+  }
 }
 
 function refresh(): Promise<PublicDatabase> {
@@ -91,6 +117,13 @@ export async function getPublicDatabase(): Promise<PublicDatabase> {
     ]);
   }
   if (forced) return forced;
+  if (!current) {
+    restoring ??= restore().catch((error: Error) => {
+      restoring = undefined;
+      throw error;
+    });
+    await restoring;
+  }
   if (!current) return refresh();
   if (Date.now() - current.at > FRESH_MS) {
     refresh().catch((error: Error) =>

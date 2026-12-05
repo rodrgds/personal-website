@@ -1,6 +1,7 @@
 import { defineMiddleware } from "astro:middleware";
 
 import { DIRECTUS_PUBLIC_URL } from "./config";
+import { getStats } from "./lib/stats";
 
 const SECURITY_HEADERS = {
   "Cross-Origin-Opener-Policy": "same-origin",
@@ -26,6 +27,15 @@ const EDU_CONTENT_SECURITY_POLICY = [
   "frame-ancestors 'none'",
   "upgrade-insecure-requests",
 ].join("; ");
+
+// Every deploy restarts the server. Its first request (the deploy's own
+// check) loads this file: start the public database and the stats then, so
+// no visitor waits for them.
+if (import.meta.env.PROD) {
+  getStats().catch((error: Error) =>
+    console.error("[stats] warm-up failed", error),
+  );
+}
 
 export const onRequest = defineMiddleware(async (context, next) => {
   const response = await next();

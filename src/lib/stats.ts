@@ -5,6 +5,7 @@
 // are worked out once a week, so checking the page often tells nobody what
 // I did today. Directus keeps everything. Add a chart by its example's label
 // in src/lib/db/client/presets.ts, with the size of its tile.
+import { createHash } from "node:crypto";
 import type { SqlValue } from "sql.js";
 
 import { registerFunctions } from "./db/client/functions";
@@ -13,6 +14,7 @@ import type { Stage } from "./db/client/pipeline";
 import { PRESETS } from "./db/client/presets";
 import { sql } from "./db/export";
 import { getPublicDatabase } from "./db/server";
+import { readCache, writeCache } from "./disk-cache";
 
 /** How much of a row a chart takes: a third, half, two thirds or all of it. */
 export type TileSize = "s" | "m" | "l" | "w";
@@ -443,12 +445,62 @@ export interface Stats {
 const valueOf = (value: SqlValue): StatValue =>
   value instanceof Uint8Array ? null : value;
 
-let cached: { cut: number; stats: Stats } | undefined;
+/** `until` marks stats from a copy older than the cut: used for a minute,
+ * so they are not worked out again for every visit meanwhile. */
+let cached: { cut: number; stats: Stats; until?: number } | undefined;
+let working: { cut: number; stats: Promise<Stats> } | undefined;
 
-/** Every chart's rows, worked out again once a week. */
+/** Names the saved stats by what they were worked out from: the week and
+ * the chart list with each chart's query. */
+const savedName = (cut: number): string => {
+  const definitions = JSON.stringify([STAT_GROUPS, PRESETS]);
+  const digest = createHash("sha256").update(definitions).digest("hex");
+  return `stats-${cut}-${digest.slice(0, 16)}.json`;
+};
+
+/**
+ * Every chart's rows, worked out again once a week. They are kept in memory
+ * and on disk, so a restart (every deploy) reads them back rather than
+ * running every query again; changing a chart or its query makes new ones.
+ */
 export async function getStats(): Promise<Stats> {
   const cut = weekStart();
-  if (cached?.cut === cut) return cached.stats;
+  if (cached?.cut === cut && Date.now() < (cached.until ?? Infinity))
+    return cached.stats;
+  if (working?.cut !== cut) {
+    const stats = loadStats(cut).finally(() => {
+      if (working?.stats === stats) working = undefined;
+    });
+    working = { cut, stats };
+  }
+  return working.stats;
+}
+
+async function loadStats(cut: number): Promise<Stats> {
+  const name = savedName(cut);
+  const saved = await readCache(name);
+  if (saved) {
+    try {
+      // SAFETY: written by this function from a Stats value, under a name
+      // that changes with the chart definitions.
+      const stats = JSON.parse(new TextDecoder().decode(saved.data)) as Stats;
+      cached = { cut, stats };
+      return stats;
+    } catch (error) {
+      console.error("[stats] the saved copy did not read", error);
+    }
+  }
+  const { stats, whole } = await workOut(cut);
+  if (whole) {
+    cached = { cut, stats };
+    void writeCache(name, JSON.stringify(stats), "stats-");
+  } else {
+    cached = { cut, stats, until: Date.now() + 60_000 };
+  }
+  return stats;
+}
+
+async function workOut(cut: number): Promise<{ stats: Stats; whole: boolean }> {
   const [{ bytes, at }, SQL] = await Promise.all([getPublicDatabase(), sql()]);
   const cutTime = new Date(cut).toISOString();
   const asOf = cut - 1;
@@ -511,11 +563,9 @@ export async function getStats(): Promise<Stats> {
         return charts.length > 0 ? [{ size: item.size, charts }] : [];
       }),
     }));
-    const stats = { asOf, groups };
     // A copy built before the cut may miss the last hours of the week, so it
     // is used now and worked out again from the next one.
-    if (at >= cut) cached = { cut, stats };
-    return stats;
+    return { stats: { asOf, groups }, whole: at >= cut };
   } finally {
     db.close();
   }
