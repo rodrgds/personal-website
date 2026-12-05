@@ -440,7 +440,8 @@ const pageUrl = new URL(
     }
   }
   /* The lightbox (src/lib/lightbox.ts): the picture over a paper
-     backdrop, fading in; arrows at the sides and a close button. */
+     backdrop, fading in, on a track of three (previous, current, next)
+     that a finger drags; arrows at the sides and a close button. */
   [data-zoom] img:not(.logo, a img) {
     cursor: zoom-in;
     transition: scale 180ms var(--ease-out);
@@ -471,9 +472,16 @@ const pageUrl = new URL(
     color: var(--fg);
   }
   dialog.lightbox[open] {
-    display: grid;
-    place-items: center;
+    display: block;
+    overflow: hidden;
     animation: lightbox-in 200ms var(--ease-out);
+    /* Sideways drags are the lightbox's; pinch zoom stays the browser's. */
+    touch-action: pan-y pinch-zoom;
+  }
+  dialog.lightbox .track {
+    position: absolute;
+    inset: 0;
+    will-change: transform;
   }
   dialog.lightbox::backdrop {
     background: none;
@@ -482,12 +490,21 @@ const pageUrl = new URL(
     outline: none;
   }
   dialog.lightbox figure {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-content: center;
     margin: 0;
     cursor: zoom-out;
+    /* 24px apart: GAP in lightbox.ts. */
+    translate: calc(var(--at) * (100vw + 24px)) 0;
   }
   dialog.lightbox img {
     display: block;
     object-fit: contain;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
   }
   dialog.lightbox figcaption {
     display: flex;
@@ -536,6 +553,13 @@ const pageUrl = new URL(
   dialog.lightbox .close {
     top: 1rem;
     right: 1rem;
+  }
+  /* Touch screens swipe; arrows there only take room from the picture.
+     Same query as TOUCH in lightbox.ts. */
+  @media (hover: none), (max-width: 40rem) {
+    dialog.lightbox .step {
+      display: none;
+    }
   }
   @media (hover: hover) and (pointer: fine) {
     dialog.lightbox button:hover {
