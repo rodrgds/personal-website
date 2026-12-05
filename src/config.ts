@@ -4,3 +4,7 @@
 export const SITE_TITLE = "Rodrigo Dias";
 export const SITE_DESCRIPTION =
   "I'm Rodrigo Dias, a Portuguese tech enthusiast and this is my personal website.";
+
+// The CMS, for links into it from the browser (admin mode, the visual
+// editor). The server reads its own address from DIRECTUS_URL.
+export const DIRECTUS_PUBLIC_URL = "https://directus.rgo.pt";

@@ -23,7 +23,7 @@ const directus = process.env.DIRECTUS_URL ?? import.meta.env.DIRECTUS_URL ?? "";
         this browser only.
       </p>
       <p>
-        <button type="button" id="admin-toggle" data-directus={directus}>
+        <button type="button" id="admin-toggle" data-directus-url={directus}>
           Turn on
         </button>
       </p>
@@ -44,7 +44,7 @@ const directus = process.env.DIRECTUS_URL ?? import.meta.env.DIRECTUS_URL ?? "";
       button?.addEventListener("click", () => {
         try {
           if (read()) localStorage.removeItem("admin");
-          else localStorage.setItem("admin", button.dataset.directus ?? "");
+          else localStorage.setItem("admin", button.dataset.directusUrl ?? "");
         } catch {
           return;
         }

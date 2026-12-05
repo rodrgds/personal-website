@@ -10,7 +10,8 @@ export interface Props {
   /** A logo for link previews of a page with no picture, and its classes. */
   icon?: { src: string; classes: string };
   /** Where this page is edited in Directus, as [label, admin path] pairs
-   * under /admin/content (src/lib/admin.ts shows them in admin mode). */
+   * under /admin/content (src/lib/admin.ts shows them in admin mode); a
+   * path ending in /+ makes a new one. */
   edit?: [string, string][];
 }
 
@@ -636,6 +637,43 @@ const pageUrl = new URL(
   }
   .admin-bar a.off {
     color: var(--muted);
+  }
+  /* Its pencils and pluses on items and lists: small, after the item, or
+     in the margin beside a row that is one link. */
+  .admin-edit {
+    display: inline-grid;
+    place-items: center;
+    margin-left: 0.4em;
+    padding: 0.15em;
+    border-radius: 4px;
+    color: var(--muted);
+    vertical-align: baseline;
+    text-decoration: none;
+    font-size: 0.85rem;
+  }
+  .admin-edit svg.lucide.inline {
+    margin: 0;
+  }
+  [data-edit-gutter] {
+    position: relative;
+  }
+  [data-edit-gutter] > .admin-edit {
+    position: absolute;
+    top: 0.7rem;
+    right: calc(100% + 0.5rem);
+    margin: 0;
+  }
+  @media (max-width: 40rem) {
+    [data-edit-gutter] > .admin-edit {
+      right: auto;
+      left: -1.1rem;
+    }
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .admin-edit:hover {
+      background: color-mix(in srgb, var(--accent) 12%, transparent);
+      color: var(--accent);
+    }
   }
   .link-peek {
     position: fixed;

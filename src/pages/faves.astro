@@ -4,6 +4,7 @@ import Header from "../components/common/Header.astro";
 import Footer from "../components/common/Footer.astro";
 import { Star } from "lucide-astro";
 import { anchorOf } from "../lib/anchor";
+import { editAttr } from "../lib/edit";
 import { imageSrc } from "../lib/cms/media";
 import { queryPublicDatabase, textOf } from "../lib/db/server";
 
@@ -19,7 +20,7 @@ const SQL = `SELECT
     WHEN 'videos' THEN 'Videos'
     ELSE 'Cool stuff'
   END AS section,
-  title, creator, year, rating, url, image_url, icon, comment
+  id, title, creator, year, rating, url, image_url, icon, comment
 FROM faves
 ORDER BY
   CASE kind
@@ -30,6 +31,7 @@ ORDER BY
   sort, title`;
 
 const rows = (await queryPublicDatabase(SQL)).map((row) => ({
+  id: textOf(row.id) ?? "",
   section: textOf(row.section) ?? "",
   title: textOf(row.title) ?? "",
   byline: [textOf(row.creator), textOf(row.year)].filter(Boolean).join(", "),
@@ -68,11 +70,14 @@ const sections = [...new Set(rows.map((row) => row.section))].map(
           class="cascade"
           style={`--s: ${index}`}
         >
-          <h2>{section.section} <small>{section.rows.length}</small></h2>
+          <h2 data-directus-new="faves">
+            {section.section} <small>{section.rows.length}</small>
+          </h2>
           <ul>
             {section.rows.map((item, row) => <li
               class="cascade"
               style={`--r: ${row + 1}`}
+              data-directus={editAttr("faves", item.id)}
             >
               {item.image && (
                 <img

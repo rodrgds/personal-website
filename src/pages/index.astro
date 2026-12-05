@@ -8,6 +8,7 @@ import { getPage, getPosts, postTitleTransition } from "../lib/cms/content";
 import { getHomepageContent } from "../lib/cms/homepage";
 import { renderMarkdown } from "../lib/cms/markdown";
 import { mediaUrl } from "../lib/cms/media";
+import { editAttr } from "../lib/edit";
 
 // Everything here is edited in Directus: the `homepage` singleton, the
 // `about` page (the long bio) and `posts`.
@@ -52,7 +53,17 @@ const AFTER_BIO = 8;
     <Header />
     <main>
       <div class="intro">
-        <h1 class="in" style="--i: 0">{homepage.title}</h1>
+        <h1
+          class="in"
+          style="--i: 0"
+          data-directus={editAttr("homepage", undefined, [
+            "title",
+            "image",
+            "image_alt",
+          ])}
+        >
+          {homepage.title}
+        </h1>
         {homepage.imageSrc && (
           <SeasonalPhoto
             class="in"
@@ -62,7 +73,10 @@ const AFTER_BIO = 8;
             alt={homepage.imageAlt}
           />
         )}
-        <div class="bio">
+        <div
+          class="bio"
+          data-directus={editAttr("homepage", undefined, ["bio_markdown"])}
+        >
           <Fragment set:html={homepage.bioHtml} />
         </div>
         {about && <button
@@ -75,7 +89,17 @@ const AFTER_BIO = 8;
           read more
         </button>}
       </div>
-      {about && <div id="about" class="about" data-zoom hidden>
+      {about && <div
+        id="about"
+        class="about"
+        data-zoom
+        data-directus={editAttr("pages", "about", [
+          "body",
+          "image",
+          "image_caption",
+        ])}
+        hidden
+      >
         {about.image && <figure>
           <img
             src={mediaUrl(about.image, { width: 736 })}
@@ -89,13 +113,20 @@ const AFTER_BIO = 8;
       </div>}
 
       <section class="writing" aria-labelledby="writing-title">
-        <h2 id="writing-title" class="in" style={`--i: ${AFTER_BIO + 1}`}>
+        <h2
+          id="writing-title"
+          class="in"
+          style={`--i: ${AFTER_BIO + 1}`}
+          data-directus-new="posts"
+        >
           {homepage.writingsHeading}
         </h2>
         <ul class="posts" id="posts" data-no-peek>
           {rows.map((post, index) => <li
             class:list={["in", { "first-of-year": post.firstOfYear }]}
             style={`--i: ${AFTER_BIO + 2 + index}`}
+            data-directus={editAttr("posts", post.id)}
+            data-edit-gutter
           >
             <a href={`/posts/${post.id}`}>
               <span

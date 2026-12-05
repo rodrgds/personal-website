@@ -1,13 +1,15 @@
 import { defineMiddleware } from "astro:middleware";
 
+import { DIRECTUS_PUBLIC_URL } from "./config";
+
 const SECURITY_HEADERS = {
   "Cross-Origin-Opener-Policy": "same-origin",
   "Permissions-Policy": "camera=(), geolocation=(), microphone=()",
   "Referrer-Policy": "strict-origin-when-cross-origin",
   "X-Content-Type-Options": "nosniff",
-  // Other sites may not frame these pages; the home's 3D boot frames the
-  // page itself on the monitor before handing over to it.
-  "X-Frame-Options": "SAMEORIGIN",
+  // Only Directus may frame these pages: its live preview and visual
+  // editor show the page beside the form (src/lib/admin.ts).
+  "Content-Security-Policy": `frame-ancestors 'self' ${DIRECTUS_PUBLIC_URL}`,
 } as const;
 
 const EDU_CONTENT_SECURITY_POLICY = [

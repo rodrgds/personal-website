@@ -1,9 +1,11 @@
 ---
 import { anchorOf } from "../../lib/anchor";
+import { editAttr } from "../../lib/edit";
 import MediaLogo from "./MediaLogo.astro";
 
 // One level of the /uses tree; nested levels render through Astro.self.
 export interface UsesNode {
+  id: string;
   name: string;
   url: string | null;
   description: string | null;
@@ -34,7 +36,7 @@ const places = nodes.map((_, index) =>
     class="cascade"
     style={`--r: ${places[index]}`}
   >
-    <span class="node">
+    <span class="node" data-directus={editAttr("uses", node.id)}>
       <MediaLogo id={node.logo} loading="eager" />{node.url ? (
         <a href={node.url} data-anchor={anchorOf(node.name)}>{node.name}</a>
       ) : (

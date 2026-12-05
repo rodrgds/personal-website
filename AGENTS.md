@@ -96,10 +96,16 @@ intro, and the header links follow left to right at 1.6s. The same rule holds fo
 "more" for the rest, then rss and `ssh.pub`.
 
 Admin mode is per browser: `/admin` stores the Directus address in
-localStorage, and `src/lib/admin.ts` then shows links to where the page is
-edited (the `edit` prop of `BaseHead.astro`, `[label, path under
-/admin/content]`) and to a new post. It only links; give new pages an
-`edit` prop when they show Directus content.
+localStorage, and `src/lib/admin.ts` then shows a bar of links to where the
+page is edited (the `edit` prop of `BaseHead.astro`, `[label, path under
+/admin/content]`, a path ending in `/+` for a new one), a pencil on every
+element with `data-directus` (`editAttr()` from `src/lib/edit.ts`, the
+format of `@directus/visual-editing`) and a "+" on every element with
+`data-directus-new="<collection>"`. Rows that are one block link take
+`data-edit-gutter` so the pencil sits in the margin. Give new Directus
+content those attributes. Inside Directus' visual editor (the site framed
+by Directus; `src/middleware.ts` allows only that frame) the same
+attributes become editable and a save reloads the page.
 
 Pages cross-fade with native view transitions (`@view-transition`, no
 client router), and same-site links prefetch on hover (speculation rules
@@ -179,7 +185,8 @@ are committed in `src/cv/fonts`; `src/cv/compiler.ts` passes that folder,
 resolved from the working directory, with `--ignore-system-fonts`, so local
 and production PDFs match. Production's Nix Typst (0.14) rejects variable
 fonts: add static files only. The PDF route puts the home page photo
-(`homepage.image`, a 400px JPEG via the media cache) next to the `.typ`; the
+(`homepage.image`, a 400px JPEG via the media cache; the favicon,
+`src/pages/favicon.png.ts`, is cut round from the same photo) next to the `.typ`; the
 `.typ` download has no photo, and a profile can turn it off with
 `photo: false`.
 `src/cv/data.ts` maps `cv_entries` rows back to the per-kind CV types.
@@ -194,6 +201,20 @@ metadata-only relation with a `children` tree view. List columns and
 bookmarks (CV per kind, uses top level, post drafts) are Directus presets.
 Directus returns booleans as `0`/`1`: read them with `isTrue()` from
 `src/lib/cms/content.ts`.
+
+Edits show at once: the Directus flow "Refresh the site" POSTs to
+`/api/refresh` after any create, update or delete in the content
+collections, with the site's Directus token as the secret. That expires the
+one-minute loaders and rebuilds the public database, which pages wait for
+(up to 8s). `uses` and `faves` have a `hidden` switch, like `cv_entries`;
+the export leaves hidden rows out. Each content collection has a live
+preview URL (`previewUrl` in `schema.ts`). Directus settings outside
+`schema.ts`, set through its API: custom CSS that enlarges the Markdown
+editor, the visual editor URL (`https://rgo.pt`), a rgo.pt link in the
+module bar, the accent as project colour, and the bookmarks (CV per kind,
+featured and hidden; faves per kind and hidden; uses top level and hidden;
+posts drafts and published). Bodies stay Markdown: a WYSIWYG interface would
+store HTML and lose the gallery, logo and math syntax.
 
 - Images are Directus files, linked in Markdown as `/media/<id>`;
   `src/pages/media/[id].ts` proxies them (with `?width=`), so pages never

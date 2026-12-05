@@ -1,8 +1,16 @@
 // Admin mode: links from the page in view to where it is edited in
 // Directus. /admin turns it on for this browser by storing the Directus
-// address under "admin"; pages name their records in <meta name="edit">
-// (the `edit` prop of BaseHead.astro). It only links; editing happens in
-// Directus.
+// address under "admin". Pages name their records in <meta name="edit">
+// (the `edit` prop of BaseHead.astro) for the bar at the bottom; items
+// carry data-directus (src/lib/edit.ts) and get a pencil, and lists carry
+// data-directus-new="<collection>" and get a "+" for a new one. It only
+// links; editing happens in Directus.
+//
+// Inside Directus' visual editor (the site in its frame) the same
+// data-directus marks become editable there, and a save reloads the page.
+import { DIRECTUS_PUBLIC_URL } from "../config";
+import { icon, type IconName } from "./icons";
+
 const KEY = "admin";
 
 function stored(): string | null {
@@ -31,13 +39,69 @@ function link(href: string, label: string): HTMLAnchorElement {
   return anchor;
 }
 
+function button(
+  href: string,
+  label: string,
+  glyph: IconName,
+): HTMLAnchorElement {
+  const anchor = link(href, "");
+  anchor.className = "admin-edit";
+  anchor.setAttribute("aria-label", label);
+  anchor.title = label;
+  anchor.append(icon(glyph));
+  return anchor;
+}
+
+/** "collection:uses;item:vscode;fields:name" as its parts. */
+function parse(value: string): Map<string, string> {
+  return new Map(
+    value.split(";").map((part) => {
+      const at = part.indexOf(":");
+      return [part.slice(0, at), part.slice(at + 1)];
+    }),
+  );
+}
+
+function addButtons(base: string): void {
+  for (const element of document.querySelectorAll<HTMLElement>(
+    "[data-directus]",
+  )) {
+    const parts = parse(element.dataset.directus ?? "");
+    const collection = parts.get("collection");
+    if (!collection) continue;
+    const item = parts.get("item");
+    const path = item
+      ? `${collection}/${encodeURIComponent(item)}`
+      : collection;
+    element.append(
+      button(`${base}/admin/content/${path}`, `Edit in Directus`, "pencil"),
+    );
+  }
+  for (const element of document.querySelectorAll<HTMLElement>(
+    "[data-directus-new]",
+  )) {
+    const collection = element.dataset.directusNew;
+    if (!collection) continue;
+    element.append(
+      button(
+        `${base}/admin/content/${collection}/+`,
+        "New in Directus",
+        "plus",
+      ),
+    );
+  }
+}
+
 const base = stored();
-if (base) {
+if (base && window.self === window.top) {
+  document.documentElement.classList.add("admin");
+  addButtons(base);
   const bar = document.createElement("nav");
   bar.className = "admin-bar";
   bar.setAttribute("aria-label", "Edit in Directus");
   for (const [label, path] of targets()) {
-    bar.append(link(`${base}/admin/content/${path}`, `edit ${label}`));
+    const verb = path.endsWith("/+") ? "new" : "edit";
+    bar.append(link(`${base}/admin/content/${path}`, `${verb} ${label}`));
   }
   bar.append(link(`${base}/admin/content/posts/+`, "new post"));
   const off = document.createElement("a");
@@ -46,4 +110,15 @@ if (base) {
   off.textContent = "admin";
   bar.append(off);
   document.body.append(bar);
+}
+
+if (window.self !== window.top) {
+  void import("@directus/visual-editing").then(({ apply }) =>
+    apply({
+      directusUrl: DIRECTUS_PUBLIC_URL,
+      // The save also refreshed the site (src/pages/api/refresh.ts); the
+      // reload waits for that copy.
+      onSaved: () => window.location.reload(),
+    }),
+  );
 }

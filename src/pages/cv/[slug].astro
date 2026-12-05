@@ -6,6 +6,7 @@ import Footer from "../../components/common/Footer.astro";
 import Header from "../../components/common/Header.astro";
 import MediaLogo from "../../components/common/MediaLogo.astro";
 import { ArrowLeft, ArrowRight, ArrowUpRight } from "lucide-astro";
+import { editAttr } from "../../lib/edit";
 import {
   formatCVDate,
   getCVCollectionsData,
@@ -208,7 +209,9 @@ const icon =
       <p>
         <a href="/cv"><ArrowLeft class="inline" aria-hidden="true" />CV</a>
       </p>
-      <h1><MediaLogo id={entry.visual} />{entry.title}</h1>
+      <h1 data-directus={editAttr("cv_entries", entry.slug)}>
+        <MediaLogo id={entry.visual} />{entry.title}
+      </h1>
       <p class="summary">{summary}</p>
       <p class="facts">
         {facts.filter(Boolean).map((fact) => <span>

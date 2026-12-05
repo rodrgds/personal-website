@@ -19,7 +19,8 @@ const SQL = `WITH RECURSIVE tree AS (
   FROM uses u
   JOIN tree t ON u.parent = t.id
 )
-SELECT section, subsection, depth, name, url, description, logo_url, referral
+SELECT id, section, subsection, depth, name, url, description, logo_url,
+  referral
 FROM tree
 ORDER BY path`;
 
@@ -36,6 +37,7 @@ for (const row of await queryPublicDatabase(SQL)) {
   const subsection = textOf(row.subsection);
   const depth = Number(row.depth);
   const node: UsesNode = {
+    id: textOf(row.id) ?? "",
     name: textOf(row.name) ?? "",
     url: textOf(row.url),
     description: textOf(row.description),
@@ -85,7 +87,7 @@ const columns = [sections.slice(0, 1), sections.slice(1)];
             class="cascade"
             style={`--s: ${index * 2 + side}`}
           >
-            <h2>{section}</h2>
+            <h2 data-directus-new="uses">{section}</h2>
             {groups.map((group) => (
               <>
                 {group.subsection && <h3>{group.subsection}</h3>}
