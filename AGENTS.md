@@ -91,9 +91,8 @@ old circled "New"), about three of them in the first screen. A post's
 title shares a view transition name with its page's `h1`, so it moves
 there. Where you land on the home (`html.landing`: a new tab, another site or a
 reload, not another page of the site), it rises in item by item, the bio
-line by line (after benji.org), the writing and footer 1s after the
-intro so it stands alone for a moment, and the header links follow left
-to right at 2.2s. The same rule holds for every page's entrance. The footer shows the main accounts,
+line by line (after benji.org), the writing and footer 300ms after the
+intro, and the header links follow left to right at 1.6s. The same rule holds for every page's entrance. The footer shows the main accounts,
 "more" for the rest, then rss and `ssh.pub`.
 
 Admin mode is per browser: `/admin` stores the Directus address in
