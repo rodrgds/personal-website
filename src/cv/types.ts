@@ -117,6 +117,8 @@ export interface CVCollectionsData {
 
 export interface CVEducation {
   slug: string;
+  /** Directus file id of the logo. */
+  logo?: string;
   institution: string;
   degree: string;
   area: string;
@@ -131,6 +133,8 @@ export interface CVEducation {
 
 export interface CVExperience {
   slug: string;
+  /** Directus file id of the logo. */
+  logo?: string;
   company: string;
   role: string;
   type: string;
@@ -145,6 +149,8 @@ export interface CVExperience {
 
 export interface CVProject {
   slug: string;
+  /** Directus file id of the logo. */
+  logo?: string;
   name: string;
   startDate: string;
   endDate?: string;

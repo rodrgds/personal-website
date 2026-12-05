@@ -194,10 +194,13 @@ export function resolveCVProfile(
   data: CVCollectionsData,
   profile: CVProfile,
 ): ResolvedCV {
-  const { include, sortStrategy, overrides } = profile;
+  const { include, sortStrategy, overrides, featuredProjectsOnly } = profile;
 
   let experienceEntries = filterByInclude(data.experience, include?.experience);
   let projectEntries = filterByInclude(data.projects, include?.projects);
+  if (featuredProjectsOnly) {
+    projectEntries = projectEntries.filter((entry) => entry.data.featured);
+  }
   let educationEntries = filterByInclude(data.education, include?.education);
   let certificationEntries = filterByInclude(
     data.certifications,
@@ -219,6 +222,7 @@ export function resolveCVProfile(
   const education: CVEducation[] = educationEntries.map(
     ({ id, data: item }) => ({
       slug: id,
+      logo: item.logo,
       institution: item.institution,
       degree: item.degree,
       area: item.area,
@@ -235,6 +239,7 @@ export function resolveCVProfile(
   const experience: CVExperience[] = experienceEntries.map(
     ({ id, data: item }) => ({
       slug: id,
+      logo: item.logo,
       company: item.company,
       role: item.role,
       type: item.type,
@@ -250,6 +255,7 @@ export function resolveCVProfile(
 
   const projects: CVProject[] = projectEntries.map(({ id, data: item }) => ({
     slug: id,
+    logo: item.logo,
     name: item.name,
     startDate: item.startDate,
     endDate: item.endDate,

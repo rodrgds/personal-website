@@ -180,7 +180,7 @@ with `bun run personal-data schema`. Pages read them through `src/lib/cms/`
 (one-minute cache that keeps the last good copy) and are rendered per request,
 so an edit shows without a deploy. The CV PDF is compiled with Typst on
 request and cached until its source changes, so the runtime needs Typst too.
-Its fonts (Gloock and Public Sans, both OFL, licences alongside)
+Its fonts (Geist Serif and Geist, OFL, licence alongside)
 are committed in `src/cv/fonts`; `src/cv/compiler.ts` passes that folder,
 resolved from the working directory, with `--ignore-system-fonts`, so local
 and production PDFs match. Production's Nix Typst (0.14) rejects variable
@@ -188,7 +188,9 @@ fonts: add static files only. The PDF route puts the home page photo
 (`homepage.image`, a 400px JPEG via the media cache; the favicon,
 `src/pages/favicon.png.ts`, is cut round from the same photo) next to the `.typ`; the
 `.typ` download has no photo, and a profile can turn it off with
-`photo: false`.
+`photo: false`. Entry logos go next to it too (the `Logos` folder files, as
+PNG; `white`-tagged ones negated by Directus so they print dark). The default
+profile lists only projects marked Featured.
 `src/cv/data.ts` maps `cv_entries` rows back to the per-kind CV types. The PDF's Skills lines are the `cv_skills`
 collection (a label and its items, in dragged order). The Typst template is
 a `String.raw` string: write non-ASCII in it as Typst escapes (`\u{00B7}`),

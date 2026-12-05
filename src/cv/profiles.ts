@@ -19,6 +19,8 @@ export interface CVProfile {
     certifications?: string[];
     honors?: string[];
   };
+  /** List only the projects marked Featured in Directus. */
+  featuredProjectsOnly?: boolean;
   sectionOrder?: CVSectionKey[];
   sectionTitles?: Partial<Record<CVSectionKey, string>>;
   sortStrategy?: "date-desc" | "alphabetical";
@@ -29,6 +31,7 @@ const defaultProfile: CVProfile = {
   label: "Rodrigo Dias - CV",
   headline: "Software Engineer",
   sortStrategy: "date-desc",
+  featuredProjectsOnly: true,
 };
 
 export const cvProfiles = {

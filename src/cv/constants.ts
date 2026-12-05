@@ -8,10 +8,11 @@ export const CV_IDENTITY = {
   personalSite: "rgo.pt",
   /** Links only; a calmer orange than the site's, for print. */
   accentColor: "#A8460F",
-  /** Families shipped in src/cv/fonts, so production needs no system fonts. */
+  /** Families shipped in src/cv/fonts, so production needs no system fonts.
+   * Geist Serif, like the site's titles, has a regular weight only. */
   fonts: {
-    serif: "Gloock",
-    sans: "Public Sans",
+    heading: "Geist Serif",
+    body: "Geist",
   },
   paper: "a4",
   lang: "en",
