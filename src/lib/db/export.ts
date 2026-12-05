@@ -14,7 +14,6 @@ import {
   type JsonValue,
 } from "../json";
 import { getPersonalDataDirectus } from "../personal-data/directus";
-import { isMusic } from "./music";
 import { PUBLIC_TABLES, VIEWS, type PublicTable } from "./schema";
 
 type Row = Record<string, SqlValue>;
@@ -205,9 +204,6 @@ async function loadRows(): Promise<Record<string, Row[]>> {
     readAll("heart_rate", ["time", "bpm", "min_bpm", "max_bpm"]),
   ]);
 
-  const musicRows = scrobbles.filter((row) =>
-    isMusic(text(row.artist), text(row.track)),
-  );
   const songIds = new Set(
     recordings
       .filter((row) => text(row.title) !== null)
@@ -219,9 +215,9 @@ async function loadRows(): Promise<Record<string, Row[]>> {
     return seconds === null ? null : Math.round(seconds / 60);
   };
 
-  // Two sleep apps can log the same night, so sessions overlap or repeat.
-  // Keep one copy of each (preferring a copy with stage details), and count a
-  // day's sleep as the time they cover.
+  // One row per session: the health endpoint ids a session by its start, so
+  // a second app logging the same night updates it. A day's sleep is the
+  // time its sessions cover.
   interface SleepSessionRow {
     date: string | null;
     started_at: string | null;
@@ -233,19 +229,17 @@ async function loadRows(): Promise<Record<string, Row[]>> {
     awake_minutes: number | null;
     data_origin: string | null;
   }
-  const sessionByKey = new Map<string, SleepSessionRow>();
-  for (const row of sleep) {
+  const sessions = sleep.map((row): SleepSessionRow => {
     const durationSec = num(row.duration_seconds) ?? 0;
     const endedAt = text(row.session_end_time);
     const endMs = endedAt ? Date.parse(endedAt) : Number.NaN;
-    const startedAt =
-      text(row.session_start_time) ??
-      (Number.isFinite(endMs)
-        ? new Date(endMs - durationSec * 1_000).toISOString()
-        : null);
-    const session: SleepSessionRow = {
+    return {
       date: text(row.date),
-      started_at: startedAt,
+      started_at:
+        text(row.session_start_time) ??
+        (Number.isFinite(endMs)
+          ? new Date(endMs - durationSec * 1_000).toISOString()
+          : null),
       ended_at: endedAt,
       minutes: Math.round(durationSec / 60),
       deep_minutes: stageMinutes(row.deep_seconds),
@@ -254,22 +248,7 @@ async function loadRows(): Promise<Record<string, Row[]>> {
       awake_minutes: stageMinutes(row.awake_seconds),
       data_origin: text(row.data_origin),
     };
-    const key = `${session.ended_at}|${session.minutes}`;
-    const prev = sessionByKey.get(key);
-    const hasStages =
-      session.deep_minutes !== null ||
-      session.rem_minutes !== null ||
-      session.light_minutes !== null;
-    const prevHasStages =
-      prev !== undefined &&
-      (prev.deep_minutes !== null ||
-        prev.rem_minutes !== null ||
-        prev.light_minutes !== null);
-    if (!prev || (hasStages && !prevHasStages)) {
-      sessionByKey.set(key, session);
-    }
-  }
-  const sessions = [...sessionByKey.values()];
+  });
 
   const nights = new Map<string, [number, number][]>();
   // Group staged sleep totals by (date, origin) so overlapping apps never double-count stages.
@@ -476,7 +455,8 @@ async function loadRows(): Promise<Record<string, Row[]>> {
       logo_url: media(row.logo),
       is_primary: bool(row.primary),
     })),
-    scrobbles: musicRows.map((row) => {
+    // The sync stores only music, one row per listen (personal-data/music.ts).
+    scrobbles: scrobbles.map((row) => {
       const song = text(row.recording_mbid);
       return {
         played_at: text(row.played_at),
@@ -489,7 +469,7 @@ async function loadRows(): Promise<Record<string, Row[]>> {
       };
     }),
     songs: (() => {
-      const played = new Set(musicRows.map((row) => text(row.recording_mbid)));
+      const played = new Set(scrobbles.map((row) => text(row.recording_mbid)));
       return recordings
         .filter(
           (row) => songIds.has(String(row.id)) && played.has(String(row.id)),

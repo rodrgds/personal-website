@@ -9,6 +9,7 @@ import {
 import { getPersonalDataDirectus, type PersonalDataDirectus } from "./directus";
 import type { DataSourceRow, SyncMode, SyncResult, SyncSource } from "./model";
 import { SOURCE_LABELS, SYNC_SOURCES } from "./model";
+import { isMusic, listenKey, oneCopyPerListen } from "./music";
 
 const GITHUB_GRAPHQL_ENDPOINT = "https://api.github.com/graphql";
 const LEETCODE_GRAPHQL_ENDPOINT = "https://leetcode.com/graphql";
@@ -874,10 +875,42 @@ async function importListenbrainz(
     before = next;
   }
 
+  // Only music, one row per listen: a listen already stored under another
+  // id (another album name) is not added again.
+  const { kept } = oneCopyPerListen(
+    [...rows.values()]
+      .filter((row) => isMusic(asString(row.artist), asString(row.track)))
+      .map((row) => ({
+        ...row,
+        played_at: asString(row.played_at),
+        artist: asString(row.artist),
+        track: asString(row.track),
+      })),
+  );
+  const stored = await directus.readAll<JsonObject>("music_scrobbles", {
+    fields: ["id", "played_at", "artist", "track"],
+    filter: since
+      ? { played_at: { _gte: new Date(since * 1_000).toISOString() } }
+      : undefined,
+    limit: 5_000,
+  });
+  const storedIds = new Map(
+    stored.map((row) => [
+      listenKey({
+        played_at: asString(row.played_at),
+        artist: asString(row.artist),
+        track: asString(row.track),
+      }),
+      asString(row.id),
+    ]),
+  );
   // ListenBrainz matches a listen to MusicBrainz minutes after it arrives,
   // so later runs fill what was empty; stored values (the Last.fm years'
   // links and covers) are never replaced.
-  const all = [...rows.values()];
+  const all = kept.filter((row) => {
+    const id = storedIds.get(listenKey(row));
+    return id === undefined || id === row.id;
+  });
   const written = await directus.fillMany("music_scrobbles", all);
   const songs = await enrichRecordings(directus, mode);
   return {

@@ -252,9 +252,7 @@ dragged. Short keyword sets (tags, categories) keep the `tags` chips.
   (Bluesky). There are no stored daily totals; the stats copy's
   `daily_activity` view sums them.
 - /stats is worked out from a SQLite copy built for it from Directus by
-  `src/lib/db/export.ts`, which also cleans the data (one copy of sleep
-  logged by two apps, nights as the time sessions cover, no podcasts among
-  scrobbles). It is built once a week, just after the Monday cut (and at
+  `src/lib/db/export.ts`. It is built once a week, just after the Monday cut (and at
   boot when there are no saved stats for the week), queried, and thrown
   away; the resulting rows are saved in the service's cache directory
   (`src/lib/disk-cache.ts`, `$CACHE_DIRECTORY` under systemd), named by the
@@ -340,9 +338,15 @@ dragged. Short keyword sets (tags, categories) keep the `tags` chips.
   between every pair of number columns), each with at least one preset.
   Category labels are spaced for the viewer's width so phones stay legible
   (`setChartWidth()` in `chart-kit.ts` sets that width to a /stats tile's).
-- `scrobbles` leaves out YouTube videos the scrobblers logged that are not music
-  (esports matches, podcasts, vlogs): `src/lib/db/music.ts`, applied in
-  the export. Add new channels there.
+- Data is cleaned where it is written, not in the export. The ListenBrainz
+  sync (`src/lib/personal-data/music.ts`) stores only music (no esports
+  matches, podcasts or vlogs the scrobblers logged; add new channels there)
+  and one row per listen (a listen sent twice under different album names
+  keeps the copy with the most song data, and one already stored is not
+  added again). The health endpoint ids a sleep session by its start, so a
+  second app logging the same night updates it. After cleaning existing
+  rows, bump `DATA_VERSION` in `src/lib/stats.ts` so the saved stats are
+  worked out again.
 - Health Connect Webhook refuses a manual sync over about 25,000 records;
   heart rate at its coarsest (15 min) is ~96 a day, so backfill a year in
   ranges of about five months (Home, Manual Sync, Custom selection). The

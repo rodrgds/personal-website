@@ -130,6 +130,12 @@ export class PersonalDataDirectus {
           signal: AbortSignal.timeout(DEFAULT_TIMEOUT_MS),
         });
 
+        // A delete answers 204 with no body, which is not a failed read.
+        if (response.status === 204) {
+          // SAFETY: only deletes get 204, and their callers expect no data.
+          return undefined as T;
+        }
+
         // SAFETY: the caller owns T and the endpoint returns a Directus item
         // envelope; a missing or non-JSON body degrades to null data below.
         const body = (await response

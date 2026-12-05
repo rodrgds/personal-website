@@ -447,10 +447,15 @@ const valueOf = (value: SqlValue): StatValue =>
 let cached: { cut: number; stats: Stats } | undefined;
 let working: { cut: number; stats: Promise<Stats> } | undefined;
 
-/** Names the saved stats by what they were worked out from: the week and
- * the chart list with each chart's query. */
+/** Bump when the data behind the charts changes in a way the definitions
+ * do not show (a clean-up in Directus, a change to the export), so saved
+ * stats are worked out again. */
+const DATA_VERSION = 2;
+
+/** Names the saved stats by what they were worked out from: the week, the
+ * data version and the chart list with each chart's query. */
 const savedName = (cut: number): string => {
-  const definitions = JSON.stringify([STAT_GROUPS, PRESETS]);
+  const definitions = JSON.stringify([DATA_VERSION, STAT_GROUPS, PRESETS]);
   const digest = createHash("sha256").update(definitions).digest("hex");
   return `stats-${cut}-${digest.slice(0, 16)}.json`;
 };
