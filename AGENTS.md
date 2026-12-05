@@ -212,7 +212,9 @@ them, so change a form there, not in the admin. `uses.parent` is a
 metadata-only relation with a `children` tree view. List columns and
 bookmarks (CV per kind, uses top level, post drafts) are Directus presets.
 Directus returns booleans as `0`/`1`: read them with `isTrue()` from
-`src/lib/cms/content.ts`.
+`src/lib/cms/content.ts`. A post's "updated" day is Directus' automatic
+`date_updated` (`updatedDay()`), shown when later than `published_at`;
+there is no hand-set updated field.
 
 Edits show at once: the Directus flow "Refresh the site" POSTs to
 `/api/refresh` after any create, update or delete in the content

@@ -109,11 +109,24 @@ interface PostRow extends JsonObject {
   title: string;
   description: string;
   published_at: string;
-  updated_at: string | null;
+  date_updated: string | null;
   tags: string[] | null;
   cover_image: string | null;
   katex: DirectusBoolean;
   body: string;
+}
+
+/**
+ * The day a post was last saved in Directus (its automatic `date_updated`),
+ * or null when that is not after the day it was published.
+ */
+export function updatedDay(
+  publishedAt: string,
+  dateUpdated: JsonValue | undefined,
+): string | null {
+  if (!isJsonString(dateUpdated)) return null;
+  const day = dateUpdated.slice(0, 10);
+  return day > publishedAt.slice(0, 10) ? day : null;
 }
 
 function toPost(row: PostRow): Post {
@@ -126,7 +139,7 @@ function toPost(row: PostRow): Post {
     title: row.title,
     description: row.description ?? "",
     publishedAt: String(row.published_at ?? "").slice(0, 10),
-    updatedAt: row.updated_at ? String(row.updated_at).slice(0, 10) : null,
+    updatedAt: updatedDay(String(row.published_at ?? ""), row.date_updated),
     tags: strings(row.tags),
     coverImage: row.cover_image,
     katex: isTrue(row.katex),

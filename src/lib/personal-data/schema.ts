@@ -634,8 +634,10 @@ export const PERSONAL_DATA_SCHEMA: CollectionDefinition[] = [
       form(field("description", "text", { required: true }), {
         note: "One or two sentences for the list, RSS and link previews.",
       }),
-      half(field("published_at", "date", { required: true, indexed: true })),
-      half(field("updated_at", "date")),
+      half(
+        field("published_at", "date", { required: true, indexed: true }),
+        "The page shows the day of the last save too, when it is later.",
+      ),
       half(tags("tags")),
       half(file("cover_image")),
       form(markdown("body", true), { note: PICTURES_NOTE }),

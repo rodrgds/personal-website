@@ -13,6 +13,7 @@ import {
   type JsonObject,
   type JsonValue,
 } from "../json";
+import { updatedDay } from "../cms/content";
 import { getPersonalDataDirectus } from "../personal-data/directus";
 import { PUBLIC_TABLES, VIEWS, type PublicTable } from "./schema";
 
@@ -383,7 +384,7 @@ async function loadRows(): Promise<Record<string, Row[]>> {
       title: text(row.title),
       description: text(row.description),
       published_at: text(row.published_at),
-      updated_at: text(row.updated_at),
+      updated_at: updatedDay(text(row.published_at) ?? "", row.date_updated),
       tags: json(row.tags),
       body: text(row.body),
     })),
