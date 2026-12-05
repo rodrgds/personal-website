@@ -31,8 +31,10 @@ export default defineConfig({
     "/projects": "/cv",
     // /now moved onto the home page.
     "/now": "/#now",
-    // There is one CV now; the compact PDF's links get the full one.
-    "/cv/compact.pdf": "/cv/default.pdf",
+    // There is one CV, at /cv.pdf; the old profile URLs get it.
+    "/cv/compact.pdf": "/cv.pdf",
+    "/cv/default.pdf": "/cv.pdf",
+    "/cv/default.typ": "/cv.typ",
     // About is the home's "Read more" now.
     "/about": "/#about",
     // The SQL explorer became a page of fixed charts.

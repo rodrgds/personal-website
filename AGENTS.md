@@ -40,7 +40,7 @@ gate; `verify-full` additionally runs the secret-dependent production build.
 
 There is no test framework or code linter configured. Here, `lint` means the
 existing formatting and Astro diagnostics; do not claim or add a fake test suite.
-CV PDFs render on request (src/pages/cv/[profile].pdf.ts), so the server, not only the build, needs Typst and the fonts in src/cv/fonts.
+The CV PDF (/cv.pdf) renders on request (src/pages/cv.pdf.ts), so the server, not only the build, needs Typst and the fonts in src/cv/fonts.
 
 ## Default task workflow
 

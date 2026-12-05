@@ -837,7 +837,7 @@ export const PERSONAL_DATA_SCHEMA: CollectionDefinition[] = [
   },
   {
     collection: "cv_skills",
-    previewUrl: "https://rgo.pt/cv/default.pdf",
+    previewUrl: "https://rgo.pt/cv.pdf",
     icon: "psychology",
     note: "The Skills lines at the end of the CV PDF, in this order.",
     displayTemplate: "{{label}}",

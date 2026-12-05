@@ -1,12 +1,12 @@
 import type { APIRoute } from "astro";
-import { compileTypstToPDF, type TypstAsset } from "../../cv/compiler";
-import { getCVCollectionsData, resolveCVProfile } from "../../cv/data";
-import { cvProfiles, type CVProfileSlug } from "../../cv/profiles";
-import { generateTypst } from "../../cv/typst";
-import { getHomepageContent } from "../../lib/cms/homepage";
-import { getLogos } from "../../lib/cms/logos";
-import { fileIdOf } from "../../lib/cms/media";
-import { load } from "../../lib/cms/media-cache";
+import { compileTypstToPDF, type TypstAsset } from "../cv/compiler";
+import { getCVCollectionsData, resolveCVProfile } from "../cv/data";
+import { cvProfiles } from "../cv/profiles";
+import { generateTypst } from "../cv/typst";
+import { getHomepageContent } from "../lib/cms/homepage";
+import { getLogos } from "../lib/cms/logos";
+import { fileIdOf } from "../lib/cms/media";
+import { load } from "../lib/cms/media-cache";
 
 // Rendered on request from Directus, so a CV edit shows without a deploy.
 
@@ -83,19 +83,8 @@ async function loadLogos(ids: string[]): Promise<LoadedLogo[]> {
   return loaded.filter((logo) => logo !== undefined);
 }
 
-export const GET: APIRoute = async ({ params }) => {
-  const profileSlug = params.profile;
-  // SAFETY: checked with `in` against cvProfiles in the same expression.
-  const profile =
-    profileSlug !== undefined && profileSlug in cvProfiles
-      ? cvProfiles[profileSlug as CVProfileSlug]
-      : undefined;
-
-  if (!profile) {
-    return new Response(`CV profile "${params.profile}" not found.`, {
-      status: 404,
-    });
-  }
+export const GET: APIRoute = async () => {
+  const profile = cvProfiles.default;
 
   const [collections, photo] = await Promise.all([
     getCVCollectionsData(),
@@ -121,7 +110,7 @@ export const GET: APIRoute = async ({ params }) => {
     status: 200,
     headers: {
       "Content-Type": "application/pdf",
-      "Content-Disposition": `inline; filename="rodrigo-dias-cv-${profileSlug}.pdf"`,
+      "Content-Disposition": `inline; filename="rodrigo-dias-cv.pdf"`,
       "Cache-Control": "public, max-age=300",
     },
   });

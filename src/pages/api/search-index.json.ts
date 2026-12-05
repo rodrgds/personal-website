@@ -78,7 +78,7 @@ const ACTIONS: SearchEntry[] = [
     title: "CV as PDF",
     subtitle: "Download the CV",
     keywords: "resume",
-    url: "/cv/default.pdf",
+    url: "/cv.pdf",
   },
   {
     group: "Links",
