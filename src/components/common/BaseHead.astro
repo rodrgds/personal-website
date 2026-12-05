@@ -159,20 +159,22 @@ const pageUrl = new URL(
     animation-duration: 250ms;
     animation-timing-function: var(--ease-in-out);
   }
+  /* The old column is nearly gone before the new one comes, so the two
+     entries' text never shows on top of each other. */
   :root:active-view-transition-type(to-older) {
     &::view-transition-old(entry) {
-      animation: 220ms var(--ease-out) both entry-out-left;
+      animation: 140ms var(--ease-out) both entry-out-left;
     }
     &::view-transition-new(entry) {
-      animation: 260ms var(--ease-out) both entry-in-right;
+      animation: 240ms var(--ease-out) 90ms both entry-in-right;
     }
   }
   :root:active-view-transition-type(to-newer) {
     &::view-transition-old(entry) {
-      animation: 220ms var(--ease-out) both entry-out-right;
+      animation: 140ms var(--ease-out) both entry-out-right;
     }
     &::view-transition-new(entry) {
-      animation: 260ms var(--ease-out) both entry-in-left;
+      animation: 240ms var(--ease-out) 90ms both entry-in-left;
     }
   }
   @keyframes entry-out-left {
@@ -201,37 +203,6 @@ const pageUrl = new URL(
       opacity: 0;
       transform: translateX(-2rem);
       filter: blur(2px);
-    }
-  }
-  /* A swipe (src/lib/cv-swipe.ts) brings the next entry in itself: its
-     copy of the column settles into the page's own, which shows over it,
-     and the column it leaves goes on out of the screen. */
-  :root:active-view-transition-type(swipe) {
-    &::view-transition-group(entry) {
-      animation-duration: 200ms;
-      animation-timing-function: var(--ease-out);
-    }
-    &::view-transition-old(entry) {
-      animation: none;
-    }
-    &::view-transition-new(entry) {
-      animation: 120ms ease both entry-fade;
-    }
-    &:active-view-transition-type(to-older)::view-transition-old(entry-out) {
-      animation: 200ms var(--ease-out) both swipe-out-left;
-    }
-    &:active-view-transition-type(to-newer)::view-transition-old(entry-out) {
-      animation: 200ms var(--ease-out) both swipe-out-right;
-    }
-  }
-  @keyframes swipe-out-left {
-    to {
-      transform: translateX(-100vw);
-    }
-  }
-  @keyframes swipe-out-right {
-    to {
-      transform: translateX(100vw);
     }
   }
   /* Reduced motion keeps the fade and drops the slide. */

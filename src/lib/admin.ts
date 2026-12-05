@@ -66,6 +66,7 @@ function addButtons(base: string): void {
   for (const element of document.querySelectorAll<HTMLElement>(
     "[data-directus]",
   )) {
+    if (element.querySelector(":scope > .admin-edit")) continue;
     const parts = parse(element.dataset.directus ?? "");
     const collection = parts.get("collection");
     if (!collection) continue;
@@ -81,7 +82,7 @@ function addButtons(base: string): void {
     "[data-directus-new]",
   )) {
     const collection = element.dataset.directusNew;
-    if (!collection) continue;
+    if (!collection || element.querySelector(":scope > .admin-edit")) continue;
     element.append(
       button(
         `${base}/admin/content/${collection}/+`,
@@ -92,6 +93,22 @@ function addButtons(base: string): void {
   }
 }
 
+/** The bar's links for the page as it is now (the edit meta changes when
+ * a CV entry swaps in place). */
+function fillBar(bar: HTMLElement, base: string): void {
+  const links: HTMLAnchorElement[] = [];
+  for (const [label, path] of targets()) {
+    const verb = path.endsWith("/+") ? "new" : "edit";
+    links.push(link(`${base}/admin/content/${path}`, `${verb} ${label}`));
+  }
+  links.push(link(`${base}/admin/content/posts/+`, "new post"));
+  const off = document.createElement("a");
+  off.href = "/admin";
+  off.className = "off";
+  off.textContent = "admin";
+  bar.replaceChildren(...links, off);
+}
+
 const base = stored();
 if (base && window.self === window.top) {
   document.documentElement.classList.add("admin");
@@ -99,17 +116,14 @@ if (base && window.self === window.top) {
   const bar = document.createElement("nav");
   bar.className = "admin-bar";
   bar.setAttribute("aria-label", "Edit in Directus");
-  for (const [label, path] of targets()) {
-    const verb = path.endsWith("/+") ? "new" : "edit";
-    bar.append(link(`${base}/admin/content/${path}`, `${verb} ${label}`));
-  }
-  bar.append(link(`${base}/admin/content/posts/+`, "new post"));
-  const off = document.createElement("a");
-  off.href = "/admin";
-  off.className = "off";
-  off.textContent = "admin";
-  bar.append(off);
+  fillBar(bar, base);
   document.body.append(bar);
+  // CV entries swap in place (src/lib/cv-flip.ts): the new column's items
+  // get their pencils and the bar its links.
+  document.addEventListener("page:swap", () => {
+    addButtons(base);
+    fillBar(bar, base);
+  });
 }
 
 if (window.self !== window.top) {

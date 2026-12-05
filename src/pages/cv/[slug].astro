@@ -187,16 +187,7 @@ const icon =
           navigation.activation &&
           navigation.activation.from &&
           navigation.activation.from.url;
-        // A swipe (src/lib/cv-swipe.ts) has already slid this entry in.
-        var swiped = null;
-        try {
-          swiped = sessionStorage.getItem("cv-swiped");
-          sessionStorage.removeItem("cv-swiped");
-        } catch {}
         if (!event.viewTransition || !from) return;
-        if (swiped === location.pathname) {
-          event.viewTransition.types.add("swipe");
-        }
         var path = new URL(from).pathname;
         if (path === olderPath) event.viewTransition.types.add("to-newer");
         if (path === newerPath) event.viewTransition.types.add("to-older");
