@@ -37,6 +37,8 @@ export default defineConfig({
     "/about": "/#about",
     // The SQL explorer became a page of fixed charts.
     "/db": "/stats",
+    // lcom-ng is told inside the LCOM Arcade entry now.
+    "/cv/lcom-ng": "/cv/arcade",
   },
   compressHTML: false,
   // Each page's CSS (a few KB) goes in its HTML: no request before the

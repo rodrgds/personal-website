@@ -5,31 +5,68 @@ import Header from "../components/common/Header.astro";
 import MediaLogo from "../components/common/MediaLogo.astro";
 import { ArrowRight } from "lucide-astro";
 import { editAttr } from "../lib/edit";
-import { cvEnd, getCVRows, monthName } from "../cv/list";
+import { cvEnd, getCVRows, monthName, type CVRow } from "../cv/list";
 
-// The page is one query over the public database (src/cv/list.ts): every
-// entry under the year it started, newest first. The main ones (`featured`
-// in Directus) show; "more" at the bottom adds the rest. Ongoing ones
-// end in "present", which src/lib/notes.ts underlines.
+// The page is one query over the public database (src/cv/list.ts), shown
+// two ways: every entry under the year it started, or under its kind (the
+// switch at the top, remembered per browser), newest first either way. The
+// main ones (`featured` in Directus) show; "more" at the bottom adds the
+// rest. Ongoing ones end in "present", which src/lib/notes.ts underlines.
 const rows = await getCVRows();
-// The order things rise in on load: years and main rows as they appear,
-// 60ms apart and capped; the rest rise in their own order when shown.
-let mainStep = 0;
-let restStep = 0;
-const step = (main: boolean): number =>
-  Math.min(main ? mainStep++ : restStep++, 12);
-const years = [...new Set(rows.map((row) => row.startDate.slice(0, 4)))].map(
-  (year) => {
-    const inYear = rows.filter((row) => row.startDate.startsWith(year));
-    const hasMain = inYear.some((row) => row.featured);
+
+interface Group {
+  id: string;
+  label: string;
+  /** The year the dates are in, so they can leave it out. */
+  year?: string;
+  /** The kind shown under each entry, unless it is the group's. */
+  kind?: string;
+  rows: CVRow[];
+}
+const byYear: Group[] = [
+  ...new Set(rows.map((row) => row.startDate.slice(0, 4))),
+].map((year) => ({
+  id: year,
+  label: year,
+  year,
+  rows: rows.filter((row) => row.startDate.startsWith(year)),
+}));
+const KINDS = [
+  ["work", "Work", ["Work"]],
+  ["projects", "Projects", ["Project", "University project"]],
+  ["education", "Education", ["Education"]],
+  ["awards", "Awards", ["Award"]],
+  ["courses", "Courses", ["Course"]],
+] satisfies [string, string, string[]][];
+const byKind: Group[] = KINDS.map(([id, label, kinds]) => ({
+  id,
+  label,
+  kind: kinds.length === 1 ? kinds[0] : undefined,
+  rows: rows.filter((row) => kinds.includes(row.kind)),
+})).filter((group) => group.rows.length > 0);
+
+// The order things rise in on load: headings and main rows as they
+// appear, 60ms apart and capped; the rest rise in their own order when
+// shown. Each view counts its own.
+function steps(groups: Group[]) {
+  let main = 0;
+  let rest = 0;
+  const step = (isMain: boolean): number =>
+    Math.min(isMain ? main++ : rest++, 12);
+  return groups.map((group) => {
+    const hasMain = group.rows.some((row) => row.featured);
     return {
-      year,
+      ...group,
       hasMain,
       step: step(hasMain),
-      rows: inYear.map((row) => ({ ...row, step: step(row.featured) })),
+      rows: group.rows.map((row) => ({ ...row, step: step(row.featured) })),
     };
-  },
-);
+  });
+}
+const views = [
+  { name: "year", groups: steps(byYear) },
+  { name: "kind", groups: steps(byKind) },
+];
 const restCount = rows.filter((row) => !row.featured).length;
 ---
 
@@ -53,50 +90,68 @@ const restCount = rows.filter((row) => !row.featured).length;
           );
         if (match) window.location.replace("/cv/" + match[2]);
       })();
+      // The grouping picked last time, set before the list draws.
+      try {
+        if (localStorage.getItem("cv-view") === "kind")
+          document.documentElement.dataset.cvView = "kind";
+      } catch {}
     </script>
   </head>
   <body>
     <Header />
     <main data-no-peek>
       <h1 class="visually-hidden">CV</h1>
-      {years.map(({ year, hasMain, step, rows }) => <section
-        id={year}
-        class:list={{ rest: !hasMain }}
-      >
-        <h2 style={`--i: ${step}`}>{year}</h2>
-        <ul>
-          {rows.map((row) => <li
-            class:list={{ rest: !row.featured }}
-            style={`--i: ${row.step}`}
-            data-directus={editAttr("cv_entries", row.id)}
-            data-edit-gutter
-          >
-            <a class="row" href={`/cv/${row.id}`}>
-              <span class="what">
-                <MediaLogo id={row.logo} /><b
-                  class:list={["title", { main: row.featured }]}
-                  >{row.title}</b
-                >{row.subtitle && <>, {row.subtitle}</>}
-                <br />
-                <small>{row.kind}</small>
-              </span>
-              <small class="when"
-                >{monthName(row.startDate, year)}{cvEnd(row) && " to "}{cvEnd(
-                  row,
-                  year,
-                ) === "present" ? (
-                  <span data-note="underline">present</span>
-                ) : (
-                  cvEnd(row, year)
-                )}</small
-              >
-              <span class="go" aria-hidden="true"
-                ><ArrowRight class="inline"
-              /></span>
-            </a>
-          </li>)}
-        </ul>
-      </section>)}
+      <p class="views" role="group" aria-label="Group the CV">
+        <button type="button" data-view="year" aria-pressed="true">
+          per year
+        </button
+        ><span aria-hidden="true">·</span
+        ><button type="button" data-view="kind" aria-pressed="false">
+          per category
+        </button>
+      </p>
+      {views.map(({ name, groups }) => <div class="view" data-view={name}>
+        {groups.map((group) => <section
+          id={group.id}
+          class:list={{ rest: !group.hasMain }}
+        >
+          <h2 style={`--i: ${group.step}`}>{group.label}</h2>
+          <ul>
+            {group.rows.map((row) => <li
+              class:list={{ rest: !row.featured }}
+              style={`--i: ${row.step}`}
+              data-directus={editAttr("cv_entries", row.id)}
+              data-edit-gutter
+            >
+              <a class="row" href={`/cv/${row.id}`}>
+                <span class="what">
+                  <MediaLogo id={row.logo} /><b
+                    class:list={["title", { main: row.featured }]}
+                    >{row.title}</b
+                  >{row.subtitle && <>, {row.subtitle}</>}
+                  {row.kind !== group.kind && (
+                    <>
+                      <br />
+                      <small>{row.kind}</small>
+                    </>
+                  )}
+                </span>
+                <small class="when"
+                  >{monthName(row.startDate, group.year)}{cvEnd(row) &&
+                    " to "}{cvEnd(row, group.year) === "present" ? (
+                    <span data-note="underline">present</span>
+                  ) : (
+                    cvEnd(row, group.year)
+                  )}</small
+                >
+                <span class="go" aria-hidden="true"
+                  ><ArrowRight class="inline"
+                /></span>
+              </a>
+            </li>)}
+          </ul>
+        </section>)}
+      </div>)}
       {restCount > 0 && <p class="more">
         <button
           type="button"
@@ -113,11 +168,48 @@ const restCount = rows.filter((row) => !row.featured).length;
     </main>
     <Footer />
     <style>
-      /* The year in a narrow column on the left, staying in view while its
-         entries scroll past. */
+      /* Per year or per category: the other view is not drawn. */
+      .view[data-view="kind"],
+      :global(html[data-cv-view="kind"]) .view[data-view="year"] {
+        display: none;
+      }
+      :global(html[data-cv-view="kind"]) .view[data-view="kind"] {
+        display: block;
+      }
+      /* The switch, quiet, top right above the list. */
+      .views {
+        display: flex;
+        justify-content: flex-end;
+        gap: 0.4em;
+        margin: 0 0 0.25rem;
+        color: var(--muted);
+        font-size: 0.9rem;
+      }
+      .views button {
+        padding: 0;
+        border: 0;
+        background: none;
+        color: inherit;
+        font: inherit;
+        cursor: pointer;
+        transition: color 150ms ease;
+      }
+      .views button[aria-pressed="true"] {
+        color: var(--fg);
+        text-decoration: underline 1.5px var(--accent);
+        text-underline-offset: 0.22em;
+      }
+      @media (hover: hover) and (pointer: fine) {
+        .views button:hover {
+          color: var(--fg);
+        }
+      }
+      /* The year or category in a narrow column on the left, staying in
+         view while its entries scroll past. */
       section {
+        --label: 4.5rem;
         display: grid;
-        grid-template-columns: 4.5rem minmax(0, 1fr);
+        grid-template-columns: var(--label) minmax(0, 1fr);
         border-top: 1px solid var(--rule);
         padding-top: 0.75rem;
         margin-top: 0.75rem;
@@ -153,6 +245,9 @@ const restCount = rows.filter((row) => !row.featured).length;
       :global(html.cv-all) .main {
         text-decoration: underline 1.5px var(--accent);
         text-underline-offset: 0.22em;
+      }
+      .view[data-view="kind"] section {
+        --label: 7rem;
       }
       .more {
         margin: 1.25rem 0 0;
@@ -340,6 +435,36 @@ const restCount = rows.filter((row) => !row.featured).length;
         );
         document.dispatchEvent(new Event("notes:show"));
       });
+
+      // Per year or per category, remembered for next time. The head
+      // already applied the stored one.
+      const switches =
+        document.querySelectorAll<HTMLButtonElement>(".views button");
+      function showView(view: string): void {
+        if (view === "kind") root.dataset.cvView = "kind";
+        else delete root.dataset.cvView;
+        for (const button of switches) {
+          button.setAttribute(
+            "aria-pressed",
+            String(button.dataset.view === view),
+          );
+        }
+      }
+      showView(root.dataset.cvView ?? "year");
+      for (const button of switches) {
+        button.addEventListener("click", () => {
+          const view = button.dataset.view ?? "year";
+          // The other view shows at once, without the entrance.
+          root.classList.remove("landing");
+          showView(view);
+          try {
+            window.localStorage.setItem("cv-view", view);
+          } catch {
+            // Without storage it resets next time; that is fine.
+          }
+          document.dispatchEvent(new Event("notes:show"));
+        });
+      }
 
       // The nudge: after ten seconds here without a click, once per
       // browser, and gone at the next click.
