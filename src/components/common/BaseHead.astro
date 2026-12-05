@@ -398,6 +398,7 @@ const pageUrl = new URL(
     position: relative;
     display: block;
     text-decoration: none;
+    transition: scale 180ms var(--ease-out);
   }
   /* The play button: a paper disc (after) with an ink triangle (before)
      at the middle of the thumbnail. */
@@ -455,7 +456,10 @@ const pageUrl = new URL(
     [data-zoom] img:not(.logo, a img):hover {
       scale: 1.015;
     }
-    [data-zoom] .gallery img:hover {
+    /* A video grows as a whole, play button included, from anywhere over
+       it: over the button the link is hovered, not the img. */
+    [data-zoom] .gallery img:not(a.video img):hover,
+    [data-zoom] .gallery a.video:hover {
       scale: 1.04;
     }
   }
