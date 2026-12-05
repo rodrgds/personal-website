@@ -101,7 +101,7 @@ body.deck-body {
 }
 
 .deck:not([data-mode="canvas"]) .deck-viewport,
-.deck:not([data-mode="canvas"]) .deck-toolbar,
+.deck:not([data-mode="canvas"]) .deck-toolbar[data-toolbar],
 .deck:not([data-mode="canvas"]) .deck-help {
   display: none;
 }
@@ -308,6 +308,43 @@ body.deck-body {
 
 .deck:not([data-tool="eraser"]) .eraser-ring {
   display: none;
+}
+
+/* The speaker view's pointer (runtime/cursor.ts). JS sets its transform
+   every frame; the tip of the arrow is the element's origin. */
+.remote-cursor {
+  position: absolute;
+  z-index: 4;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.3s;
+  will-change: transform;
+}
+
+.remote-cursor[data-on]:not([data-tool="laser"]) {
+  opacity: 1;
+}
+
+.remote-cursor svg {
+  position: absolute;
+  /* The arrow's tip sits at (4, 4) of 24, scaled to 48px: 8px in. */
+  left: -8px;
+  top: -8px;
+  width: 48px;
+  height: 48px;
+  overflow: visible;
+  filter: drop-shadow(0 3px 6px rgb(0 0 0 / 0.35));
+}
+
+.remote-cursor path {
+  fill: var(--c);
+  stroke: var(--slide-bg);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
 }
 
 .ink-editor {
@@ -1791,6 +1828,73 @@ span.step-focus[data-focused] {
   height: 1080px;
   transform-origin: 0 0;
   pointer-events: none;
+}
+
+/* The presenting window's ink on this slide, mirrored. */
+.speaker-ink {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.deck-speaker:not([data-tool="interact"]) [data-speaker-current] {
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.speaker-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 0;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+
+.deck-speaker .speaker-tools button {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  min-height: 0;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--fg);
+}
+
+.deck-speaker .speaker-tools button:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--fg) 10%, transparent);
+}
+
+.deck-speaker .speaker-tools button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.deck-speaker .speaker-tools button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  color: var(--fg-strong);
+}
+
+.speaker-tools .tb-swatch::after {
+  content: "";
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--c);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--fg) 25%, transparent);
+}
+
+.deck-speaker .speaker-tools .tb-swatch[aria-pressed="true"] {
+  background: transparent;
+  box-shadow: inset 0 0 0 2px var(--c);
 }
 
 .speaker-scale .slide {

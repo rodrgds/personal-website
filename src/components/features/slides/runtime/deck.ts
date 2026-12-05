@@ -1,4 +1,5 @@
 import { Camera, type WorldRect } from "./camera";
+import { RemoteCursor } from "./cursor";
 import { INK_COLORS, Ink, TOOLS, type InkColor, type Tool } from "./ink";
 import { clearMarks, updateMarks } from "./marks";
 import {
@@ -12,6 +13,9 @@ import {
 import { initScript, initSpeaker } from "./speaker";
 import { applyStep, lastStep, prepareSlide } from "./steps";
 import { initWidgets } from "./widgets";
+
+/** Slides are laid out 1920 px wide; the speaker view sends points in these units. */
+const SLIDE_WIDTH = 1920;
 
 const INTERACTIVE =
   "input, textarea, select, button, a, label, [data-interactive]";
@@ -112,7 +116,9 @@ function initCanvas({ root, slug, slides, channel }: DeckContext): void {
 
   const camera = new Camera(world, viewport, () => {
     root.style.setProperty("--zoom", String(camera.view.z));
+    cursor.follow();
   });
+  const cursor = new RemoteCursor(viewport, camera);
   const ink = new Ink(
     { root, viewport, input, svg: inkSvg, overlay },
     camera,
@@ -170,7 +176,32 @@ function initCanvas({ root, slug, slides, channel }: DeckContext): void {
     );
     root.dataset.place = place;
   };
-  ink.onChange = syncToolbar;
+  // The speaker view mirrors the ink on the current slide and the tools.
+  let inkTimer = 0;
+  const sendInk = () => {
+    if (!channel || inkTimer) return;
+    inkTimer = window.setTimeout(() => {
+      inkTimer = 0;
+      const rect = rectOf(slides[index]);
+      channel.postMessage({
+        type: "ink",
+        index,
+        rect,
+        markup: ink.markupIn(rect),
+        tool: ink.tool,
+        color: ink.color,
+        size: ink.sizeIndex,
+        canUndo: ink.canUndo,
+        canRedo: ink.canRedo,
+      } satisfies DeckMessage);
+    }, 16);
+  };
+  ink.onChange = () => {
+    syncToolbar();
+    cursor.style(ink.tool, ink.color);
+    sendInk();
+  };
+  ink.onDraw = sendInk;
 
   initWidgets(map);
   // Slides away from the camera show all their steps, which reads better
@@ -220,6 +251,7 @@ function initCanvas({ root, slug, slides, channel }: DeckContext): void {
     }
     history.replaceState(null, "", `#${index + 1}${step ? `.${step}` : ""}`);
     syncToolbar();
+    sendInk();
     if (broadcast)
       channel?.postMessage({
         type: "state",
@@ -586,13 +618,82 @@ function initCanvas({ root, slug, slides, channel }: DeckContext): void {
       go(target.index, target.step);
   });
 
+  /** The speaker's pointer, from slide units to world coordinates. */
+  const remotePointer = (data: Extract<DeckMessage, { type: "pointer" }>) => {
+    const rect = rectOf(slides[data.index] ?? slides[index]);
+    const unit = rect.width / SLIDE_WIDTH;
+    const points = data.points.map((value, at) =>
+      at % 3 === 0
+        ? rect.x + value * unit
+        : at % 3 === 1
+          ? rect.y + value * unit
+          : value,
+    );
+    if (data.phase === "leave") {
+      cursor.hide();
+      ink.remote("up", [], false);
+      return;
+    }
+    const [x, y] = points.slice(-3);
+    if (x !== undefined && y !== undefined) cursor.moveTo({ x, y });
+    ink.remote(data.phase, points, data.shift);
+  };
+
+  const remoteCommand = (data: Extract<DeckMessage, { type: "command" }>) => {
+    switch (data.name) {
+      case "tool": {
+        const tool = TOOLS.find((value) => value === data.value);
+        if (tool) ink.setTool(tool);
+        break;
+      }
+      case "color": {
+        const color = INK_COLORS.find((value) => value === data.value);
+        if (color) ink.setColor(color);
+        break;
+      }
+      case "size":
+        ink.setSize(Number(data.value));
+        break;
+      case "undo":
+        ink.undo();
+        break;
+      case "redo":
+        ink.redo();
+        break;
+      case "clear-slide":
+        ink.clear(currentRect());
+        break;
+      case "clear-all":
+        ink.clear();
+        break;
+    }
+  };
+
   channel?.addEventListener("message", (event) => {
     const message = deckMessage.safeParse(event.data);
     if (!message.success) return;
-    if (message.data.type === "hello") {
-      channel.postMessage({ type: "state", index, step } satisfies DeckMessage);
-    } else {
-      go(message.data.index, message.data.step, true, false);
+    const data = message.data;
+    switch (data.type) {
+      case "hello":
+        channel.postMessage({
+          type: "state",
+          index,
+          step,
+        } satisfies DeckMessage);
+        sendInk();
+        break;
+      case "state":
+        go(data.index, data.step, true, false);
+        break;
+      case "pointer":
+        remotePointer(data);
+        break;
+      case "command":
+        remoteCommand(data);
+        break;
+      case "ink":
+        // From another presenting window; the speaker view reads these.
+        break;
     }
   });
 

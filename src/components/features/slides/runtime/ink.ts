@@ -313,6 +313,8 @@ export class Ink {
   private readonly camera: Camera;
   private readonly storageKey: string;
   onChange: () => void = () => {};
+  /** Any visible change to the ink, drafts included (the speaker mirrors it). */
+  onDraw: () => void = () => {};
 
   constructor(els: InkElements, camera: Camera, storageKey: string) {
     this.els = els;
@@ -415,10 +417,52 @@ export class Ink {
     this.committed.innerHTML = this.strokes.map(strokeMarkup).join("");
     this.scheduleSave();
     this.onChange();
+    this.onDraw();
   }
 
   private renderDraft(): void {
     this.live.innerHTML = this.draft ? strokeMarkup(this.draft) : "";
+    this.onDraw();
+  }
+
+  /** The strokes on `rect` and the stroke being drawn, as SVG markup. */
+  markupIn(rect: WorldRect): string {
+    const inside = this.strokes.filter((stroke) => {
+      const { x, y } = strokeCenter(stroke);
+      return (
+        x >= rect.x &&
+        x <= rect.x + rect.width &&
+        y >= rect.y &&
+        y <= rect.y + rect.height
+      );
+    });
+    if (this.draft) inside.push(this.draft);
+    return inside.map(strokeMarkup).join("");
+  }
+
+  /**
+   * A pointer from the speaker view, already in world coordinates: x, y and
+   * pressure triples. It draws with the current tool like a local pointer.
+   */
+  remote(
+    phase: "down" | "move" | "up",
+    samples: number[],
+    shift: boolean,
+  ): void {
+    if (this.tool === "interact" || this.tool === "text") return;
+    if (this.tool === "laser") {
+      for (const [x, y] of triples(samples)) {
+        this.pushLaser(
+          x * this.camera.view.z + this.camera.view.x,
+          y * this.camera.view.z + this.camera.view.y,
+        );
+      }
+      return;
+    }
+    const [x = 0, y = 0, pressure = 0.5] = samples;
+    if (phase === "down") this.begin(x, y, pressure, false);
+    else if (phase === "move") this.extend(samples, shift);
+    else this.finish();
   }
 
   private load(): void {
@@ -476,6 +520,17 @@ export class Ink {
     }
     if (this.tool === "laser") return;
     capturePointer(this.els.input, event.pointerId);
+    this.begin(x, y, event.pressure || 0.5, event.pointerType === "pen");
+  }
+
+  /** Starts a stroke (or an erase) at a world point with the current tool. */
+  private begin(x: number, y: number, pressure: number, pen: boolean): void {
+    if (
+      this.tool === "interact" ||
+      this.tool === "text" ||
+      this.tool === "laser"
+    )
+      return;
     if (this.tool === "eraser") {
       this.erasing = this.strokes;
       this.erase(x, y);
@@ -489,15 +544,16 @@ export class Ink {
       color:
         kind === "highlighter" && this.color === "ink" ? "yellow" : this.color,
       size: this.worldSize(kind),
-      points: freehand ? [x, y, event.pressure || 0.5] : [x, y, x, y],
-      pressure: event.pointerType === "pen",
+      points: freehand ? [x, y, pressure] : [x, y, x, y],
+      pressure: pen,
     };
     this.renderDraft();
   }
 
   private move(event: PointerEvent): void {
     if (this.tool === "laser") {
-      this.pushLaser(event);
+      const bounds = this.els.viewport.getBoundingClientRect();
+      this.pushLaser(event.clientX - bounds.left, event.clientY - bounds.top);
       return;
     }
     if (this.tool === "eraser") {
@@ -511,24 +567,35 @@ export class Ink {
       }
       return;
     }
+    if (!this.draft) return;
+    const events = event.getCoalescedEvents?.() ?? [event];
+    const samples = (events.length ? events : [event]).flatMap((sample) => {
+      const { x, y } = this.camera.toWorld(sample.clientX, sample.clientY);
+      return [x, y, sample.pressure || 0.5];
+    });
+    this.extend(samples, event.shiftKey);
+  }
+
+  /** Continues the stroke or erase with world x, y, pressure triples. */
+  private extend(samples: number[], shift: boolean): void {
+    if (this.erasing) {
+      for (const [x, y] of triples(samples)) this.erase(x, y);
+      return;
+    }
     const draft = this.draft;
     if (!draft) return;
     if (draft.kind === "pen" || draft.kind === "highlighter") {
-      const events = event.getCoalescedEvents?.() ?? [event];
-      for (const sample of events.length ? events : [event]) {
-        const { x, y } = this.camera.toWorld(sample.clientX, sample.clientY);
-        draft.points.push(x, y, sample.pressure || 0.5);
-      }
+      draft.points.push(...samples);
     } else {
-      const { x, y } = this.camera.toWorld(event.clientX, event.clientY);
+      const [x = 0, y = 0] = samples.slice(-3);
       const [x1, y1] = draft.points;
       let x2 = x;
       let y2 = y;
-      if (event.shiftKey && draft.kind !== "arrow") {
+      if (shift && draft.kind !== "arrow") {
         const side = Math.max(Math.abs(x - x1), Math.abs(y - y1));
         x2 = x1 + Math.sign(x - x1 || 1) * side;
         y2 = y1 + Math.sign(y - y1 || 1) * side;
-      } else if (event.shiftKey) {
+      } else if (shift) {
         const angle =
           Math.round(Math.atan2(y - y1, x - x1) / (Math.PI / 12)) *
           (Math.PI / 12);
@@ -545,6 +612,11 @@ export class Ink {
     if (this.els.input.hasPointerCapture(event.pointerId)) {
       this.els.input.releasePointerCapture(event.pointerId);
     }
+    this.finish();
+  }
+
+  /** Commits the stroke or erase in progress. */
+  private finish(): void {
     if (this.erasing) {
       const before = this.erasing;
       this.erasing = null;
@@ -574,15 +646,12 @@ export class Ink {
     if (remaining.length === this.strokes.length) return;
     this.strokes = remaining;
     this.committed.innerHTML = this.strokes.map(strokeMarkup).join("");
+    this.onDraw();
   }
 
-  private pushLaser(event: PointerEvent): void {
-    const bounds = this.els.viewport.getBoundingClientRect();
-    this.laser.push({
-      x: event.clientX - bounds.left,
-      y: event.clientY - bounds.top,
-      t: performance.now(),
-    });
+  /** Adds a laser point, in px from the viewport's top left. */
+  private pushLaser(x: number, y: number): void {
+    this.laser.push({ x, y, t: performance.now() });
     if (!this.laserFrame)
       this.laserFrame = requestAnimationFrame(() => this.drawLaser());
   }

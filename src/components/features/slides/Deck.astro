@@ -15,6 +15,9 @@ import {
   Wand,
   ArrowLeft,
   ArrowRight,
+  Redo2,
+  Trash2,
+  Undo2,
   X,
 } from "lucide-astro";
 import "./deck.css";
@@ -47,6 +50,7 @@ const shortcuts = [
   ["⌘Z · ⇧⌘Z", "undo · redo"],
   ["C · Shift + C", "clear slide · clear all"],
   ["S", "speaker view (new window)"],
+  ["Speaker view", "same tools on its slide; T there is the timer"],
   ["D · U", "theme · hide the interface"],
 ];
 const colors = [
@@ -257,6 +261,62 @@ const tools = [
         </header>
         <section class="speaker-main">
           <div class="speaker-frame" data-speaker-current></div>
+          <div
+            class="speaker-tools"
+            data-speaker-tools
+            role="toolbar"
+            aria-label="Draw on the screen"
+          >
+            <div class="tb-group">
+              {tools
+                .filter(([tool]) => tool !== "text")
+                .map(([tool, label, key, Icon]) => <button
+                  type="button"
+                  data-tool={tool}
+                  title={`${label} (${key})`}
+                  aria-label={label}
+                >
+                  <Icon size={18} />
+                </button>)}
+            </div>
+            <div class="tb-group">
+              {colors.map(([color, label], index) => (
+                <button
+                  type="button"
+                  class="tb-swatch"
+                  data-color={color}
+                  title={`${label} (${index + 1})`}
+                  aria-label={label}
+                />
+              ))}
+            </div>
+            <div class="tb-group">
+              <button
+                type="button"
+                data-ink-action="undo"
+                title="Undo (⌘Z)"
+                aria-label="Undo"
+              >
+                <Undo2 size={18} />
+              </button>
+              <button
+                type="button"
+                data-ink-action="redo"
+                title="Redo (⇧⌘Z)"
+                aria-label="Redo"
+              >
+                <Redo2 size={18} />
+              </button>
+              <button
+                type="button"
+                data-ink-action="clear-slide"
+                title="Clear this slide (C)"
+                aria-label="Clear this slide"
+              >
+                <Trash2 size={18} />
+              </button>
+            </div>
+          </div>
           <div class="speaker-controls">
             <button
               type="button"

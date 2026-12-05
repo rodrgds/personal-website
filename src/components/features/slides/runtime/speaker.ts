@@ -1,4 +1,6 @@
+import { INK_COLORS, type Tool } from "./ink";
 import {
+  capturePointer,
   deckMessage,
   isTyping,
   toggleTheme,
@@ -10,6 +12,23 @@ import { applyStep, lastStep } from "./steps";
 import { initWidgets } from "./widgets";
 
 const SLIDE_WIDTH = 1920;
+const SVG_NS = "http://www.w3.org/2000/svg";
+
+type InkState = Extract<DeckMessage, { type: "ink" }>;
+
+/** Speaker keys for the tools; T stays the timer, so no text tool here. */
+const TOOL_KEYS = new Map<string, Tool>(
+  Object.entries({
+    v: "interact",
+    p: "pen",
+    h: "highlighter",
+    e: "eraser",
+    l: "laser",
+    a: "arrow",
+    r: "rect",
+    o: "ellipse",
+  }),
+);
 const NOTES_SIZE_KEY = "slides:notes-size";
 
 /** A static, scaled copy of a slide at a given step. */
@@ -85,6 +104,61 @@ export function initSpeaker({ root, slides, channel }: DeckContext): void {
   let index = 0;
   let step = 0;
   let elapsed = 0;
+  // The ink lives in the presenting window; this mirrors what it sends.
+  let inkState: InkState | null = null;
+  const inkLayer = document.createElementNS(SVG_NS, "svg");
+  inkLayer.classList.add("speaker-ink");
+  inkLayer.setAttribute("aria-hidden", "true");
+  inkLayer.setAttribute("preserveAspectRatio", "none");
+  const tools = get("tools");
+
+  const paintInk = () => {
+    if (!inkState || inkState.index !== index) {
+      inkLayer.replaceChildren();
+      return;
+    }
+    const { x, y, width, height } = inkState.rect;
+    inkLayer.setAttribute("viewBox", `${x} ${y} ${width} ${height}`);
+    inkLayer.innerHTML = inkState.markup;
+  };
+
+  const syncTools = () => {
+    if (!inkState) return;
+    const state = inkState;
+    speaker.dataset.tool = state.tool;
+    speaker.dataset.inkColor = state.color;
+    tools?.querySelectorAll<HTMLElement>("[data-tool]").forEach((button) => {
+      button.setAttribute(
+        "aria-pressed",
+        String(button.dataset.tool === state.tool),
+      );
+    });
+    tools?.querySelectorAll<HTMLElement>("[data-color]").forEach((button) => {
+      button.setAttribute(
+        "aria-pressed",
+        String(button.dataset.color === state.color),
+      );
+    });
+    const disable = (action: string, disabled: boolean) => {
+      const button = tools?.querySelector<HTMLButtonElement>(
+        `[data-ink-action="${action}"]`,
+      );
+      if (button) button.disabled = disabled;
+    };
+    disable("undo", !state.canUndo);
+    disable("redo", !state.canRedo);
+  };
+
+  const command = (
+    name: Extract<DeckMessage, { type: "command" }>["name"],
+    value?: string | number,
+  ) => {
+    channel?.postMessage({
+      type: "command",
+      name,
+      value,
+    } satisfies DeckMessage);
+  };
   let startedAt = 0;
   let running = false;
 
@@ -93,6 +167,8 @@ export function initSpeaker({ root, slides, channel }: DeckContext): void {
     const slide = slides[index];
     step = Math.min(lastStep(slide), Math.max(0, targetStep));
     mountPreview(current, slide, step);
+    current.append(inkLayer);
+    paintInk();
     const moreSteps = step < lastStep(slide);
     mountPreview(
       upcoming,
@@ -205,15 +281,112 @@ export function initSpeaker({ root, slides, channel }: DeckContext): void {
       actions.get(button.dataset.speakerAction)?.();
   });
 
+  tools?.addEventListener("click", (event) => {
+    const target = event.target instanceof Element ? event.target : null;
+    const button = target?.closest<HTMLElement>("button");
+    if (!button) return;
+    if (button.dataset.tool) command("tool", button.dataset.tool);
+    else if (button.dataset.color) command("color", button.dataset.color);
+    else if (button.dataset.inkAction === "undo") command("undo");
+    else if (button.dataset.inkAction === "redo") command("redo");
+    else if (button.dataset.inkAction === "clear-slide") command("clear-slide");
+    button.blur();
+  });
+
+  // ------------------------------------------------------------ pointer
+  // The pointer over the current slide goes to the presenting window, in
+  // slide units: it shows there as a cursor and draws with the tool.
+
+  let drawing = false;
+  const toSlide = (sample: PointerEvent) => {
+    const bounds = current.getBoundingClientRect();
+    const unit = bounds.width / SLIDE_WIDTH;
+    return [
+      (sample.clientX - bounds.left) / unit,
+      (sample.clientY - bounds.top) / unit,
+      sample.pressure || 0.5,
+    ];
+  };
+  const point = (
+    phase: Extract<DeckMessage, { type: "pointer" }>["phase"],
+    points: number[],
+    shift: boolean,
+  ) => {
+    channel?.postMessage({
+      type: "pointer",
+      phase,
+      index,
+      points,
+      shift,
+    } satisfies DeckMessage);
+  };
+  current.addEventListener("pointerdown", (event) => {
+    if (event.button !== 0 || !inkState || inkState.tool === "interact") return;
+    event.preventDefault();
+    capturePointer(current, event.pointerId);
+    drawing = true;
+    point("down", toSlide(event), event.shiftKey);
+  });
+  current.addEventListener("pointermove", (event) => {
+    const events = event.getCoalescedEvents?.() ?? [event];
+    point(
+      "move",
+      (events.length ? events : [event]).flatMap(toSlide),
+      event.shiftKey,
+    );
+  });
+  const lift = (event: PointerEvent) => {
+    if (!drawing) return;
+    drawing = false;
+    point("up", toSlide(event), event.shiftKey);
+  };
+  current.addEventListener("pointerup", lift);
+  current.addEventListener("pointercancel", lift);
+  current.addEventListener("pointerleave", () => {
+    if (!drawing) point("leave", [], false);
+  });
+
   window.addEventListener("keydown", (event) => {
-    if (
-      isTyping(event.target) ||
-      event.metaKey ||
-      event.ctrlKey ||
-      event.altKey
-    )
+    if (isTyping(event.target)) return;
+    const key = event.key.toLowerCase();
+    if (event.metaKey || event.ctrlKey) {
+      if (key === "z") command(event.shiftKey ? "redo" : "undo");
+      else if (key === "y") command("redo");
+      else return;
+      event.preventDefault();
       return;
+    }
+    if (event.altKey) return;
+    const tool = TOOL_KEYS.get(key);
+    const color = /^\d$/.test(event.key)
+      ? INK_COLORS[Number(event.key) - 1]
+      : undefined;
+    if (tool && !event.shiftKey) {
+      command("tool", tool);
+      event.preventDefault();
+      return;
+    }
+    if (color) {
+      command("color", color);
+      event.preventDefault();
+      return;
+    }
     switch (event.key) {
+      case "[":
+        command("size", (inkState?.size ?? 1) - 1);
+        break;
+      case "]":
+        command("size", (inkState?.size ?? 1) + 1);
+        break;
+      case "c":
+        command("clear-slide");
+        break;
+      case "C":
+        command("clear-all");
+        break;
+      case "Escape":
+        command("tool", "interact");
+        break;
       case "ArrowRight":
       case "ArrowDown":
       case "PageDown":
@@ -254,8 +427,13 @@ export function initSpeaker({ root, slides, channel }: DeckContext): void {
 
   channel?.addEventListener("message", (event) => {
     const message = deckMessage.safeParse(event.data);
-    if (message.success && message.data.type === "state") {
+    if (!message.success) return;
+    if (message.data.type === "state") {
       show(message.data.index, message.data.step, false);
+    } else if (message.data.type === "ink") {
+      inkState = message.data;
+      paintInk();
+      syncTools();
     }
   });
 
