@@ -218,7 +218,11 @@ editor, the visual editor URL (`https://rgo.pt`), a rgo.pt link in the
 module bar, the accent as project colour, and the bookmarks (CV per kind,
 featured and hidden; faves per kind and hidden; uses top level and hidden;
 posts drafts and published). Bodies stay Markdown: a WYSIWYG interface would
-store HTML and lose the gallery, logo and math syntax.
+store HTML and lose the gallery, logo and math syntax. Ordered string lists (CV
+bullets, activities, related, skill items) use the `simple-list` interface
+from the `@directus-labs/simple-list-interface` marketplace extension,
+installed on the server (`lines()` in `schema.ts`): rows can be edited and
+dragged. Short keyword sets (tags, categories) keep the `tags` chips.
 
 - Images are Directus files, linked in Markdown as `/media/<id>`;
   `src/pages/media/[id].ts` proxies them (with `?width=`), so pages never

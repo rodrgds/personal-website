@@ -198,6 +198,17 @@ const tags = (name: string): FieldDefinition =>
 /** A JSON array of strings or objects, edited as code. */
 const list = (name: string): FieldDefinition => field(name, "json");
 
+/**
+ * A JSON array of strings, one editable row each: drag to reorder, Enter
+ * adds a row, Backspace on an empty row removes it. The interface is the
+ * @directus-labs/simple-list-interface extension (AGENTS.md).
+ */
+const lines = (name: string, addLabel: string): FieldDefinition =>
+  form(field(name, "json"), {
+    interface: "simple-list",
+    options: { addLabel, size: "small" },
+  });
+
 /** The same field with extra form settings (width, note, conditions). */
 function form(
   definition: FieldDefinition,
@@ -778,13 +789,16 @@ export const PERSONAL_DATA_SCHEMA: CollectionDefinition[] = [
         note: "The school or team it was with.",
         ...onlyFor("honor"),
       }),
-      half(field("url", "text"), "Site, credential or news link."),
+      half(
+        field("url", "text", { interface: "input" }),
+        "Site, credential or news link.",
+      ),
       form(field("repo", "string"), {
         width: "half",
         note: "Only for public repositories.",
         ...onlyFor("project"),
       }),
-      form(field("demo_video", "text"), {
+      form(field("demo_video", "text", { interface: "input" }), {
         width: "half",
         ...onlyFor("project"),
       }),
@@ -808,12 +822,13 @@ export const PERSONAL_DATA_SCHEMA: CollectionDefinition[] = [
         "Left off the site and the public database for now.",
       ),
       half(tags("tags")),
-      form(list("bullets"), {
-        interface: "tags",
-        note: "One line each, for the PDF and the list.",
+      form(lines("bullets", "Add a bullet"), {
+        note: "One line each, for the PDF and the list. Drag to reorder.",
       }),
-      form(tags("activities"), { ...onlyFor("education") }),
-      form(tags("related"), {
+      form(lines("activities", "Add an activity"), {
+        ...onlyFor("education"),
+      }),
+      form(lines("related", "Add an entry id"), {
         note: "Ids of other CV entries to link.",
       }),
       form(markdown("body"), { note: PICTURES_NOTE }),
@@ -830,7 +845,9 @@ export const PERSONAL_DATA_SCHEMA: CollectionDefinition[] = [
     fields: [
       half(primarySlug("id", 64), "Lowercase words joined by dashes."),
       half(field("label", "string", { required: true }), "e.g. Languages."),
-      form(tags("items"), { note: "One per tag, in the order they read." }),
+      form(lines("items", "Add a skill"), {
+        note: "In the order they read. Drag to reorder.",
+      }),
       field("sort", "integer", { hidden: true }),
       dateUpdated,
     ],
@@ -865,15 +882,24 @@ export const PERSONAL_DATA_SCHEMA: CollectionDefinition[] = [
       half(field("title", "string", { required: true })),
       half(field("creator", "string"), "Director, author or channel."),
       half(field("year", "string", { maxLength: 16 })),
-      half(
+      form(
         field("rating", "integer", {
           required: true,
           defaultValue: 5,
           interface: "slider",
         }),
+        {
+          width: "half",
+          options: {
+            minValue: 1,
+            maxValue: 5,
+            stepInterval: 1,
+            alwaysShowValue: true,
+          },
+        },
       ),
       hidden(),
-      half(field("url", "text")),
+      half(field("url", "text", { interface: "input" })),
       half(file("image"), "Poster or cover. Upload it; no outside links."),
       half(
         field("icon", "string", { maxLength: 16 }),
@@ -885,8 +911,29 @@ export const PERSONAL_DATA_SCHEMA: CollectionDefinition[] = [
       }),
       field("comment", "text"),
       half(tags("categories")),
-      form(list("favorite_episodes"), { ...onlyFor("shows") }),
-      form(field("image_url", "text"), {
+      form(list("favorite_episodes"), {
+        interface: "list",
+        options: {
+          addLabel: "Add an episode",
+          template: "{{number}} {{title}}",
+          fields: [
+            {
+              field: "number",
+              name: "Number",
+              type: "string",
+              meta: { interface: "input", width: "half" },
+            },
+            {
+              field: "title",
+              name: "Title",
+              type: "string",
+              meta: { interface: "input", width: "half" },
+            },
+          ],
+        },
+        ...onlyFor("podcasts", "shows"),
+      }),
+      form(field("image_url", "text", { interface: "input" }), {
         width: "half",
         hidden: true,
         note: "Old outside link; image replaces it.",
@@ -937,7 +984,7 @@ export const PERSONAL_DATA_SCHEMA: CollectionDefinition[] = [
           },
         ],
       }),
-      half(field("url", "text")),
+      half(field("url", "text", { interface: "input" })),
       half(field("description", "string")),
       half(
         field("referral", "boolean", { required: true, defaultValue: false }),
@@ -968,7 +1015,7 @@ export const PERSONAL_DATA_SCHEMA: CollectionDefinition[] = [
       half(field("label", "string", { required: true })),
       half(primarySlug("id", 32)),
       half(field("handle", "string", { required: true })),
-      half(field("url", "text", { required: true })),
+      half(field("url", "text", { required: true, interface: "input" })),
       half(file("logo")),
       half(
         field("primary", "boolean", { required: true, defaultValue: false }),
