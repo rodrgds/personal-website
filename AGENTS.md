@@ -180,7 +180,7 @@ with `bun run personal-data schema`. Pages read them through `src/lib/cms/`
 (one-minute cache that keeps the last good copy) and are rendered per request,
 so an edit shows without a deploy. The CV PDF is compiled with Typst on
 request and cached until its source changes, so the runtime needs Typst too.
-Its fonts (Gloock, Public Sans, IBM Plex Mono, all OFL, licences alongside)
+Its fonts (Gloock and Public Sans, both OFL, licences alongside)
 are committed in `src/cv/fonts`; `src/cv/compiler.ts` passes that folder,
 resolved from the working directory, with `--ignore-system-fonts`, so local
 and production PDFs match. Production's Nix Typst (0.14) rejects variable

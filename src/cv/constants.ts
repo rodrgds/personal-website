@@ -12,7 +12,6 @@ export const CV_IDENTITY = {
   fonts: {
     serif: "Gloock",
     sans: "Public Sans",
-    mono: "IBM Plex Mono",
   },
   paper: "a4",
   lang: "en",

@@ -148,7 +148,7 @@ function buildSkillsSection(skills: CVSkillGroup[], title = "Skills"): string {
 // Non-ASCII characters are written as Typst escapes (\u{00B7}): the build
 // rewrites them as JavaScript ones, which a raw string keeps as text.
 // The fonts ship in src/cv/fonts (see compiler.ts). Body text is Public Sans;
-// Gloock sets the name and section titles, IBM Plex Mono the dates.
+// Gloock sets the name and section titles.
 const TEMPLATE = String.raw`#let ink = rgb("1C1B1A")
 #let muted = rgb("6F6E69")
 #let faint = rgb("B7B5AC")
@@ -159,7 +159,6 @@ const TEMPLATE = String.raw`#let ink = rgb("1C1B1A")
 #let cv-fonts = (
   serif: "${CV_IDENTITY.fonts.serif}",
   sans: "${CV_IDENTITY.fonts.sans}",
-  mono: "${CV_IDENTITY.fonts.mono}",
 )
 
 #let resume(
@@ -242,7 +241,7 @@ const TEMPLATE = String.raw`#let ink = rgb("1C1B1A")
   body
 }
 
-#let cv-dates(value) = text(font: cv-fonts.mono, size: 8pt, fill: muted, value)
+#let cv-dates(value) = text(size: 8pt, fill: muted, number-width: "tabular", value)
 
 #let entry-head(title, dates, subtitle: none, aside: none) = block(
   above: 1.15em,
