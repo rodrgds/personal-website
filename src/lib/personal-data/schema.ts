@@ -48,6 +48,9 @@ interface CollectionDefinition {
   displayTemplate?: string;
   /** Field Directus uses for drag-and-drop ordering. */
   sortField?: string;
+  /** The page on rgo.pt it shows on: Directus' live preview beside the
+   * form, with {{field}} placeholders. */
+  previewUrl?: string;
 }
 
 /**
@@ -170,8 +173,19 @@ function file(name: string): FieldDefinition {
   };
 }
 
+/** Markdown, written in a plain sans font and previewed in the site's serif
+ * (Directus' custom CSS, set in its settings, makes the box bigger). */
 const markdown = (name: string, required = false): FieldDefinition =>
-  field(name, "text", { interface: "input-rich-text-md", required });
+  form(field(name, "text", { interface: "input-rich-text-md", required }), {
+    options: { editorFont: "sans-serif", previewFont: "serif" },
+  });
+
+/** Off the site and out of the public database while on. */
+const hidden = (): FieldDefinition =>
+  half(
+    field("hidden", "boolean", { required: true, defaultValue: false }),
+    "Off the site for now; turn off to bring it back.",
+  );
 
 /** Field note for Markdown bodies: the gallery syntax (AGENTS.md). */
 const PICTURES_NOTE =
@@ -566,6 +580,7 @@ export const PERSONAL_DATA_SCHEMA: CollectionDefinition[] = [
   },
   {
     collection: "homepage",
+    previewUrl: "https://rgo.pt/",
     icon: "home",
     note: "The home page: name, photo and the short list under it.",
     singleton: true,
@@ -586,6 +601,7 @@ export const PERSONAL_DATA_SCHEMA: CollectionDefinition[] = [
   },
   {
     collection: "posts",
+    previewUrl: "https://rgo.pt/posts/{{id}}",
     icon: "article",
     note: "Writings at /posts/<id>. Only published posts show.",
     displayTemplate: "{{title}}",
@@ -621,6 +637,7 @@ export const PERSONAL_DATA_SCHEMA: CollectionDefinition[] = [
   },
   {
     collection: "pages",
+    previewUrl: "https://rgo.pt/",
     icon: "description",
     note: "Prose pages such as /about.",
     displayTemplate: "{{title}}",
@@ -637,6 +654,7 @@ export const PERSONAL_DATA_SCHEMA: CollectionDefinition[] = [
   },
   {
     collection: "cv_entries",
+    previewUrl: "https://rgo.pt/cv/{{id}}",
     icon: "work_history",
     note: "Every CV entry. /cv, /cv/<id> and the PDF read from here.",
     displayTemplate: "{{logo.$thumbnail}} {{name}} ({{kind}})",
@@ -803,6 +821,7 @@ export const PERSONAL_DATA_SCHEMA: CollectionDefinition[] = [
   },
   {
     collection: "faves",
+    previewUrl: "https://rgo.pt/faves",
     icon: "favorite",
     note: "Favourite films, shows, podcasts, books, blogs, articles, videos.",
     displayTemplate: "{{image.$thumbnail}} {{title}}",
@@ -837,6 +856,7 @@ export const PERSONAL_DATA_SCHEMA: CollectionDefinition[] = [
           interface: "slider",
         }),
       ),
+      hidden(),
       half(field("url", "text")),
       half(file("image"), "Poster or cover. Upload it; no outside links."),
       half(
@@ -861,6 +881,7 @@ export const PERSONAL_DATA_SCHEMA: CollectionDefinition[] = [
   },
   {
     collection: "uses",
+    previewUrl: "https://rgo.pt/uses",
     icon: "construction",
     note: "The /uses tree. parent nests a row under another.",
     displayTemplate: "{{logo.$thumbnail}} {{name}}",
@@ -905,6 +926,7 @@ export const PERSONAL_DATA_SCHEMA: CollectionDefinition[] = [
       half(
         field("referral", "boolean", { required: true, defaultValue: false }),
       ),
+      hidden(),
       {
         field: "children",
         type: "alias",
@@ -921,6 +943,7 @@ export const PERSONAL_DATA_SCHEMA: CollectionDefinition[] = [
   },
   {
     collection: "socials",
+    previewUrl: "https://rgo.pt/",
     icon: "share",
     note: "Accounts. Primary ones show on the home page.",
     displayTemplate: "{{logo.$thumbnail}} {{label}}",
@@ -1043,6 +1066,7 @@ async function applyLayout(): Promise<void> {
           note: definition.note,
           display_template: definition.displayTemplate ?? null,
           sort_field: definition.sortField ?? null,
+          preview_url: definition.previewUrl ?? null,
           group: content >= 0 ? "content" : "synced",
           sort: content >= 0 ? content + 1 : synced.indexOf(definition) + 1,
         },
@@ -1089,6 +1113,7 @@ export async function applyPersonalDataSchema(): Promise<void> {
             singleton: definition.singleton ?? false,
             display_template: definition.displayTemplate ?? null,
             sort_field: definition.sortField ?? null,
+            preview_url: definition.previewUrl ?? null,
           },
           schema: {},
           fields: primaryKey

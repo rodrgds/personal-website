@@ -142,8 +142,8 @@ async function loadRows(): Promise<Record<string, Row[]>> {
     readAll("posts", ["*"], { status: { _eq: "published" } }),
     readAll("pages", ["*"]),
     readAll("cv_entries", ["*"], { hidden: { _neq: true } }),
-    readAll("faves", ["*"]),
-    readAll("uses", ["*"]),
+    readAll("faves", ["*"], { hidden: { _neq: true } }),
+    readAll("uses", ["*"], { hidden: { _neq: true } }),
     readAll("socials", ["*"]),
     readAll("music_scrobbles", [
       "played_at",

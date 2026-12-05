@@ -14,6 +14,14 @@ export function isTrue(value: DirectusBoolean): boolean {
   return value === true || value === 1;
 }
 
+const expirers = new Set<() => void>();
+
+/** After an edit in Directus (src/pages/api/refresh.ts): the next read of
+ * each loader goes to Directus, its last copy still the fallback. */
+export function expireContent(): void {
+  for (const expire of expirers) expire();
+}
+
 /**
  * A cached loader: one read a minute at most, and the last good copy when a
  * refresh fails.
@@ -24,6 +32,9 @@ export function cachedLoader<T>(
 ): () => Promise<T> {
   let value: { data: T; at: number } | undefined;
   let running: Promise<T> | undefined;
+  expirers.add(() => {
+    if (value) value.at = 0;
+  });
   return () => {
     if (value && Date.now() - value.at < TTL_MS) {
       return Promise.resolve(value.data);

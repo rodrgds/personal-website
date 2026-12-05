@@ -9,6 +9,7 @@ import { registerFunctions } from "./client/functions";
 import { buildPublicDatabase, sql } from "./export";
 
 const FRESH_MS = 10 * 60 * 1000;
+const WAIT_MS = 8000;
 
 export interface PublicDatabase {
   bytes: Uint8Array<ArrayBuffer>;
@@ -48,8 +49,48 @@ function refresh(): Promise<PublicDatabase> {
   return building;
 }
 
-/** The latest copy; a stale one is served while a new one builds. */
+// A rebuild asked for after an edit in Directus. Pages wait for it, so
+// the page reloaded after saving shows the change. An edit during a
+// rebuild queues one more, since that rebuild may have read before it.
+let forced: Promise<PublicDatabase> | undefined;
+let again = false;
+
+export function rebuildPublicDatabase(): void {
+  if (forced) {
+    again = true;
+    return;
+  }
+  forced = (building ?? Promise.resolve())
+    .catch(() => undefined)
+    .then(() => refresh())
+    .catch((error: Error) => {
+      console.error("[db] rebuild failed", error);
+      if (!current) throw error;
+      return current;
+    })
+    .finally(() => {
+      forced = undefined;
+      if (again) {
+        again = false;
+        rebuildPublicDatabase();
+      }
+    });
+}
+
+/** The latest copy; a stale one is served while a new one builds, unless
+ * an edit asked for this one. */
 export async function getPublicDatabase(): Promise<PublicDatabase> {
+  // Up to a few seconds; past that the last copy, as it would be anyway.
+  if (forced && current) {
+    const last = current;
+    return Promise.race([
+      forced,
+      new Promise<PublicDatabase>((resolve) => {
+        setTimeout(() => resolve(last), WAIT_MS);
+      }),
+    ]);
+  }
+  if (forced) return forced;
   if (!current) return refresh();
   if (Date.now() - current.at > FRESH_MS) {
     refresh().catch((error: Error) =>
