@@ -47,7 +47,7 @@ const defaultProfile: CVProfile = {
   label: "Rodrigo Dias - CV",
   headline: "Software Engineer",
   include: {
-    experience: ["augusta-labs", "dias-solutions", "necho"],
+    experience: ["augusta-labs", "dias-solutions", "necho", "necho-intern"],
     leadership: ["acm-feup", "feup-tutor"],
     projects: [
       "openpost",
@@ -56,7 +56,6 @@ const defaultProfile: CVProfile = {
       "unis-easy",
       "homelab",
       "openfloat",
-      "product-plate",
     ],
     education: ["feup", "colegio-gaia"],
     honors: ["tecla-2024", "codespring-2026", "tecla-2023"],
@@ -84,7 +83,7 @@ const resumeProfile: CVProfile = {
   logos: false,
   identity: { pronouns: "" },
   include: {
-    experience: ["augusta-labs", "dias-solutions", "necho"],
+    experience: ["augusta-labs", "dias-solutions", "necho", "necho-intern"],
     projects: ["openpost", "arcade", "montra"],
     education: ["feup"],
     honors: ["tecla-2024", "codespring-2026"],
@@ -93,6 +92,10 @@ const resumeProfile: CVProfile = {
   sectionOrder,
   overrides: {
     "education/feup": [],
+    "experience/necho": [
+      "Built core features for Cybersecure.pt, a multi-tenant cybersecurity SaaS: real-time dashboards, assessment workflows, PDF reports, RBAC and MFA with WebAuthn",
+      "Worked across Next.js, TypeScript, Express.js, Socket.IO, MariaDB with Drizzle ORM, Stripe and AWS S3",
+    ],
     "experience/dias-solutions": [
       "Build, deploy and maintain client web applications and their infrastructure (Linux servers, CI/CD, backups, disaster recovery) with SvelteKit, PHP, Docker and Cloudflare",
     ],
