@@ -15,6 +15,8 @@ interface HomepageRecord extends JsonObject {
 
 export interface HomepageContent {
   title: string;
+  /** The photo's Directus file id; the favicon is cut from it. */
+  imageId?: string;
   imageSrc?: string;
   /** The photo at 1x, 2x and 3x of its 160px, as WebP. */
   imageSrcset?: string;
@@ -39,6 +41,7 @@ export const getHomepageContent = cachedLoader(
     const title = record?.title?.trim() || "Rodrigo Dias";
     return {
       title,
+      imageId: record?.image ?? undefined,
       imageSrc: mediaUrl(record?.image, { width: 320, format: "webp" }),
       imageSrcset: record?.image
         ? [160, 320, 480]
