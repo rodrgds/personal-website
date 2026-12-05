@@ -1,15 +1,6 @@
 // CV entry pages: the left and right arrow keys open the newer and older
-// entries (the side links, rel="prev" and rel="next"). Keyboard flips skip
-// the view transition so paging through stays instant; a click slides.
-let instant = false;
-
-/** Opens another entry without the slide: keyboard flips, and swipes,
- * which have already moved the page themselves (src/lib/cv-swipe.ts). */
-export function flipTo(href: string): void {
-  instant = true;
-  window.location.assign(href);
-}
-
+// entries (the side links, rel="prev" and rel="next"), with the same slide
+// as a click on them.
 document.addEventListener("keydown", (event) => {
   if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
   const rel =
@@ -39,16 +30,5 @@ document.addEventListener("keydown", (event) => {
   );
   if (!link) return;
   event.preventDefault();
-  flipTo(link.href);
-});
-
-window.addEventListener("pageswap", (event) => {
-  if (instant && event instanceof PageSwapEvent) {
-    event.viewTransition?.skipTransition();
-  }
-});
-
-// Back to this page from the history cache: a later click slides again.
-window.addEventListener("pageshow", () => {
-  instant = false;
+  window.location.assign(link.href);
 });

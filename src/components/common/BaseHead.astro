@@ -202,6 +202,37 @@ const pageUrl = new URL(
       filter: blur(2px);
     }
   }
+  /* A swipe (src/lib/cv-swipe.ts) brings the next entry in itself: its
+     copy of the column settles into the page's own, which shows over it,
+     and the column it leaves goes on out of the screen. */
+  :root:active-view-transition-type(swipe) {
+    &::view-transition-group(entry) {
+      animation-duration: 200ms;
+      animation-timing-function: var(--ease-out);
+    }
+    &::view-transition-old(entry) {
+      animation: none;
+    }
+    &::view-transition-new(entry) {
+      animation: 120ms ease both entry-fade;
+    }
+    &:active-view-transition-type(to-older)::view-transition-old(entry-out) {
+      animation: 200ms var(--ease-out) both swipe-out-left;
+    }
+    &:active-view-transition-type(to-newer)::view-transition-old(entry-out) {
+      animation: 200ms var(--ease-out) both swipe-out-right;
+    }
+  }
+  @keyframes swipe-out-left {
+    to {
+      transform: translateX(-100vw);
+    }
+  }
+  @keyframes swipe-out-right {
+    to {
+      transform: translateX(100vw);
+    }
+  }
   /* Reduced motion keeps the fade and drops the slide. */
   @media (prefers-reduced-motion: reduce) {
     :root:active-view-transition-type(to-older, to-newer) {

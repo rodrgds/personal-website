@@ -2,10 +2,11 @@
 // newer entry (finger to the right) or the older one (to the left). The
 // column follows the finger and the neighbour slides in beside it, read
 // from its own page; let go past a third of the screen, or flick, and the
-// rest of the way plays before the neighbour opens. The column has
+// neighbour opens while the rest of the way plays. A view transition hands
+// over from the copy to the real page wherever the copy is by then (type
+// `swipe`, BaseHead.astro), so the arrival has no seam. The column has
 // `touch-action: pan-y pinch-zoom` (src/pages/cv/[slug].astro), so
 // scrolling and zooming stay the browser's.
-import { flipTo } from "./cv-flip";
 
 type Side = "newer" | "older";
 
@@ -30,12 +31,16 @@ const COMMIT_SHARE = 0.3;
 /** A flick, in px/ms. */
 const FLICK_SPEED = 0.5;
 const SAMPLE_MS = 80;
+/** Tells the arriving page it came by swipe ([slug].astro's pagereveal). */
+const SWIPED_KEY = "cv-swiped";
 
 const main = document.querySelector("main");
 const panels = new Map<string, Promise<HTMLElement | null>>();
 const prerendered = new Set<string>();
 let drag: Drag | null = null;
 let busy = false;
+/** The copy on its way to becoming the page, once a swipe is committed. */
+let arriving: HTMLElement | null = null;
 
 function neighbour(side: Side): string | undefined {
   return document.querySelector<HTMLAnchorElement>(`a.side.${side}`)?.href;
@@ -69,6 +74,9 @@ function panel(href: string): Promise<HTMLElement | null> {
       }
       // Lazy pictures off-screen would stay blank while they slide in.
       for (const image of copy.querySelectorAll("img")) image.loading = "eager";
+      // The real column's first margin collapses into the page; the copy's
+      // would push it down instead.
+      copy.firstElementChild?.setAttribute("style", "margin-top: 0");
       Object.assign(copy.style, {
         position: "fixed",
         margin: "0",
@@ -85,11 +93,15 @@ function panel(href: string): Promise<HTMLElement | null> {
   return built;
 }
 
-// Lines a panel up with the column, one screen to the side of it.
+// Lines a panel up with the column where it rests, one screen to the side.
 function place(copy: HTMLElement): void {
   if (!main) return;
+  const moved = main.style.transform;
+  main.style.transform = "";
   const rect = main.getBoundingClientRect();
-  const top = Math.max(0, rect.top);
+  const first = main.firstElementChild?.getBoundingClientRect().top;
+  main.style.transform = moved;
+  const top = Math.max(0, first ?? rect.top);
   Object.assign(copy.style, {
     top: `${top}px`,
     left: `${rect.left}px`,
@@ -126,12 +138,14 @@ function reset(): void {
   if (!main) return;
   main.getAnimations().forEach((animation) => animation.cancel());
   main.style.transform = "";
+  main.style.viewTransitionName = "";
+  arriving = null;
   if (shown) {
+    shown.style.viewTransitionName = "none";
     shown.getAnimations().forEach((animation) => animation.cancel());
     shown.style.visibility = "hidden";
     shown = null;
   }
-  document.documentElement.style.overflowX = "";
   busy = false;
 }
 
@@ -238,11 +252,15 @@ async function release(): Promise<void> {
     return;
   }
   prerender(href);
+  arriving = shown;
+  try {
+    sessionStorage.setItem(SWIPED_KEY, new URL(href).pathname);
+  } catch {}
+  window.location.assign(href);
   if (!reducedMotion()) {
     await settle(Math.sign(current.dx) * window.innerWidth, velocity);
   }
   drag = null;
-  flipTo(href);
 }
 
 main?.addEventListener(
@@ -262,6 +280,10 @@ main?.addEventListener(
     ) {
       return;
     }
+    // The body clips the moving column (src/pages/cv/[slug].astro) at the
+    // screen's edges, wherever the column sits.
+    const gap = Math.max(0, document.body.getBoundingClientRect().left);
+    document.body.style.overflowClipMargin = `${gap}px`;
     drag = {
       x: touch.clientX,
       y: touch.clientY,
@@ -300,7 +322,6 @@ main?.addEventListener(
         return;
       }
       drag.axis = "x";
-      document.documentElement.style.overflowX = "clip";
     }
     if (event.cancelable) event.preventDefault();
     // Past the first or last entry, the column gives a little and no more.
@@ -324,6 +345,24 @@ main?.addEventListener("touchcancel", () => {
     drag = null;
     reset();
   });
+});
+
+// The copy becomes the arriving page's column: the transition carries it
+// from where the slide has got to into the page's own layout.
+window.addEventListener("pageswap", (event) => {
+  if (
+    !main ||
+    !arriving ||
+    !("PageSwapEvent" in window) ||
+    !(event instanceof PageSwapEvent) ||
+    !event.viewTransition
+  ) {
+    return;
+  }
+  // This column leaves on its own, wherever the slide has got it to.
+  main.style.viewTransitionName = "entry-out";
+  arriving.style.viewTransitionName = "entry";
+  event.viewTransition.types.add("swipe");
 });
 
 // Back to this page from the history cache: the column is where it was

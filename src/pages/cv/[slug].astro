@@ -186,7 +186,16 @@ const icon =
           navigation.activation &&
           navigation.activation.from &&
           navigation.activation.from.url;
+        // A swipe (src/lib/cv-swipe.ts) has already slid this entry in.
+        var swiped = null;
+        try {
+          swiped = sessionStorage.getItem("cv-swiped");
+          sessionStorage.removeItem("cv-swiped");
+        } catch {}
         if (!event.viewTransition || !from) return;
+        if (swiped === location.pathname) {
+          event.viewTransition.types.add("swipe");
+        }
         var path = new URL(from).pathname;
         if (path === olderPath) event.viewTransition.types.add("to-newer");
         if (path === newerPath) event.viewTransition.types.add("to-older");
@@ -356,6 +365,21 @@ const icon =
       main {
         view-transition-name: entry;
         touch-action: pan-y pinch-zoom;
+      }
+      /* A column swiped to the right would otherwise widen a phone's
+         layout viewport, which also drops the view transition. Both
+         clip: the root's goes to the viewport, the body's keeps the
+         column in. Set up front, as a change
+         mid-gesture comes too late. */
+      :global(html),
+      :global(body) {
+        overflow-x: clip;
+      }
+      :global(body) {
+        /* Both axes, for the margin out to the screen's edges that
+           src/lib/cv-swipe.ts sets; the body holds the whole page, so its
+           height cuts nothing. */
+        overflow: clip;
       }
       /* Newer and older entries at the middle of each side of the screen,
          where there is room beside the column; the links under the page
