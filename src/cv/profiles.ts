@@ -23,15 +23,6 @@ export interface CVProfile {
   sectionTitles?: Partial<Record<CVSectionKey, string>>;
   sortStrategy?: "date-desc" | "alphabetical";
   overrides?: Record<string, string[]>;
-  skills?: {
-    labels?: {
-      frontendProduct?: string;
-      backendInfrastructure?: string;
-    };
-    languages?: string[];
-    frontendProduct?: string[];
-    backendInfrastructure?: string[];
-  };
 }
 
 const defaultProfile: CVProfile = {

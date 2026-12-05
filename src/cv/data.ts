@@ -1,4 +1,4 @@
-import { getCVEntriesByKind } from "../lib/cms/cv";
+import { getCVEntriesByKind, getCVSkills } from "../lib/cms/cv";
 import type {
   CVCollectionEntry,
   CVCollectionsData,
@@ -140,10 +140,11 @@ export async function getCVCollectionsData(
   now = new Date(),
 ): Promise<CVCollectionsData> {
   // Every entry is a row of the Directus `cv_entries` collection.
-  const { experience, projects, education, certifications, honors } =
-    await getCVEntriesByKind();
+  const [{ experience, projects, education, certifications, honors }, skills] =
+    await Promise.all([getCVEntriesByKind(), getCVSkills()]);
 
   return {
+    skills,
     experience: sortByStartDateDesc(withPlannedEnd(experience, now)),
     projects: sortByStartDateDesc(withPlannedEnd(projects, now)),
     education: sortByStartDateDesc(withPlannedEnd(education, now)),
@@ -283,6 +284,7 @@ export function resolveCVProfile(
   }));
 
   return {
+    skills: data.skills,
     education,
     experience,
     projects,

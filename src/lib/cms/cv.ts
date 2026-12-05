@@ -5,12 +5,13 @@
 import type {
   CertificationData,
   CVCollectionEntry,
+  CVSkillGroup,
   EducationData,
   ExperienceData,
   HonorData,
   ProjectData,
 } from "../../cv/types";
-import { isJsonString, type JsonObject } from "../json";
+import { isJsonString, type JsonObject, type JsonValue } from "../json";
 import { getPersonalDataDirectus } from "../personal-data/directus";
 import { cachedLoader, isTrue, type DirectusBoolean } from "./content";
 
@@ -216,6 +217,29 @@ const getCVRows = cachedLoader("cv_entries", () =>
     filter: { hidden: { _neq: true } },
     limit: 500,
   }),
+);
+
+interface CVSkillRow extends JsonObject {
+  label: string | null;
+  items: JsonValue;
+}
+
+/** The CV's Skills lines, from `cv_skills` in their dragged order. */
+export const getCVSkills = cachedLoader(
+  "cv_skills",
+  async (): Promise<CVSkillGroup[]> =>
+    (
+      await getPersonalDataDirectus().readAll<CVSkillRow>("cv_skills", {
+        fields: ["label", "items"],
+        sort: ["sort"],
+        limit: 100,
+      })
+    )
+      .map((row) => ({
+        label: row.label?.trim() ?? "",
+        items: Array.isArray(row.items) ? row.items.filter(isJsonString) : [],
+      }))
+      .filter((group) => group.label && group.items.length > 0),
 );
 
 export async function getCVEntriesByKind(): Promise<CVEntriesByKind> {

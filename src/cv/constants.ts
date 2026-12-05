@@ -17,34 +17,3 @@ export const CV_IDENTITY = {
   paper: "a4",
   lang: "en",
 };
-
-export const CV_SKILLS = {
-  languages: [
-    "TypeScript",
-    "JavaScript",
-    "Python",
-    "SQL",
-    "C/C++",
-    "Java",
-    "PHP",
-    "Go",
-    "Bash",
-  ],
-  frameworks: [
-    "SvelteKit",
-    "Next.js",
-    "React",
-    "React Native",
-    "Astro",
-    "Tailwind CSS",
-  ],
-  infrastructure: [
-    "Linux",
-    "NixOS",
-    "Docker/Podman",
-    "Cloudflare",
-    "PostgreSQL",
-    "SQLite",
-    "CI/CD",
-  ],
-};

@@ -189,7 +189,11 @@ fonts: add static files only. The PDF route puts the home page photo
 `src/pages/favicon.png.ts`, is cut round from the same photo) next to the `.typ`; the
 `.typ` download has no photo, and a profile can turn it off with
 `photo: false`.
-`src/cv/data.ts` maps `cv_entries` rows back to the per-kind CV types.
+`src/cv/data.ts` maps `cv_entries` rows back to the per-kind CV types. The PDF's Skills lines are the `cv_skills`
+collection (a label and its items, in dragged order). The Typst template is
+a `String.raw` string: write non-ASCII in it as Typst escapes (`\u{00B7}`),
+since the build rewrites the characters as JavaScript escapes, which a raw
+string prints as text.
 
 The Directus admin is laid out from the same file: a `content` folder
 (`CONTENT`, in that order) and a folded `synced` folder for everything the

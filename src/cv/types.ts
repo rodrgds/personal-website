@@ -100,7 +100,14 @@ export interface CVCollectionEntry<T> {
   body?: string;
 }
 
+/** A line of the PDF's Skills section: "Languages: TypeScript, ...". */
+export interface CVSkillGroup {
+  label: string;
+  items: string[];
+}
+
 export interface CVCollectionsData {
+  skills: CVSkillGroup[];
   experience: CVCollectionEntry<ExperienceData>[];
   projects: CVCollectionEntry<ProjectData>[];
   education: CVCollectionEntry<EducationData>[];
@@ -175,6 +182,7 @@ export interface RelatedItem {
 }
 
 export interface ResolvedCV {
+  skills: CVSkillGroup[];
   education: CVEducation[];
   experience: CVExperience[];
   projects: CVProject[];

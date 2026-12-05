@@ -1,6 +1,6 @@
 import type { CVProfile } from "./profiles";
-import type { CVSectionKey, ResolvedCV } from "./types";
-import { CV_IDENTITY, CV_SKILLS } from "./constants";
+import type { CVSectionKey, CVSkillGroup, ResolvedCV } from "./types";
+import { CV_IDENTITY } from "./constants";
 import { formatCVDate } from "./data";
 
 function escapeTypstString(value: string): string {
@@ -136,28 +136,17 @@ function buildHonorsSection(
   )}`;
 }
 
-function buildSkillsSection(profile: CVProfile, title = "Skills"): string {
-  const skills = profile.skills;
-
-  if (!skills) {
-    return `== ${title}
-
-- *Languages*: ${CV_SKILLS.languages.join(", ")}
-- *Frameworks & Tools*: ${CV_SKILLS.frameworks.join(", ")}
-- *Infrastructure*: ${CV_SKILLS.infrastructure.join(", ")}`;
-  }
-
-  const lines = [
-    skills.languages && `- *Languages*: ${skills.languages.join(", ")}`,
-    skills.frontendProduct &&
-      `- *${skills.labels?.frontendProduct ?? "Frontend/Product"}*: ${skills.frontendProduct.join(", ")}`,
-    skills.backendInfrastructure &&
-      `- *${skills.labels?.backendInfrastructure ?? "Backend/Infrastructure"}*: ${skills.backendInfrastructure.join(", ")}`,
-  ].filter((line): line is string => Boolean(line));
-
+function buildSkillsSection(skills: CVSkillGroup[], title = "Skills"): string {
+  if (skills.length === 0) return "";
+  const lines = skills.map(
+    (group) =>
+      `- *${escapeTypstContent(group.label)}*: ${escapeTypstContent(group.items.join(", "))}`,
+  );
   return `== ${title}\n\n${lines.join("\n")}`;
 }
 
+// Non-ASCII characters are written as Typst escapes (\u{00B7}): the build
+// rewrites them as JavaScript ones, which a raw string keeps as text.
 // The fonts ship in src/cv/fonts (see compiler.ts). Body text is Public Sans;
 // Gloock sets the name and section titles, IBM Plex Mono the dates.
 const TEMPLATE = String.raw`#let ink = rgb("1C1B1A")
@@ -165,7 +154,7 @@ const TEMPLATE = String.raw`#let ink = rgb("1C1B1A")
 #let faint = rgb("B7B5AC")
 #let hairline = rgb("DAD8CE")
 
-#let dot = text(fill: faint)[#h(0.45em)·#h(0.45em)]
+#let dot = text(fill: faint)[#h(0.45em)\u{00B7}#h(0.45em)]
 
 #let cv-fonts = (
   serif: "${CV_IDENTITY.fonts.serif}",
@@ -197,7 +186,7 @@ const TEMPLATE = String.raw`#let ink = rgb("1C1B1A")
   set par(leading: 0.58em, spacing: 0.58em)
   set strong(delta: 200)
   set list(
-    marker: text(fill: muted)[•],
+    marker: text(fill: muted)[\u{2022}],
     indent: 0.1em,
     body-indent: 0.6em,
     spacing: 0.5em,
@@ -322,7 +311,7 @@ export function generateTypst(
     projects: () => buildProjectsSection(cv.projects, sectionTitles.projects),
     honors: () =>
       buildHonorsSection(cv.honors, cv.certifications, sectionTitles.honors),
-    skills: () => buildSkillsSection(profile, sectionTitles.skills),
+    skills: () => buildSkillsSection(cv.skills, sectionTitles.skills),
   } satisfies Record<CVSectionKey, () => string>;
 
   const sections = (
