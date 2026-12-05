@@ -729,8 +729,10 @@ function renderCalendar(result: QueryResult, stage: Stage): HTMLElement {
   const top = labels === "both" || labels === "months" ? 16 : 0;
   const bottom = labels === "both" || labels === "years" ? 18 : 0;
   const cols = Math.ceil(days / 7);
-  // Room after the last week for a month name that starts there.
-  const width = cols * pitch + 20;
+  // The strip ends at the last week's days; a month name that starts too
+  // near the end to fit is right-aligned to the edge instead.
+  const width = cols * pitch - (pitch - size);
+  const monthRoom = 20;
   const height = top + 7 * pitch + bottom;
   const root = svg("svg", {
     width,
@@ -761,11 +763,14 @@ function renderCalendar(result: QueryResult, stage: Stage): HTMLElement {
     const startsMonth =
       week.find((d) => d.day.endsWith("-01")) ?? (c === cells[0] ? c : null);
     if (!startsMonth) continue;
-    if (top && c.col - lastMonthCol >= 3) {
+    const atEnd = c.col * pitch + monthRoom > width;
+    if (top && c.col - lastMonthCol >= (atEnd ? 4 : 3)) {
       root.append(
         svg(
           "text",
-          { x: c.col * pitch, y: 11, class: "db-cal-label" },
+          atEnd
+            ? { x: width, y: 11, "text-anchor": "end", class: "db-cal-label" }
+            : { x: c.col * pitch, y: 11, class: "db-cal-label" },
           MONTHS[Number(startsMonth.day.slice(5, 7)) - 1] ?? "",
         ),
       );

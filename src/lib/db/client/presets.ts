@@ -803,9 +803,9 @@ WHERE steps IS NOT NULL AND temp_max_c IS NOT NULL
         label: "What goes with what",
         description:
           "How each daily measure moves with the others since the phone started counting (December 2025).",
-        sql: `SELECT steps, sleep_minutes, resting_hr, gym_minutes, songs,
-  github AS commits, plays AS tv_plays, round(temp_max_c) AS temp_max_c,
-  round(rain_mm) AS rain_mm
+        sql: `SELECT steps, sleep_minutes AS sleep, resting_hr AS heart_rate,
+  gym_minutes AS gym, songs, github AS commits, plays AS tv,
+  round(temp_max_c) AS temperature, round(rain_mm) AS rain
 FROM daily_activity
 WHERE date >= '2025-12-19'
 |> CORRELATE()`,

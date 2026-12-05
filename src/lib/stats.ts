@@ -112,7 +112,7 @@ export const STAT_GROUPS: Array<{
   {
     title: "Gym",
     charts: [
-      { label: "Gym calendar", size: "l" },
+      { label: "Gym calendar", size: "l", note: "Minutes trained each day." },
       {
         label: "How long workouts take",
         size: "s",
@@ -155,7 +155,6 @@ export const STAT_GROUPS: Array<{
       {
         label: "Longest gym streaks",
         size: "s",
-        note: "Days in a row.",
         fill: true,
       },
       {
@@ -238,7 +237,11 @@ export const STAT_GROUPS: Array<{
   {
     title: "Movies and TV",
     charts: [
-      { label: "Watch calendar", size: "l" },
+      {
+        label: "Watch calendar",
+        size: "l",
+        note: "Films and episodes each day.",
+      },
       { label: "Hours by genre", size: "s" },
       { label: "Recently watched posters", size: "l" },
       {
@@ -265,7 +268,6 @@ export const STAT_GROUPS: Array<{
       {
         label: "Longest commit streaks",
         size: "s",
-        note: "Days in a row.",
         fill: true,
       },
       { label: "Words I post", size: "l", note: "Most used words on Bluesky." },

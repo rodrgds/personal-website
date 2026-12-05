@@ -189,7 +189,7 @@ const slug = (text: string): string =>
         min-height: calc(1.15rem + var(--n) * 3.07rem);
       }
       .tile .out[data-kind="calendar"] {
-        min-height: 9.4rem;
+        min-height: 10.9rem;
       }
       .tile .out[data-kind="box"] {
         min-height: 15rem;
@@ -294,6 +294,16 @@ const slug = (text: string): string =>
       /* Calendars a little larger, to fill their row. */
       .tile :global(.db-cal) {
         zoom: 1.2;
+      }
+      .tile :global(.cal-key) {
+        display: flex;
+        justify-content: flex-end;
+        margin: 0.4rem 0 0;
+        color: var(--muted);
+        font-size: 0.75rem;
+      }
+      .tile :global(.cal-key i) {
+        border-radius: 2px;
       }
       .tile :global(.out th),
       .tile :global(.out td) {

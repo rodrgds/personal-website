@@ -12,11 +12,20 @@ const charts = JSON.parse(source?.textContent ?? "[]") as StatChart[];
 // not today.
 const asOf = Number(source?.dataset.asOf) || Date.now();
 
-// Column names read as words in table and bar headers; cells wrap in a
-// narrow tile, but short ones (dates, names) stay whole.
+// Column names and ids (upper_back) read as words in headers, legends, axis
+// labels, and tips as they show. Titles in table cells, bars and posters are
+// left as they are. Cells wrap in a narrow tile, but short ones (dates, names) stay whole.
+const words = (text: string): string => text.replaceAll("_", " ");
 const tidy = (host: HTMLElement): void => {
-  for (const head of host.querySelectorAll("th, .db-bars .head")) {
-    head.textContent = (head.textContent ?? "").replaceAll("_", " ");
+  const walker = document.createTreeWalker(host, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const text = node.nodeValue ?? "";
+    if (
+      text.includes("_") &&
+      !node.parentElement?.closest("td, figcaption, .db-bars > :not(.head)")
+    ) {
+      node.nodeValue = words(text);
+    }
   }
   for (const cell of host.querySelectorAll<HTMLElement>("td")) {
     if ((cell.textContent ?? "").length <= 12) cell.style.whiteSpace = "nowrap";
@@ -108,8 +117,13 @@ const draw = (host: HTMLElement, width: number): void => {
     Date.now = realNow;
     setChartWidth();
   }
-  tidy(host);
   tips(host);
+  tidy(host);
+  // The page hides chart captions, but a calendar's shade key is worth
+  // keeping, so it moves to a line of its own under the days.
+  const key = host.querySelector(".db-cal ~ .axis .db-legend");
+  if (key)
+    host.querySelector(".db-cal")?.after(el("p", { class: "cal-key" }, key));
   if (host.closest(".tile.fill")) filling.observe(host);
 };
 
@@ -155,7 +169,8 @@ const place = (): void => {
   if (!event) return;
   const node =
     event.target instanceof Element ? event.target.closest("[data-tip]") : null;
-  const text = node?.getAttribute("data-tip");
+  // Canvas charts set their tip on hover, after tidy has run.
+  const text = words(node?.getAttribute("data-tip") ?? "");
   if (!text) {
     tip.hidden = true;
     return;
