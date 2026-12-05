@@ -435,7 +435,10 @@ const pageUrl = new URL(
     transition: opacity 140ms ease;
   }
   @media (hover: hover) and (pointer: fine) {
-    .gallery:has(figure ~ figure):has(img:hover) figure:not(:has(img:hover)) {
+    /* A video's play button is its link's ::before and ::after, over the
+       picture: hovering it hovers the link, not the img. */
+    .gallery:has(figure ~ figure):has(:is(img, a.video):hover)
+      figure:not(:has(:is(img, a.video):hover)) {
       opacity: 0.35;
     }
   }
