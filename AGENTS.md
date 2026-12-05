@@ -209,9 +209,11 @@ Directus returns booleans as `0`/`1`: read them with `isTrue()` from
 Edits show at once: the Directus flow "Refresh the site" POSTs to
 `/api/refresh` after any create, update or delete in the content
 collections, with the site's Directus token as the secret. That expires the
-one-minute loaders and rebuilds the public database, which pages wait for
-(up to 8s). `uses` and `faves` have a `hidden` switch, like `cv_entries`;
-the export leaves hidden rows out. Each content collection has a live
+content loaders (`cachedLoader` in `src/lib/cms/content.ts`): the next read
+waits for Directus; otherwise a copy over a minute old is served while a
+new one loads. Every page, /uses, /faves and /cv included, reads Directus
+through these loaders. `uses` and `faves` have a `hidden` switch, like
+`cv_entries`; the loaders leave hidden rows out. Each content collection has a live
 preview URL (`previewUrl` in `schema.ts`). Directus settings outside
 `schema.ts`, set through its API: custom CSS that enlarges the Markdown
 editor, the visual editor URL (`https://rgo.pt`), a rgo.pt link in the
@@ -247,22 +249,24 @@ dragged. Short keyword sets (tags, categories) keep the `tags` chips.
   removed.
 - Synced data: `contributions` (GitHub, LeetCode), `watch_history` (every
   WeTrakr play, `is_backfill` for days with more than 24) and `thoughts`
-  (Bluesky). There are no stored daily totals; the public database's
+  (Bluesky). There are no stored daily totals; the stats copy's
   `daily_activity` view sums them.
-- `rgo.sqlite` is the public database, built in memory from Directus by
-  `src/lib/db/export.ts` (rebuilt at most every ten minutes, no longer
-  served). Building it takes several seconds, so each build and the
-  worked-out /stats rows are also saved in the service's cache directory
-  (`src/lib/disk-cache.ts`, `$CACHE_DIRECTORY` under systemd): after a
-  restart, which every deploy is, the saved copies serve at once and a fresh
-  database builds behind them. The middleware starts both at boot. Saved
-  stats are named by the week and a hash of `STAT_GROUPS` and `PRESETS`, so
-  editing a chart works them out again. In the browser, /stats draws each
-  chart only when it comes within a screen of view. It reads at most four Directus collections at once; more in
-  parallel made the big reads time out. Only the tables and columns in `src/lib/db/schema.ts` are
-  public; add new public data there, never by exposing Directus' own
-  database.
-- `/stats` shows charts from the /db presets: `STAT_GROUPS` in
+- /stats is worked out from a SQLite copy built for it from Directus by
+  `src/lib/db/export.ts`, which also cleans the data (one copy of sleep
+  logged by two apps, nights as the time sessions cover, no podcasts among
+  scrobbles). It is built once a week, just after the Monday cut (and at
+  boot when there are no saved stats for the week), queried, and thrown
+  away; the resulting rows are saved in the service's cache directory
+  (`src/lib/disk-cache.ts`, `$CACHE_DIRECTORY` under systemd), named by the
+  week and a hash of `STAT_GROUPS` and `PRESETS`, so a restart reads them
+  back and editing a chart works them out again. Last week's serve while a
+  new week's are worked out. There is no public database and no SQL
+  explorer any more: never serve the copy or run visitors' queries. It
+  reads at most four Directus collections at once; more in parallel made
+  the big reads time out. Only the tables and columns in
+  `src/lib/db/schema.ts` go into the copy. In the browser, /stats draws
+  each chart only when it comes within a screen of view.
+- `/stats` shows charts from the presets in `src/lib/db/client/presets.ts`: `STAT_GROUPS` in
   `src/lib/stats.ts` names each by label with a tile size on a six-track
   grid (`s` a third to `w` all) and a short `note` only where the title
   needs one; sections have no titles and chart captions are hidden.
@@ -294,37 +298,26 @@ dragged. Short keyword sets (tags, categories) keep the `tags` chips.
   (`src/cv/list.ts`); entry pages link newer and older in that order.
   Projects show their `blurb` (a few words, set in Directus) instead of
   "Personal project"; `featured` entries get an orange underline. A `hidden`
-  entry is left out of the site and the public database (both readers
-  filter it), to pull one for a while without deleting it.
-- `/cv`, `/uses` and `/faves` are each one query over `rgo.sqlite`. Change
-  what a page shows by changing its SQL; add any column it needs to
-  `src/lib/db/schema.ts` first. Entry pages (`/cv/<id>`) still read
-  Directus.
+  entry is left out of the site and the stats, to pull one for a while
+  without deleting it.
+- `/cv` (`src/cv/list.ts`), `/uses` and `/faves` read Directus through the
+  loaders in `src/lib/cms/` (`getCVEntryRows`, `getUses`, `getFaves`), as
+  do the entry pages and the command menu's search index.
 - /faves sets its sections in up to three columns past the text column.
   Its hover preview is CSS only: each row's `.peek` (cover, stars, note)
   is clipped until the row is hovered or focused, and on touch screens
   the stars and note follow the title inline.
-- The /db SQL explorer is parked, unrouted, in `src/pages/_db/` and
-  `src/pages/api/_db-query.ts`; `/db` redirects to `/stats`. The notes
-  below describe it and the chart renderer it shares with /stats.
-- /db draws the schema from `rgo.sqlite` itself: `REFERENCES` in
-  `schema.ts` become the diagram's lines, and `_docs` (which also describes
-  itself and `_meta`) gives the notes.
-- The /db question box posts to `/api/db-query`, which asks OpenRouter
-  `openrouter/free` (the `ask` key and limits) for SQL using the schema in
-  `src/lib/db/prompt.ts`; the browser checks the query and sends one error
-  back for a fix before running it.
-- /db result cells show pictures for `/media/<id>` and image links, round
+- Result tables (render.ts) show pictures for `/media/<id>` and image links, round
   fractions (the title keeps the full value) and keep the header in view.
   Only the results table, the calendar and the schema reach past the text
   column. Charts label themselves: an optional last word picks the labels
   (`LINE(x, y, years)`, `CALENDAR(date, n, months)`, `none` hides them);
   `SCATTER(x, y[, label])` adds a trend line. The calendar covers the whole
   range and opens scrolled to today. Add a preset in `presets.ts` for each
-  new chart, and run every preset against the real `rgo.sqlite` before
+  new chart, and run every preset against the real data before
   shipping: each must give a result worth showing (a scatter needs a real
   correlation, a chart no empty or zero rows).
-- /db tables: columns with a few repeated values (`kind`, `status`, found by
+- Result tables: columns with a few repeated values (`kind`, `status`, found by
   `enumColumns()` in `hints.ts`) and JSON lists show as chips coloured by a
   hash of the word; charts colour their own categories in palette order.
   The palette is `COLOURS` in `hints.ts` (blue, orange, green, red, dark
@@ -435,10 +428,6 @@ Screenshots
   GitHub repos include the public repos of the organisations in
   `GITHUB_ORGS` (`sync.ts`), named `<org>/<repo>`; add new orgs there (the
   token has no read:org scope to find them).
-- `OPENROUTER_API_KEY` (for `/api/db-query`) is read at runtime through
-  `astro:env/server` so it is never inlined into a build; production gets it
-  from the sops secret `website_openrouter_api_key` in
-  `~/.config/home/modules/hosting/sites/personal.nix`. Keep the per-IP limits.
 - `/edu` is a standalone app in `public/edu/` with its own look (Bricolage
   Grotesque, warm paper palette). Leave it out of site-wide restyles.
 
@@ -553,7 +542,7 @@ src/
   cv/                       # CV data, timeline and Typst/PDF generation
   layouts/                  # Default (MDX pages) and ToolLayout
   lib/cms/                  # Directus reads for pages
-  lib/db/                   # Public SQLite export and the chart client
+  lib/db/                   # The weekly stats copy (export) and the chart client
   lib/stats.ts              # The /stats charts and their weekly cut
   lib/personal-data/        # Directus schema and sync jobs
   logos/                    # The few logos Logo.astro still shows

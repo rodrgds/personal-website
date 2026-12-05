@@ -7,21 +7,18 @@ import type { APIRoute } from "astro";
 
 import { getCVRows } from "../../cv/list";
 import { anchorOf } from "../../lib/anchor";
-import { cachedLoader, getPosts, getSocials } from "../../lib/cms/content";
+import {
+  cachedLoader,
+  getFaves,
+  getPosts,
+  getSocials,
+  getUses,
+} from "../../lib/cms/content";
 import { getLogos } from "../../lib/cms/logos";
 import { fileIdOf, mediaUrl } from "../../lib/cms/media";
 import type { SearchEntry } from "../../lib/command-menu";
-import { queryPublicDatabase, textOf } from "../../lib/db/server";
 
 export const prerender = false;
-
-const USES_SQL = `SELECT section, subsection, name, url, description, logo_url
-FROM uses
-ORDER BY section, coalesce(parent, ''), sort`;
-
-const FAVES_SQL = `SELECT kind, title, creator, year
-FROM faves
-ORDER BY kind, sort, title`;
 
 const PAGES: SearchEntry[] = [
   {
@@ -105,14 +102,7 @@ const FAVE_KINDS = new Map([
 /** A text fragment link, so the page scrolls to the name and marks it. */
 const buildIndex = cachedLoader("search-index", async () => {
   const [logos, cvRows, posts, socials, usesRows, faveRows] = await Promise.all(
-    [
-      getLogos(),
-      getCVRows(),
-      getPosts(),
-      getSocials(),
-      queryPublicDatabase(USES_SQL),
-      queryPublicDatabase(FAVES_SQL),
-    ],
+    [getLogos(), getCVRows(), getPosts(), getSocials(), getUses(), getFaves()],
   );
   // Only files tagged as logos show, as in MediaLogo.astro.
   const logoOf = (value: string | null): Partial<SearchEntry> => {
@@ -146,29 +136,25 @@ const buildIndex = cachedLoader("search-index", async () => {
       url: `/posts/${post.id}`,
     });
   }
-  for (const row of usesRows) {
-    const name = textOf(row.name) ?? "";
+  for (const item of usesRows) {
     entries.push({
       group: "Uses",
-      title: name,
-      subtitle: textOf(row.description) ?? undefined,
-      meta: textOf(row.subsection) ?? textOf(row.section) ?? undefined,
-      keywords: textOf(row.section) ?? undefined,
-      url: `/uses#${anchorOf(name)}`,
-      ...logoOf(textOf(row.logo_url)),
+      title: item.name,
+      subtitle: item.description ?? undefined,
+      meta: item.subsection ?? item.section ?? undefined,
+      keywords: item.section ?? undefined,
+      url: `/uses#${anchorOf(item.name)}`,
+      ...logoOf(item.logo),
     });
   }
-  for (const row of faveRows) {
-    const title = textOf(row.title) ?? "";
-    const kind = textOf(row.kind) ?? "";
+  for (const fave of faveRows) {
     entries.push({
       group: "Faves",
-      title,
+      title: fave.title,
       subtitle:
-        [textOf(row.creator), textOf(row.year)].filter(Boolean).join(", ") ||
-        undefined,
-      meta: FAVE_KINDS.get(kind) ?? "Cool stuff",
-      url: `/faves#${anchorOf(title)}`,
+        [fave.creator, fave.year].filter(Boolean).join(", ") || undefined,
+      meta: FAVE_KINDS.get(fave.kind) ?? "Cool stuff",
+      url: `/faves#${anchorOf(fave.title)}`,
     });
   }
   for (const social of socials) {

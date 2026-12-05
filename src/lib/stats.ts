@@ -12,8 +12,7 @@ import { registerFunctions } from "./db/client/functions";
 import { COMMANDS, parsePipeline } from "./db/client/pipeline";
 import type { Stage } from "./db/client/pipeline";
 import { PRESETS } from "./db/client/presets";
-import { sql } from "./db/export";
-import { getPublicDatabase } from "./db/server";
+import { buildPublicDatabase, sql } from "./db/export";
 import { readCache, writeCache } from "./disk-cache";
 
 /** How much of a row a chart takes: a third, half, two thirds or all of it. */
@@ -445,9 +444,7 @@ export interface Stats {
 const valueOf = (value: SqlValue): StatValue =>
   value instanceof Uint8Array ? null : value;
 
-/** `until` marks stats from a copy older than the cut: used for a minute,
- * so they are not worked out again for every visit meanwhile. */
-let cached: { cut: number; stats: Stats; until?: number } | undefined;
+let cached: { cut: number; stats: Stats } | undefined;
 let working: { cut: number; stats: Promise<Stats> } | undefined;
 
 /** Names the saved stats by what they were worked out from: the week and
@@ -459,21 +456,39 @@ const savedName = (cut: number): string => {
 };
 
 /**
- * Every chart's rows, worked out again once a week. They are kept in memory
- * and on disk, so a restart (every deploy) reads them back rather than
- * running every query again; changing a chart or its query makes new ones.
+ * Every chart's rows, worked out once a week. They are kept in memory and
+ * on disk, so a restart (every deploy) reads them back rather than running
+ * every query again; changing a chart or its query makes new ones. While a
+ * new week's are worked out, last week's are served.
  */
 export async function getStats(): Promise<Stats> {
   const cut = weekStart();
-  if (cached?.cut === cut && Date.now() < (cached.until ?? Infinity))
-    return cached.stats;
+  if (cached?.cut === cut) return cached.stats;
   if (working?.cut !== cut) {
     const stats = loadStats(cut).finally(() => {
       if (working?.stats === stats) working = undefined;
     });
     working = { cut, stats };
   }
+  if (cached) {
+    working.stats.catch((error: Error) =>
+      console.error("[stats] this week's failed", error),
+    );
+    return cached.stats;
+  }
   return working.stats;
+}
+
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+
+/** Works the stats out now and again just after each Monday cut, so no
+ * visitor waits for them. The server calls it once, at boot. */
+export function keepStatsFresh(): void {
+  getStats().catch((error: Error) =>
+    console.error("[stats] warm-up failed", error),
+  );
+  const next = weekStart() + WEEK_MS + 60_000;
+  setTimeout(keepStatsFresh, next - Date.now());
 }
 
 async function loadStats(cut: number): Promise<Stats> {
@@ -490,21 +505,22 @@ async function loadStats(cut: number): Promise<Stats> {
       console.error("[stats] the saved copy did not read", error);
     }
   }
-  const { stats, whole } = await workOut(cut);
-  if (whole) {
-    cached = { cut, stats };
-    void writeCache(name, JSON.stringify(stats), "stats-");
-  } else {
-    cached = { cut, stats, until: Date.now() + 60_000 };
-  }
+  const stats = await workOut(cut);
+  cached = { cut, stats };
+  void writeCache(name, JSON.stringify(stats), "stats-");
   return stats;
 }
 
-async function workOut(cut: number): Promise<{ stats: Stats; whole: boolean }> {
-  const [{ bytes, at }, SQL] = await Promise.all([getPublicDatabase(), sql()]);
+/**
+ * Runs every chart's query over a copy of the data built for it from
+ * Directus (src/lib/db/export.ts cleans and reshapes it), cut at `cut`.
+ * The copy is thrown away after.
+ */
+async function workOut(cut: number): Promise<Stats> {
+  const [bytes, SQL] = await Promise.all([buildPublicDatabase(), sql()]);
   const cutTime = new Date(cut).toISOString();
   const asOf = cut - 1;
-  const db = new SQL.Database(bytes);
+  const db = new SQL.Database(new Uint8Array(bytes));
   try {
     registerFunctions(db);
     for (const [table, column] of SYNCED) {
@@ -563,9 +579,7 @@ async function workOut(cut: number): Promise<{ stats: Stats; whole: boolean }> {
         return charts.length > 0 ? [{ size: item.size, charts }] : [];
       }),
     }));
-    // A copy built before the cut may miss the last hours of the week, so it
-    // is used now and worked out again from the next one.
-    return { stats: { asOf, groups }, whole: at >= cut };
+    return { asOf, groups };
   } finally {
     db.close();
   }

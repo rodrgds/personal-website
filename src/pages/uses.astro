@@ -4,65 +4,45 @@ import Header from "../components/common/Header.astro";
 import Footer from "../components/common/Footer.astro";
 import UsesTree from "../components/common/UsesTree.astro";
 import type { UsesNode } from "../components/common/UsesTree.astro";
-import { queryPublicDatabase, textOf } from "../lib/db/server";
+import { getUses, type UsesItem } from "../lib/cms/content";
 
-// The page is this query over the public database (src/lib/db): the rows walked
-// from each top-level item down through its children, in their saved order.
-const SQL = `WITH RECURSIVE tree AS (
-  SELECT id, section, subsection, name, url, description, logo_url, referral,
-    0 AS depth, printf('%03d', sort) AS path
-  FROM uses
-  WHERE parent IS NULL
-  UNION ALL
-  SELECT u.id, u.section, u.subsection, u.name, u.url, u.description,
-    u.logo_url, u.referral, t.depth + 1, t.path || '.' || printf('%03d', u.sort)
-  FROM uses u
-  JOIN tree t ON u.parent = t.id
-)
-SELECT id, section, subsection, depth, name, url, description, logo_url,
-  referral
-FROM tree
-ORDER BY path`;
+// The items from Directus, each top-level one with its children under it,
+// in their dragged order. Consecutive top-level items of a section (and of
+// a subsection within it) share a heading.
+const items = await getUses();
+const childrenOf = new Map<string, UsesItem[]>();
+for (const item of items) {
+  if (!item.parent) continue;
+  childrenOf.set(item.parent, [...(childrenOf.get(item.parent) ?? []), item]);
+}
+const nodeOf = (item: UsesItem): UsesNode => ({
+  id: item.id,
+  name: item.name,
+  url: item.url,
+  description: item.description,
+  logo: item.logo,
+  referral: item.referral,
+  children: (childrenOf.get(item.id) ?? []).map(nodeOf),
+});
 
 interface Group {
   subsection: string | null;
   nodes: UsesNode[];
 }
 const sections: { section: string; groups: Group[] }[] = [];
-// The rows come depth-first, so each row's parent is the last row one
-// level up.
-const parents: UsesNode[] = [];
-for (const row of await queryPublicDatabase(SQL)) {
-  const section = textOf(row.section) ?? "";
-  const subsection = textOf(row.subsection);
-  const depth = Number(row.depth);
-  const node: UsesNode = {
-    id: textOf(row.id) ?? "",
-    name: textOf(row.name) ?? "",
-    url: textOf(row.url),
-    description: textOf(row.description),
-    logo: textOf(row.logo_url),
-    referral: row.referral === 1,
-    children: [],
-  };
-  parents[depth] = node;
-  parents.length = depth + 1;
-  const parent = depth > 0 ? parents[depth - 1] : undefined;
-  if (parent) {
-    parent.children.push(node);
-    continue;
-  }
+for (const item of items.filter((each) => !each.parent)) {
+  const section = item.section ?? "";
   let current = sections.at(-1);
   if (current?.section !== section) {
     current = { section, groups: [] };
     sections.push(current);
   }
   let group = current.groups.at(-1);
-  if (!group || group.subsection !== subsection) {
-    group = { subsection, nodes: [] };
+  if (!group || group.subsection !== item.subsection) {
+    group = { subsection: item.subsection, nodes: [] };
     current.groups.push(group);
   }
-  group.nodes.push(node);
+  group.nodes.push(nodeOf(item));
 }
 // The first section (apps) fills the left column; the rest go right.
 const columns = [sections.slice(0, 1), sections.slice(1)];

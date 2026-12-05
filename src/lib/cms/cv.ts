@@ -31,6 +31,7 @@ export interface CVEntryRow extends JsonObject {
   name: string;
   short: string | null;
   tagline: string | null;
+  blurb: string | null;
   role: string | null;
   area: string | null;
   org: string | null;
@@ -211,7 +212,8 @@ function groupCVRows(rows: CVEntryRow[]): CVEntriesByKind {
   return grouped;
 }
 
-const getCVRows = cachedLoader("cv_entries", () =>
+/** Every CV entry not hidden, as Directus has it. */
+export const getCVEntryRows = cachedLoader("cv_entries", () =>
   getPersonalDataDirectus().readAll<CVEntryRow>("cv_entries", {
     fields: ["*"],
     filter: { hidden: { _neq: true } },
@@ -243,5 +245,5 @@ export const getCVSkills = cachedLoader(
 );
 
 export async function getCVEntriesByKind(): Promise<CVEntriesByKind> {
-  return groupCVRows(await getCVRows());
+  return groupCVRows(await getCVEntryRows());
 }

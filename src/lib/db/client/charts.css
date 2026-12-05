@@ -1,5 +1,5 @@
-/* Result and chart styles: the /stats page and the parked /db explorer
-   (src/pages/_db). Charts come from src/lib/db/client/render.ts. */
+/* Result and chart styles for the /stats page.
+   Charts come from src/lib/db/client/render.ts. */
 .out,
 .db-tip {
   --edge: color-mix(in srgb, currentColor 18%, transparent);

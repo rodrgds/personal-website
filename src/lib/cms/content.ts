@@ -1,6 +1,7 @@
 // Site content edited in Directus: posts, prose pages, faves, uses and
-// socials. Reads are cached for a minute and the last good copy is kept if
-// Directus is briefly down, so an edit shows within a minute without a deploy.
+// socials, read from Directus itself. Reads are cached (see cachedLoader),
+// and an edit shows on the next load: the "Refresh the site" flow calls
+// /api/refresh, which expires them.
 
 import { isJsonString, type JsonObject, type JsonValue } from "../json";
 import { getPersonalDataDirectus } from "../personal-data/directus";
@@ -17,32 +18,38 @@ export function isTrue(value: DirectusBoolean): boolean {
 const expirers = new Set<() => void>();
 
 /** After an edit in Directus (src/pages/api/refresh.ts): the next read of
- * each loader goes to Directus, its last copy still the fallback. */
+ * each loader waits for Directus, its last copy still the fallback. */
 export function expireContent(): void {
   for (const expire of expirers) expire();
 }
 
 /**
- * A cached loader: one read a minute at most, and the last good copy when a
- * refresh fails.
+ * A cached loader. A copy over a minute old is served while a new one loads
+ * behind it, so visits never wait for Directus once it has a copy. After an
+ * edit the next read waits for a copy read after the edit, so a reload after
+ * saving shows the change. A failed read keeps serving the last good copy.
  */
 export function cachedLoader<T>(
   name: string,
   load: () => Promise<T>,
 ): () => Promise<T> {
-  let value: { data: T; at: number } | undefined;
-  let running: Promise<T> | undefined;
+  // Bumped by each edit; a copy read before the latest edit is not served.
+  let edits = 0;
+  let value: { data: T; at: number; edits: number } | undefined;
+  let running: { edits: number; data: Promise<T> } | undefined;
   expirers.add(() => {
-    if (value) value.at = 0;
+    edits += 1;
   });
-  return () => {
-    if (value && Date.now() - value.at < TTL_MS) {
-      return Promise.resolve(value.data);
-    }
-    running ??= load()
-      .then((data) => {
-        value = { data, at: Date.now() };
-        return data;
+  const refresh = (): Promise<T> => {
+    if (running?.edits === edits) return running.data;
+    const after = edits;
+    // A read already under way may predate the edit: read again after it.
+    const previous = running?.data.catch(() => undefined);
+    const data = (previous ?? Promise.resolve())
+      .then(load)
+      .then((loaded) => {
+        value = { data: loaded, at: Date.now(), edits: after };
+        return loaded;
       })
       .catch((error: Error) => {
         if (!value) throw error;
@@ -50,9 +57,17 @@ export function cachedLoader<T>(
         return value.data;
       })
       .finally(() => {
-        running = undefined;
+        if (running?.data === data) running = undefined;
       });
-    return running;
+    running = { edits: after, data };
+    return data;
+  };
+  return () => {
+    if (!value || value.edits !== edits) return refresh();
+    if (Date.now() - value.at >= TTL_MS) {
+      refresh().catch(() => undefined);
+    }
+    return Promise.resolve(value.data);
   };
 }
 
@@ -220,4 +235,106 @@ export const getSocials = cachedLoader("socials", async () =>
       primary: isTrue(row.primary),
     }),
   ),
+);
+
+// --------------------------------------------------------------------------
+// Uses
+
+export interface UsesItem {
+  id: string;
+  name: string;
+  /** The item this sits under; null for a top-level one. */
+  parent: string | null;
+  /** Set on top-level items; children take their parent's. */
+  section: string | null;
+  subsection: string | null;
+  url: string | null;
+  description: string | null;
+  /** Directus file id of the logo. */
+  logo: string | null;
+  referral: boolean;
+}
+
+interface UsesRow extends JsonObject {
+  id: string;
+  name: string;
+  parent: string | null;
+  section: string | null;
+  subsection: string | null;
+  url: string | null;
+  description: string | null;
+  logo: string | null;
+  referral: DirectusBoolean;
+}
+
+/** Every item not hidden, in their dragged order. */
+export const getUses = cachedLoader("uses", async () =>
+  (
+    await readCollection<UsesRow>("uses", {
+      sort: ["sort", "name"],
+      filter: { hidden: { _neq: true } },
+    })
+  ).map((row): UsesItem => ({
+    id: row.id,
+    name: row.name,
+    parent: row.parent,
+    section: row.section,
+    subsection: row.subsection,
+    url: row.url,
+    description: row.description,
+    logo: row.logo,
+    referral: isTrue(row.referral),
+  })),
+);
+
+// --------------------------------------------------------------------------
+// Faves
+
+export interface Fave {
+  id: string;
+  kind: string;
+  title: string;
+  creator: string | null;
+  year: string | null;
+  rating: number;
+  url: string | null;
+  /** A Directus file id, or an old outside link. */
+  image: string | null;
+  icon: string | null;
+  comment: string | null;
+}
+
+interface FaveRow extends JsonObject {
+  id: string;
+  kind: string;
+  title: string;
+  creator: string | null;
+  year: string | number | null;
+  rating: number | null;
+  url: string | null;
+  image: string | null;
+  image_url: string | null;
+  icon: string | null;
+  comment: string | null;
+}
+
+/** Every fave not hidden, in their dragged order. */
+export const getFaves = cachedLoader("faves", async () =>
+  (
+    await readCollection<FaveRow>("faves", {
+      sort: ["sort", "title"],
+      filter: { hidden: { _neq: true } },
+    })
+  ).map((row): Fave => ({
+    id: row.id,
+    kind: row.kind,
+    title: row.title,
+    creator: row.creator,
+    year: row.year === null ? null : String(row.year),
+    rating: Math.min(5, Math.max(0, Number(row.rating) || 0)),
+    url: row.url,
+    image: row.image ?? row.image_url,
+    icon: row.icon,
+    comment: row.comment,
+  })),
 );

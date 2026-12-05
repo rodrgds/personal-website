@@ -1,30 +1,44 @@
-// The /cv list: one query over the public database (src/lib/db), one row
-// per entry. /cv shows them newest first under the year each started, and
-// each entry page links to the ones before and after it in that order.
-import { queryPublicDatabase, textOf } from "../lib/db/server";
+// The /cv list: one row per entry, read from Directus. /cv shows them
+// newest first under the year each started, and each entry page links to
+// the ones before and after it in that order.
+import { getCVEntryRows, type CVEntryRow } from "../lib/cms/cv";
+import { isTrue } from "../lib/cms/content";
 
-export const CV_SQL = `SELECT
-  CASE kind
-    WHEN 'experience' THEN 'Work'
-    WHEN 'project' THEN iif(category = 'university', 'University project', 'Project')
-    WHEN 'education' THEN 'Education'
-    WHEN 'honor' THEN 'Award'
-    ELSE 'Course'
-  END AS kind,
-  id,
-  iif(kind = 'experience', role, name) AS title,
-  CASE kind
-    WHEN 'experience' THEN name
-    WHEN 'project' THEN coalesce(blurb, tagline, role)
-    WHEN 'education' THEN role || ' in ' || area
-    ELSE org
-  END AS subtitle,
-  start_date,
-  iif(kind IN ('honor', 'certification'), NULL, coalesce(end_date, 'now')) AS end_date,
-  featured,
-  logo_url
-FROM cv
-ORDER BY start_date DESC, title`;
+const KIND_NAMES = new Map([
+  ["experience", "Work"],
+  ["education", "Education"],
+  ["honor", "Award"],
+]);
+
+function toRow(row: CVEntryRow): CVRow {
+  const kind =
+    row.kind === "project"
+      ? row.category === "university"
+        ? "University project"
+        : "Project"
+      : (KIND_NAMES.get(row.kind) ?? "Course");
+  const subtitle =
+    row.kind === "experience"
+      ? row.name
+      : row.kind === "project"
+        ? (row.blurb ?? row.tagline ?? row.role)
+        : row.kind === "education"
+          ? row.role && row.area
+            ? `${row.role} in ${row.area}`
+            : null
+          : row.org;
+  const oneDate = row.kind === "honor" || row.kind === "certification";
+  return {
+    kind,
+    id: row.id,
+    title: (row.kind === "experience" ? row.role : row.name) ?? "",
+    subtitle: subtitle || null,
+    startDate: (row.start_date ?? "").slice(0, 7),
+    endDate: oneDate ? null : (row.end_date ?? "now").slice(0, 7),
+    featured: isTrue(row.featured),
+    logo: row.logo,
+  };
+}
 
 export interface CVRow {
   /** Work, Project, University project, Education, Award or Course. */
@@ -40,18 +54,13 @@ export interface CVRow {
   logo: string | null;
 }
 
-/** Every entry, newest first. */
+/** Every entry, newest first (by start date, then title). */
 export async function getCVRows(): Promise<CVRow[]> {
-  return (await queryPublicDatabase(CV_SQL)).map((row) => ({
-    kind: textOf(row.kind) ?? "",
-    id: textOf(row.id) ?? "",
-    title: textOf(row.title) ?? "",
-    subtitle: textOf(row.subtitle),
-    startDate: (textOf(row.start_date) ?? "").slice(0, 7),
-    endDate: textOf(row.end_date)?.slice(0, 7) ?? null,
-    featured: row.featured === 1,
-    logo: textOf(row.logo_url),
-  }));
+  const order = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+  return (await getCVEntryRows())
+    .map((entry) => ({ start: entry.start_date ?? "", row: toRow(entry) }))
+    .sort((a, b) => order(b.start, a.start) || order(a.row.title, b.row.title))
+    .map(({ row }) => row);
 }
 
 const MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");

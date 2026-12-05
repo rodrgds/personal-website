@@ -56,12 +56,6 @@ export default defineConfig({
     : {},
   env: {
     schema: {
-      // Read at runtime on the server, never inlined into a build.
-      OPENROUTER_API_KEY: envField.string({
-        context: "server",
-        access: "secret",
-        optional: true,
-      }),
       // The WeTrakr app key; my profile and watch lists are public with it.
       WETRAKR_CLIENT_ID: envField.string({
         context: "server",

@@ -6,42 +6,39 @@ import { Star } from "lucide-astro";
 import { anchorOf } from "../lib/anchor";
 import { editAttr } from "../lib/edit";
 import { imageSrc } from "../lib/cms/media";
-import { queryPublicDatabase, textOf } from "../lib/db/server";
+import { getFaves } from "../lib/cms/content";
 
-// The page is this query over the public database (src/lib/db), grouped by kind.
-const SQL = `SELECT
-  CASE kind
-    WHEN 'movies' THEN 'Movies'
-    WHEN 'shows' THEN 'Shows'
-    WHEN 'podcasts' THEN 'Podcasts'
-    WHEN 'books' THEN 'Books'
-    WHEN 'blogs' THEN 'Blogs'
-    WHEN 'articles' THEN 'Articles'
-    WHEN 'videos' THEN 'Videos'
-    ELSE 'Cool stuff'
-  END AS section,
-  id, title, creator, year, rating, url, image_url, icon, comment
-FROM faves
-ORDER BY
-  CASE kind
-    WHEN 'movies' THEN 1 WHEN 'shows' THEN 2 WHEN 'podcasts' THEN 3
-    WHEN 'books' THEN 4 WHEN 'blogs' THEN 5 WHEN 'articles' THEN 6
-    WHEN 'videos' THEN 7 ELSE 8
-  END,
-  sort, title`;
+// The faves from Directus, grouped by kind in this order, each kind in its
+// dragged order.
+const KINDS = [
+  ["movies", "Movies"],
+  ["shows", "Shows"],
+  ["podcasts", "Podcasts"],
+  ["books", "Books"],
+  ["blogs", "Blogs"],
+  ["articles", "Articles"],
+  ["videos", "Videos"],
+];
+const sectionOf = (kind: string): [number, string] => {
+  const at = KINDS.findIndex(([each]) => each === kind);
+  return at < 0 ? [KINDS.length, "Cool stuff"] : [at, KINDS[at]?.[1] ?? ""];
+};
 
-const rows = (await queryPublicDatabase(SQL)).map((row) => ({
-  id: textOf(row.id) ?? "",
-  section: textOf(row.section) ?? "",
-  title: textOf(row.title) ?? "",
-  byline: [textOf(row.creator), textOf(row.year)].filter(Boolean).join(", "),
-  url: textOf(row.url),
-  rating: Math.min(5, Math.max(0, Number(row.rating) || 0)),
-  image: imageSrc(textOf(row.image_url), 96, "webp"),
-  poster: imageSrc(textOf(row.image_url), 256, "webp"),
-  icon: textOf(row.icon),
-  comment: textOf(row.comment),
-}));
+const rows = (await getFaves())
+  .map((fave, at) => ({ fave, at, order: sectionOf(fave.kind)[0] }))
+  .sort((a, b) => a.order - b.order || a.at - b.at)
+  .map(({ fave }) => ({
+    id: fave.id,
+    section: sectionOf(fave.kind)[1],
+    title: fave.title,
+    byline: [fave.creator, fave.year].filter(Boolean).join(", "),
+    url: fave.url,
+    rating: fave.rating,
+    image: imageSrc(fave.image, 96, "webp"),
+    poster: imageSrc(fave.image, 256, "webp"),
+    icon: fave.icon,
+    comment: fave.comment,
+  }));
 const sections = [...new Set(rows.map((row) => row.section))].map(
   (section) => ({
     section,
