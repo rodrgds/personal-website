@@ -189,7 +189,7 @@ fonts: add static files only. The PDF route puts the home page photo
 `src/pages/favicon.png.ts`, is cut round from the same photo) next to the `.typ`; the
 `.typ` download has no photo, and a profile can turn it off with
 `photo: false`. Entry logos go next to it too (the `Logos` folder files, as
-PNG; `white`-tagged ones negated by Directus so they print dark). The default
+PNG; `white` and `monochrome` ones turned black by Directus, as the site's CSS does). The default
 profile lists only projects marked Featured.
 `src/cv/data.ts` maps `cv_entries` rows back to the per-kind CV types. The PDF's Skills lines are the `cv_skills`
 collection (a label and its items, in dragged order). The Typst template is

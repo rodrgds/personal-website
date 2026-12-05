@@ -299,10 +299,10 @@ ${ICON_DICTIONARY}
   above: 1.25em,
   below: 0pt,
   grid(
-    columns: (19pt, 1fr),
-    column-gutter: 9pt, // 28pt in all, as in indented() below
+    columns: (14pt, 1fr),
+    column-gutter: 9pt, // 23pt in all, as in indented() below
     if logo != none {
-      box(width: 19pt, height: 19pt, image(logo, width: 100%, height: 100%, fit: "contain"))
+      box(width: 14pt, height: 14pt, image(logo, width: 100%, height: 100%, fit: "contain"))
     },
     {
       block(below: 0pt, breakable: false, sticky: true, {
@@ -335,16 +335,22 @@ ${ICON_DICTIONARY}
     if site != none { with-icon("globe", link(site, site-label)) },
     if repo != none { with-icon("github", link("https://github.com/" + repo, repo)) },
   ).filter(part => part != none)
-  let subtitle = if role != "" { text(fill: muted, role) }
-  if links.len() == 0 {
-    entry(logo, name, small(dates), subtitle, none, body)
+  // Links and dates share the first line unless a role gives a second line
+  // to put the dates on, so no line is left with only one thing on it.
+  let right = text(size: 8.75pt, links.join(h(0.9em)))
+  if role != "" and links.len() > 0 {
+    entry(logo, name, right, text(fill: muted, role), dates, body)
+  } else if role != "" {
+    entry(logo, name, small(dates), text(fill: muted, role), none, body)
+  } else if links.len() > 0 {
+    entry(logo, name, [#right#h(0.9em)#small(dates)], none, none, body)
   } else {
-    entry(logo, name, text(size: 8.75pt, links.join(h(0.9em))), subtitle, dates, body)
+    entry(logo, name, small(dates), none, none, body)
   }
 }
 
 // Lines up with the text of the entries, right of the logo column.
-#let indented(body) = block(above: 0.9em, pad(left: 28pt, body))
+#let indented(body) = block(above: 0.9em, pad(left: 23pt, body))
 
 #let skills(..cells) = block(
   above: 1.1em,

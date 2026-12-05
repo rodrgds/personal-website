@@ -41,10 +41,10 @@ async function loadPhoto(): Promise<TypstAsset | undefined> {
   }
 }
 
-// White logos (tagged `white`, inverted by CSS on the site) are negated by
-// Directus, so they print dark on the white page.
-const NEGATE = encodeURIComponent(
-  JSON.stringify([["negate", { alpha: false }]]),
+// Logos tagged `white` or `monochrome` turn black, as the site's CSS does on
+// a light page (filter: brightness(0)), so they print dark on the paper.
+const DARKEN = encodeURIComponent(
+  JSON.stringify([["modulate", { brightness: 0 }]]),
 );
 
 /**
@@ -64,9 +64,9 @@ async function loadLogos(ids: string[]): Promise<LoadedLogo[]> {
     [...new Set(ids)].map(async (id): Promise<LoadedLogo | undefined> => {
       const logo = known.get(id);
       if (!logo) return undefined;
-      const negate = logo.classes.includes("logo-needs-invert");
+      const darken = /logo-(needs-invert|exact-monochrome)/.test(logo.classes);
       const entry = await load(
-        `/assets/${id}?width=96&withoutEnlargement=true&format=png${negate ? `&transforms=${NEGATE}` : ""}`,
+        `/assets/${id}?width=96&withoutEnlargement=true&format=png${darken ? `&transforms=${DARKEN}` : ""}`,
       ).catch(() => "failed" as const);
       if (entry === "missing" || entry === "failed") return undefined;
       const type = entry.headers.find(([name]) => name === "content-type")?.[1];
@@ -74,7 +74,7 @@ async function loadLogos(ids: string[]): Promise<LoadedLogo[]> {
       return {
         id,
         file: {
-          name: `logo-${id}${negate ? "-negated" : ""}.${extension}`,
+          name: `logo-${id}${darken ? "-dark" : ""}.${extension}`,
           bytes: new Uint8Array(entry.body),
         },
       };
