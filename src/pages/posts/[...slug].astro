@@ -4,11 +4,12 @@ import BaseHead from "../../components/common/BaseHead.astro";
 import Header from "../../components/common/Header.astro";
 import Footer from "../../components/common/Footer.astro";
 import { getPost, postTitleTransition } from "../../lib/cms/content";
+import { getLogos, markLogos } from "../../lib/cms/logos";
 import { renderMarkdown } from "../../lib/cms/markdown";
 
 const post = await getPost(Astro.params.slug ?? "");
 if (!post) return Astro.rewrite("/404");
-const html = renderMarkdown(post.body);
+const html = markLogos(renderMarkdown(post.body), await getLogos());
 ---
 
 <!doctype html>

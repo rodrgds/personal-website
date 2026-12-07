@@ -33,7 +33,10 @@ export const getHomepageContent = cachedLoader(
   "homepage",
   async (): Promise<HomepageContent> => {
     // Depth 1 fills in the bio's links and uploads.
-    const record = await getStore().readGlobal<HomepageDoc>("homepage", 1);
+    const [record, logos] = await Promise.all([
+      getStore().readGlobal<HomepageDoc>("homepage", 1),
+      getLogos(),
+    ]);
     const title = record.title?.trim() || "Rodrigo Dias";
     const image = relationId(record.image);
     return {
@@ -49,12 +52,9 @@ export const getHomepageContent = cachedLoader(
             .join(", ")
         : undefined,
       imageAlt: record.imageAlt?.trim() || title,
-      bioHtml: markLogos(
-        renderMarkdown(markdownOf(record.bio)),
-        await getLogos(),
-      ),
+      bioHtml: markLogos(renderMarkdown(markdownOf(record.bio)), logos),
       writingsHeading: record.writingsHeading?.trim() || "Writings",
-      aboutHtml: renderMarkdown(markdownOf(record.about)),
+      aboutHtml: markLogos(renderMarkdown(markdownOf(record.about)), logos),
     };
   },
 );
