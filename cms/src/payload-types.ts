@@ -1762,7 +1762,6 @@ export interface Homepage {
   id: number;
   title: string;
   image?: (number | null) | Media;
-  imageAlt?: string | null;
   bio: {
     root: {
       type: string;
@@ -1808,7 +1807,6 @@ export interface Homepage {
 export interface HomepageSelect<T extends boolean = true> {
   title?: T;
   image?: T;
-  imageAlt?: T;
   bio?: T;
   about?: T;
   writingsHeading?: T;

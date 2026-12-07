@@ -5,6 +5,7 @@ import * as migration_20261207_210929_drop_katex from './20261207_210929_drop_ka
 import * as migration_20261207_213818_font_samples from './20261207_213818_font_samples';
 import * as migration_20261207_214842_font_samples_as_html from './20261207_214842_font_samples_as_html';
 import * as migration_20261207_215505_restore_fonts_update from './20261207_215505_restore_fonts_update';
+import * as migration_20261207_221559_drop_homepage_image_alt from './20261207_221559_drop_homepage_image_alt';
 
 export const migrations = [
   {
@@ -40,6 +41,11 @@ export const migrations = [
   {
     up: migration_20261207_215505_restore_fonts_update.up,
     down: migration_20261207_215505_restore_fonts_update.down,
-    name: '20261207_215505_restore_fonts_update'
+    name: '20261207_215505_restore_fonts_update',
+  },
+  {
+    up: migration_20261207_221559_drop_homepage_image_alt.up,
+    down: migration_20261207_221559_drop_homepage_image_alt.down,
+    name: '20261207_221559_drop_homepage_image_alt'
   },
 ];

@@ -2,7 +2,7 @@ import type { GlobalConfig } from "payload";
 
 import { CONTENT_ACCESS, isAdmin } from "../access";
 import { BREAKPOINTS, draftVersions, previewUrl } from "../content";
-import { row, upload } from "../fields";
+import { upload } from "../fields";
 import { refreshAfterGlobalChange } from "../refresh";
 
 // One form in page order: the short bio, then the long one "read more"
@@ -24,7 +24,7 @@ export const Homepage: GlobalConfig = {
   hooks: { afterChange: [refreshAfterGlobalChange] },
   fields: [
     { name: "title", type: "text", required: true },
-    row(upload("image"), { name: "imageAlt", type: "text" }),
+    upload("image"),
     { name: "bio", type: "richText", required: true },
     {
       name: "about",
