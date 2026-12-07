@@ -98,7 +98,12 @@ export const Gallery: Block = {
       type: "array",
       minRows: 1,
       labels: { singular: "Item", plural: "Items" },
-      admin: { initCollapsed: false },
+      // A grid of closed tiles (custom.scss); a click opens one's fields.
+      admin: {
+        initCollapsed: true,
+        className: "cms-gallery-items",
+        components: { RowLabel: "/components/GalleryItemLabel" },
+      },
       fields: [
         {
           type: "row",

@@ -35,4 +35,6 @@ Editor blocks live in `src/blocks.ts`: Code, Gallery, Collapsible
 (`src/components/dashboard/`) has shortcuts, the posts with drafts first,
 counts and hidden rows, each sync source's health, and recent edits; the Uses list opens with the whole tree above the
 table (`src/components/UsesTree.tsx`). Upload columns show the picture
-(`ThumbCell`), checkbox columns a mark (`CheckCell`).
+(`ThumbCell`), checkbox columns a mark (`CheckCell`), and a click anywhere on
+a list row opens it. Gallery items are a grid of picture tiles
+(`GalleryItemLabel`); a click opens one's fields.
