@@ -6,10 +6,9 @@ const ACTIONS = [
   ["Upload files", "/admin/collections/media/create"],
 ];
 
-// The about text is the homepage's About tab.
+// The long bio is a field of the homepage, under the short one.
 const PAGES = [
-  ["Home page", "/admin/globals/homepage"],
-  ["About text", "/admin/globals/homepage"],
+  ["Home page and about", "/admin/globals/homepage"],
   ["CV skills", "/admin/collections/cv-skills"],
   ["Socials", "/admin/collections/socials"],
 ];

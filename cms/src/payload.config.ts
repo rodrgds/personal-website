@@ -25,6 +25,7 @@ import { Uses } from "./collections/Uses";
 import { Homepage } from "./globals/Homepage";
 import { migrations } from "./migrations";
 import { refreshAfterGlobalChange, withRefresh } from "./refresh";
+import { SITE_ICON } from "./site";
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -36,7 +37,10 @@ export default buildConfig({
   admin: {
     user: "users",
     importMap: { baseDir: dirname },
-    meta: { titleSuffix: " · rgo.pt CMS" },
+    meta: {
+      titleSuffix: " · rgo.pt CMS",
+      icons: [{ rel: "icon", type: "image/png", url: SITE_ICON }],
+    },
     autoLogin: isDev ? DEV_USER : false,
     components: {
       graphics: { Logo: "/components/Logo", Icon: "/components/Icon" },

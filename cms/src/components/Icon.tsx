@@ -1,18 +1,14 @@
-/** The small mark in the nav: an "r" with the site's orange dot. */
+import { SITE_ICON } from "../site";
+
+/** The mark in the nav: the site's tab icon, the home photo cut round. */
 export default function Icon() {
   return (
-    <span
-      style={{
-        fontFamily: "var(--font-serif)",
-        display: "inline-flex",
-        alignItems: "baseline",
-        whiteSpace: "nowrap",
-        fontSize: "1.375rem",
-        lineHeight: 1,
-        color: "var(--theme-elevation-1000)",
-      }}
-    >
-      r<span style={{ color: "var(--theme-success-500)" }}>.</span>
-    </span>
+    <img
+      src={SITE_ICON}
+      alt=""
+      width={24}
+      height={24}
+      style={{ display: "block", borderRadius: "50%" }}
+    />
   );
 }

@@ -2,6 +2,8 @@ import type { GlobalConfig } from "payload";
 
 import { row, upload } from "../fields";
 
+// One form in page order: the short bio, then the long one "read more"
+// opens under it. Tabs hid the long bio.
 export const Homepage: GlobalConfig = {
   slug: "homepage",
   admin: {
@@ -11,26 +13,18 @@ export const Homepage: GlobalConfig = {
   },
   versions: { drafts: true, max: 20 },
   fields: [
+    { name: "title", type: "text", required: true },
+    row(upload("image"), { name: "imageAlt", type: "text" }),
+    { name: "bio", type: "richText", required: true },
     {
-      // Unnamed tabs only group the form; the fields stay top level.
-      type: "tabs",
-      tabs: [
-        {
-          label: "Intro",
-          fields: [
-            { name: "title", type: "text", required: true },
-            row(upload("image"), { name: "imageAlt", type: "text" }),
-            { name: "bio", type: "richText", required: true },
-            { name: "writingsHeading", type: "text", defaultValue: "Writings" },
-          ],
-        },
-        {
-          label: "About",
-          description:
-            'The long bio: "read more" opens it under the short one (also rgo.pt/about).',
-          fields: [{ name: "about", type: "richText" }],
-        },
-      ],
+      name: "about",
+      label: "About (read more)",
+      type: "richText",
+      admin: {
+        description:
+          'The long bio: "read more" opens it under the short one (also rgo.pt/about and url.rgo.pt/about).',
+      },
     },
+    { name: "writingsHeading", type: "text", defaultValue: "Writings" },
   ],
 };
