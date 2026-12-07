@@ -66,13 +66,7 @@ const edit: [string, string][] = [["home and about", editPath("homepage")]];
           read more
         </button>}
       </div>
-      {homepage.aboutHtml && <div
-        id="about"
-        class="about"
-        data-zoom
-        data-edit={editPath("homepage")}
-        hidden
-      >
+      {homepage.aboutHtml && <div id="about" class="about" data-zoom hidden>
         <Fragment set:html={homepage.aboutHtml} />
       </div>}
 
