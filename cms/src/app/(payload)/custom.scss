@@ -1,0 +1,177 @@
+// The site's look in the admin: Flexoki paper and ink, orange as the one
+// accent, Geist for the interface and Geist Serif for titles and the text
+// being written (as the site shows it). Payload reads these variables; they
+// sit outside its `payload-default` layer, so they win.
+
+@font-face {
+  font-family: "Geist";
+  src: url("/fonts/geist-latin-wght-normal.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Geist Serif";
+  src: url("/fonts/geist-serif-latin.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("/fonts/jetbrains-mono-latin-variable-wghtOnly-normal.woff2")
+    format("woff2");
+  font-weight: 100 800;
+  font-display: swap;
+}
+
+// Flexoki's base scale has no 250/350/...; those are mixes of their
+// neighbours.
+@function mid($a, $b) {
+  @return color-mix(in oklab, #{$a}, #{$b});
+}
+
+$paper: #fffcf0;
+$b50: #f2f0e5;
+$b100: #e6e4d9;
+$b150: #dad8ce;
+$b200: #cecdc3;
+$b300: #b7b5ac;
+$b400: #9f9d96;
+$b500: #878580;
+$b600: #6f6e69;
+$b700: #575653;
+$b800: #403e3c;
+$b850: #343331;
+$b900: #282726;
+$b950: #1c1b1a;
+$black: #100f0f;
+
+$o50: #ffe7ce;
+$o100: #fed3af;
+$o150: #fcc192;
+$o200: #f9ae77;
+$o300: #ec8b49;
+$o400: #da702c;
+$o500: #cb6120;
+$o600: #bc5215;
+$o700: #9d4310;
+$o800: #71320d;
+$o850: #5a2a0e;
+$o900: #40200d;
+$o950: #27180e;
+
+:root {
+  --font-body: "Geist", system-ui, sans-serif;
+  --font-serif: "Geist Serif", Georgia, serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+
+  --color-base-0: #{$paper};
+  --color-base-50: #{$b50};
+  --color-base-100: #{$b100};
+  --color-base-150: #{$b150};
+  --color-base-200: #{$b200};
+  --color-base-250: #{mid($b200, $b300)};
+  --color-base-300: #{$b300};
+  --color-base-350: #{mid($b300, $b400)};
+  --color-base-400: #{$b400};
+  --color-base-450: #{mid($b400, $b500)};
+  --color-base-500: #{$b500};
+  --color-base-550: #{mid($b500, $b600)};
+  --color-base-600: #{$b600};
+  --color-base-650: #{mid($b600, $b700)};
+  --color-base-700: #{$b700};
+  --color-base-750: #{mid($b700, $b800)};
+  --color-base-800: #{$b800};
+  --color-base-850: #{$b850};
+  --color-base-900: #{$b900};
+  --color-base-950: #{$b950};
+  --color-base-1000: #{$black};
+
+  // Payload's "success" scale is its accent: focus rings, links, toggles.
+  --color-success-50: #{$o50};
+  --color-success-100: #{$o100};
+  --color-success-150: #{$o150};
+  --color-success-200: #{$o200};
+  --color-success-250: #{mid($o200, $o300)};
+  --color-success-300: #{$o300};
+  --color-success-350: #{mid($o300, $o400)};
+  --color-success-400: #{$o400};
+  --color-success-450: #{mid($o400, $o500)};
+  --color-success-500: #{$o500};
+  --color-success-550: #{mid($o500, $o600)};
+  --color-success-600: #{$o600};
+  --color-success-650: #{mid($o600, $o700)};
+  --color-success-700: #{$o700};
+  --color-success-750: #{mid($o700, $o800)};
+  --color-success-800: #{$o800};
+  --color-success-850: #{$o850};
+  --color-success-900: #{$o900};
+  --color-success-950: #{$o950};
+
+  accent-color: #{$o600};
+}
+
+// Dark: the site's ink background (#100f0f), not Payload's lighter grey.
+html[data-theme="dark"] {
+  --theme-elevation-0: #{$black};
+  --theme-elevation-50: #{$b950};
+  --theme-elevation-100: #{$b900};
+  --theme-elevation-150: #{$b850};
+  --theme-elevation-200: #{$b800};
+  --theme-elevation-250: #{mid($b800, $b700)};
+  --theme-elevation-300: #{$b700};
+  --theme-elevation-350: #{mid($b700, $b600)};
+  --theme-elevation-400: #{$b600};
+  --theme-elevation-450: #{mid($b600, $b500)};
+  --theme-elevation-500: #{$b500};
+  --theme-elevation-550: #{mid($b500, $b400)};
+  --theme-elevation-600: #{$b400};
+  --theme-elevation-650: #{mid($b400, $b300)};
+  --theme-elevation-700: #{$b300};
+  --theme-elevation-750: #{mid($b300, $b200)};
+  --theme-elevation-800: #{$b200};
+  --theme-elevation-850: #{$b150};
+  --theme-elevation-900: #{$b100};
+  --theme-elevation-950: #{$b50};
+  --theme-elevation-1000: #{$paper};
+  accent-color: #{$o400};
+}
+
+::selection {
+  background: color-mix(in srgb, #{$o400} 30%, transparent);
+}
+
+// Titles and the writing surface in the site's serif.
+h1,
+h2,
+.doc-header__title,
+.render-title,
+.list-header h1 {
+  font-family: var(--font-serif);
+  font-weight: 400;
+  letter-spacing: -0.01em;
+}
+
+.rich-text-lexical .editor {
+  font-family: var(--font-serif);
+  font-size: 1.0625rem;
+  line-height: 1.65;
+}
+
+.rich-text-lexical .editor a {
+  color: inherit;
+  text-decoration-color: var(--theme-success-500);
+  text-underline-offset: 0.15em;
+}
+
+// Logo contrast, as on the site: white logos darken on paper, black ones
+// lighten on ink, monochrome ones take the text colour.
+html:not([data-theme="dark"]) .logo-white,
+html[data-theme="dark"] .logo-black {
+  filter: invert(1);
+}
+.logo-monochrome {
+  filter: brightness(0);
+}
+html[data-theme="dark"] .logo-monochrome {
+  filter: brightness(0) invert(0.85);
+}

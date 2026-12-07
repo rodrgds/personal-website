@@ -50,6 +50,7 @@ export const Uses: CollectionConfig = {
       type: "join",
       collection: "uses",
       on: "parent",
+      defaultSort: "_order",
       admin: { defaultColumns: ["name", "url"] },
     },
     {

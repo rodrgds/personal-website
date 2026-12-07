@@ -35,6 +35,9 @@ export default buildConfig({
     importMap: { baseDir: dirname },
     meta: { titleSuffix: " · rgo.pt CMS" },
     autoLogin: isDev ? DEV_USER : false,
+    components: {
+      graphics: { Logo: "/components/Logo", Icon: "/components/Icon" },
+    },
   },
   collections: [
     Posts,
@@ -98,6 +101,7 @@ export default buildConfig({
           {
             slug: "logo",
             labels: { singular: "Logo", plural: "Logos" },
+            admin: { components: { Label: "/components/LogoLabel" } },
             fields: [
               {
                 name: "file",

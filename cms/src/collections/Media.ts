@@ -17,7 +17,7 @@ export const Media: CollectionConfig = {
       { name: "wide", width: 1600 },
     ],
     adminThumbnail: "thumbnail",
-    mimeTypes: ["image/*", "video/*", "application/pdf"],
+    mimeTypes: ["image/*", "video/*", "font/*", "application/pdf"],
   },
   fields: [
     { name: "alt", type: "text" },
