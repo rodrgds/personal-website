@@ -12,6 +12,8 @@ export default {
     ".roo/**",
     ".windsurf/**",
     "tools/oxlint/anti-slop/**",
+    "cms/src/payload-types.ts",
+    "cms/src/app/(payload)/**",
   ],
   jsPlugins: [
     { name: "anti-slop", specifier: "./tools/oxlint/anti-slop/index.ts" },

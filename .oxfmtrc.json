@@ -23,6 +23,8 @@
     ".pi/**",
     ".roo/**",
     ".windsurf/**",
-    "tools/oxlint/anti-slop/**"
+    "tools/oxlint/anti-slop/**",
+    "cms/src/payload-types.ts",
+    "cms/src/app/(payload)/**"
   ]
 }

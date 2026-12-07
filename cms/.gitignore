@@ -1,0 +1,8 @@
+/node_modules
+/.next/
+/media/
+*.db
+*.db-*
+.env
+next-env.d.ts
+*.tsbuildinfo
