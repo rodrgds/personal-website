@@ -7,6 +7,8 @@ import type {
   PayloadRequest,
 } from "payload";
 
+import { SYNCED_ACCESS } from "../access";
+
 /**
  * The tables the sync jobs and the health webhook fill (src/lib/personal-data
  * in the site). Field names and ids are the ones they write, so rows read
@@ -141,6 +143,7 @@ function synced(
     // Some tables have their own created_at/updated_at (Hevy, GitHub), which
     // Payload's timestamps would clash with.
     timestamps: false,
+    access: SYNCED_ACCESS,
     admin: {
       group: "Synced data",
       description,

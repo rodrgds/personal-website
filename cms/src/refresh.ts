@@ -43,15 +43,3 @@ export const refreshAfterDelete: CollectionAfterDeleteHook = ({ req }) => {
 export const refreshAfterGlobalChange: GlobalAfterChangeHook = ({ req }) => {
   refreshSite(skipped(req.context));
 };
-
-/** Adds the refresh hooks to a content collection. */
-export function withRefresh<T extends { hooks?: object }>(config: T): T {
-  return {
-    ...config,
-    hooks: {
-      ...config.hooks,
-      afterChange: [refreshAfterChange],
-      afterDelete: [refreshAfterDelete],
-    },
-  };
-}

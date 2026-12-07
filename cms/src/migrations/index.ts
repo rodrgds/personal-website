@@ -1,5 +1,7 @@
 import * as migration_20261207_175425_initial from './20261207_175425_initial';
 import * as migration_20261207_194720_about_on_homepage from './20261207_194720_about_on_homepage';
+import * as migration_20261207_210925_consistent_content from './20261207_210925_consistent_content';
+import * as migration_20261207_210929_drop_katex from './20261207_210929_drop_katex';
 
 export const migrations = [
   {
@@ -10,6 +12,16 @@ export const migrations = [
   {
     up: migration_20261207_194720_about_on_homepage.up,
     down: migration_20261207_194720_about_on_homepage.down,
-    name: '20261207_194720_about_on_homepage'
+    name: '20261207_194720_about_on_homepage',
+  },
+  {
+    up: migration_20261207_210925_consistent_content.up,
+    down: migration_20261207_210925_consistent_content.down,
+    name: '20261207_210925_consistent_content',
+  },
+  {
+    up: migration_20261207_210929_drop_katex.up,
+    down: migration_20261207_210929_drop_katex.down,
+    name: '20261207_210929_drop_katex'
   },
 ];

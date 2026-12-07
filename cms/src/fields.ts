@@ -1,14 +1,8 @@
-import type { Condition, Field, TextField } from "payload";
+import { slugField, type Condition, type Field } from "payload";
 
-/** The address part of a row, like the Directus string primary keys. */
-export const slug = (description?: string): TextField => ({
-  name: "slug",
-  type: "text",
-  required: true,
-  unique: true,
-  index: true,
-  admin: { description },
-});
+/** The address part of a row (/posts/<slug>), filled in from another field
+ * until it is published or typed by hand, then kept so links stay put. */
+export const slug = (from: string): Field => slugField({ useAsSlug: from });
 
 /** Adds admin options to any field, keeping its own. */
 export const withAdmin = (field: Field, admin: Field["admin"]): Field =>

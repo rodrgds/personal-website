@@ -5,9 +5,8 @@ import {
 } from "@payloadcms/richtext-lexical";
 import type { Block, SelectField } from "payload";
 
-// Blocks for the rich text editor. Each mirrors something the site's
-// Markdown renderer (src/lib/cms/markdown.ts) already draws, so a body
-// written here can render the same way.
+// Blocks for the rich text editor. The site draws each one
+// (src/lib/cms/richtext.ts); a new block needs a case there.
 
 export const CODE_LANGUAGES = {
   ts: "TypeScript",
@@ -56,6 +55,15 @@ export const Logo: Block = {
   ],
 };
 
+/** The live age in the long bio: years since birth, counting up while it
+ * is open (src/lib/home.ts). */
+export const Age: Block = {
+  slug: "age",
+  labels: { singular: "Age", plural: "Ages" },
+  admin: { components: { Label: "/components/AgeLabel" } },
+  fields: [],
+};
+
 /** A key or shortcut, drawn as <kbd>. */
 export const Kbd: Block = {
   slug: "kbd",
@@ -71,13 +79,15 @@ export const Kbd: Block = {
   ],
 };
 
-/** The editor inside a block (a collapsible, a font sample): text, lists,
- * links, code, galleries, logos and keys, without nesting blocks again. */
+export const INLINE_BLOCKS = [Logo, Kbd, Age];
+
+/** The editor inside a collapsible: text, lists, links, code, galleries
+ * and the inline blocks, without nesting collapsibles again. */
 const nestedEditor = () =>
   lexicalEditor({
     features: ({ defaultFeatures }) => [
       ...defaultFeatures,
-      BlocksFeature({ blocks: [Code, Gallery], inlineBlocks: [Logo, Kbd] }),
+      BlocksFeature({ blocks: [Code, Gallery], inlineBlocks: INLINE_BLOCKS }),
     ],
   });
 
@@ -152,7 +162,7 @@ export const Details: Block = {
   ],
 };
 
-/** LaTeX shown as a display formula (posts with KaTeX on). */
+/** LaTeX shown as a display formula; a page with one loads KaTeX. */
 export const MathBlock: Block = {
   slug: "math",
   labels: { singular: "Math", plural: "Math" },
@@ -166,3 +176,6 @@ export const MathBlock: Block = {
     },
   ],
 };
+
+/** Every block the editors offer; the site renders each. */
+export const BLOCKS = [Code, Gallery, Details, MathBlock];

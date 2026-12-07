@@ -13,7 +13,7 @@ import {
 import { buildConfig } from "payload";
 import sharp from "sharp";
 
-import { Code, Details, Gallery, Kbd, Logo, MathBlock, size } from "./blocks";
+import { BLOCKS, INLINE_BLOCKS, size } from "./blocks";
 import { CvEntries } from "./collections/CvEntries";
 import { CvSkills } from "./collections/CvSkills";
 import { Faves } from "./collections/Faves";
@@ -21,10 +21,10 @@ import { Media } from "./collections/Media";
 import { Posts } from "./collections/Posts";
 import { Socials } from "./collections/Socials";
 import { SYNCED } from "./collections/synced";
+import { Users } from "./collections/Users";
 import { Uses } from "./collections/Uses";
 import { Homepage } from "./globals/Homepage";
 import { migrations } from "./migrations";
-import { refreshAfterGlobalChange, withRefresh } from "./refresh";
 import { SITE_ICON } from "./site";
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -91,28 +91,17 @@ export default buildConfig({
     },
   },
   collections: [
-    ...[Posts, CvEntries, CvSkills, Uses, Faves, Socials, Media].map(
-      withRefresh,
-    ),
-    {
-      slug: "users",
-      // The site and its sync jobs sign in with an API key (the `site` user).
-      auth: { useAPIKey: true },
-      admin: {
-        group: "Settings",
-        useAsTitle: "email",
-        defaultColumns: ["email", "updatedAt"],
-      },
-      fields: [],
-    },
+    Posts,
+    CvEntries,
+    CvSkills,
+    Uses,
+    Faves,
+    Socials,
+    Media,
+    Users,
     ...SYNCED,
   ],
-  globals: [
-    {
-      ...Homepage,
-      hooks: { afterChange: [refreshAfterGlobalChange] },
-    },
-  ],
+  globals: [Homepage],
   editor: lexicalEditor({
     features: ({ defaultFeatures }) => [
       // Links can point at a post or CV entry, and follow it when its slug
@@ -128,17 +117,19 @@ export default buildConfig({
           },
         },
       }),
-      BlocksFeature({
-        blocks: [Code, Gallery, Details, MathBlock],
-        inlineBlocks: [Logo, Kbd],
-      }),
+      BlocksFeature({ blocks: BLOCKS, inlineBlocks: INLINE_BLOCKS }),
     ],
   }),
   // Folders sort Media only; the Media list has its own folder view, so the
   // nav needs no separate "Browse by Folder" link.
   folders: { browseByFolder: false },
   secret: process.env.PAYLOAD_SECRET ?? "",
-  typescript: { outputFile: path.resolve(dirname, "payload-types.ts") },
+  // The site imports these types too (src/lib/cms/), so the file declares
+  // nothing into the `payload` module, which the site does not have.
+  typescript: {
+    outputFile: path.resolve(dirname, "payload-types.ts"),
+    declare: false,
+  },
   // Locally the schema follows the config (push); production applies the
   // migrations in src/migrations when it starts (`bun run migrate:create`
   // after changing fields).
@@ -154,6 +145,7 @@ export default buildConfig({
     const ensure = async (data: {
       email: string;
       password: string;
+      role: "admin" | "site";
       enableAPIKey?: boolean;
       apiKey?: string;
     }) => {
@@ -163,14 +155,19 @@ export default buildConfig({
       });
       if (totalDocs === 0) await payload.create({ collection: "users", data });
     };
-    if (isDev) await ensure(DEV_USER);
+    if (isDev) await ensure({ ...DEV_USER, role: "admin" });
     const { ADMIN_EMAIL, ADMIN_PASSWORD, SITE_API_KEY } = process.env;
     if (ADMIN_EMAIL && ADMIN_PASSWORD) {
-      await ensure({ email: ADMIN_EMAIL, password: ADMIN_PASSWORD });
+      await ensure({
+        email: ADMIN_EMAIL,
+        password: ADMIN_PASSWORD,
+        role: "admin",
+      });
     }
     if (SITE_API_KEY) {
       await ensure({
         email: "site@rgo.pt",
+        role: "site",
         password: crypto.randomUUID(),
         enableAPIKey: true,
         apiKey: SITE_API_KEY,

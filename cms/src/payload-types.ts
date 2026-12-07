@@ -191,8 +191,9 @@ export interface Post {
   id: number;
   title: string;
   /**
-   * The address: /posts/<slug>.
+   * When enabled, the slug will auto-generate from the title field on save and autosave.
    */
+  generateSlug?: boolean | null;
   slug: string;
   tags?: string[] | null;
   /**
@@ -222,13 +223,10 @@ export interface Post {
    * Published but left out of lists; opens by link.
    */
   unlisted?: boolean | null;
-  /**
-   * Turn on for $math$.
-   */
-  katex?: boolean | null;
   coverImage?: (number | null) | Media;
   updatedAt: string;
   createdAt: string;
+  deletedAt?: string | null;
   _status?: ('draft' | 'published') | null;
 }
 /**
@@ -253,6 +251,7 @@ export interface Media {
   folder?: (number | null) | FolderInterface;
   updatedAt: string;
   createdAt: string;
+  deletedAt?: string | null;
   url?: string | null;
   thumbnailURL?: string | null;
   filename?: string | null;
@@ -320,8 +319,9 @@ export interface CvEntry {
    */
   kind: 'experience' | 'project' | 'education' | 'certification' | 'honor';
   /**
-   * The address: /cv/<slug>.
+   * When enabled, the slug will auto-generate from the title field on save and autosave.
    */
+  generateSlug?: boolean | null;
   slug: string;
   /**
    * Company, project, school, certificate or award.
@@ -440,6 +440,8 @@ export interface CvEntry {
   tags?: string[] | null;
   updatedAt: string;
   createdAt: string;
+  deletedAt?: string | null;
+  _status?: ('draft' | 'published') | null;
 }
 /**
  * The Skills lines at the end of the CV PDF, in this order.
@@ -451,13 +453,14 @@ export interface CvSkill {
   id: number;
   _order?: string | null;
   /**
-   * Lowercase words joined by dashes.
-   */
-  slug: string;
-  /**
    * e.g. Languages.
    */
   label: string;
+  /**
+   * When enabled, the slug will auto-generate from the title field on save and autosave.
+   */
+  generateSlug?: boolean | null;
+  slug: string;
   /**
    * In the order they read. Drag to reorder.
    */
@@ -469,6 +472,7 @@ export interface CvSkill {
     | null;
   updatedAt: string;
   createdAt: string;
+  deletedAt?: string | null;
 }
 /**
  * The /uses tree. parent nests a row under another.
@@ -480,6 +484,10 @@ export interface Use {
   id: number;
   _order?: string | null;
   name: string;
+  /**
+   * When enabled, the slug will auto-generate from the title field on save and autosave.
+   */
+  generateSlug?: boolean | null;
   slug: string;
   /**
    * The item this sits under. Empty for a top-level item.
@@ -505,6 +513,7 @@ export interface Use {
   hidden?: boolean | null;
   updatedAt: string;
   createdAt: string;
+  deletedAt?: string | null;
 }
 /**
  * Favourite films, shows, podcasts, books, blogs, articles, videos.
@@ -516,6 +525,10 @@ export interface Fave {
   id: number;
   _order?: string | null;
   kind: 'movies' | 'shows' | 'podcasts' | 'books' | 'blogs' | 'articles' | 'videos' | 'cool';
+  /**
+   * When enabled, the slug will auto-generate from the title field on save and autosave.
+   */
+  generateSlug?: boolean | null;
   slug: string;
   title: string;
   /**
@@ -546,6 +559,7 @@ export interface Fave {
   categories?: string[] | null;
   updatedAt: string;
   createdAt: string;
+  deletedAt?: string | null;
 }
 /**
  * Accounts. Primary ones show on the home page.
@@ -557,6 +571,10 @@ export interface Social {
   id: number;
   _order?: string | null;
   label: string;
+  /**
+   * When enabled, the slug will auto-generate from the title field on save and autosave.
+   */
+  generateSlug?: boolean | null;
   slug: string;
   handle: string;
   url: string;
@@ -567,6 +585,7 @@ export interface Social {
   primary?: boolean | null;
   updatedAt: string;
   createdAt: string;
+  deletedAt?: string | null;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -574,6 +593,10 @@ export interface Social {
  */
 export interface User {
   id: number;
+  /**
+   * site: the API user rgo.pt reads with.
+   */
+  role: 'admin' | 'site';
   updatedAt: string;
   createdAt: string;
   enableAPIKey?: boolean | null;
@@ -1163,16 +1186,17 @@ export interface PayloadMigration {
  */
 export interface PostsSelect<T extends boolean = true> {
   title?: T;
+  generateSlug?: T;
   slug?: T;
   tags?: T;
   description?: T;
   body?: T;
   publishedAt?: T;
   unlisted?: T;
-  katex?: T;
   coverImage?: T;
   updatedAt?: T;
   createdAt?: T;
+  deletedAt?: T;
   _status?: T;
 }
 /**
@@ -1181,6 +1205,7 @@ export interface PostsSelect<T extends boolean = true> {
  */
 export interface CvEntriesSelect<T extends boolean = true> {
   kind?: T;
+  generateSlug?: T;
   slug?: T;
   name?: T;
   short?: T;
@@ -1225,6 +1250,8 @@ export interface CvEntriesSelect<T extends boolean = true> {
   tags?: T;
   updatedAt?: T;
   createdAt?: T;
+  deletedAt?: T;
+  _status?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1232,8 +1259,9 @@ export interface CvEntriesSelect<T extends boolean = true> {
  */
 export interface CvSkillsSelect<T extends boolean = true> {
   _order?: T;
-  slug?: T;
   label?: T;
+  generateSlug?: T;
+  slug?: T;
   items?:
     | T
     | {
@@ -1242,6 +1270,7 @@ export interface CvSkillsSelect<T extends boolean = true> {
       };
   updatedAt?: T;
   createdAt?: T;
+  deletedAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1250,6 +1279,7 @@ export interface CvSkillsSelect<T extends boolean = true> {
 export interface UsesSelect<T extends boolean = true> {
   _order?: T;
   name?: T;
+  generateSlug?: T;
   slug?: T;
   parent?: T;
   logo?: T;
@@ -1262,6 +1292,7 @@ export interface UsesSelect<T extends boolean = true> {
   hidden?: T;
   updatedAt?: T;
   createdAt?: T;
+  deletedAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1270,6 +1301,7 @@ export interface UsesSelect<T extends boolean = true> {
 export interface FavesSelect<T extends boolean = true> {
   _order?: T;
   kind?: T;
+  generateSlug?: T;
   slug?: T;
   title?: T;
   creator?: T;
@@ -1291,6 +1323,7 @@ export interface FavesSelect<T extends boolean = true> {
   categories?: T;
   updatedAt?: T;
   createdAt?: T;
+  deletedAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1299,6 +1332,7 @@ export interface FavesSelect<T extends boolean = true> {
 export interface SocialsSelect<T extends boolean = true> {
   _order?: T;
   label?: T;
+  generateSlug?: T;
   slug?: T;
   handle?: T;
   url?: T;
@@ -1306,6 +1340,7 @@ export interface SocialsSelect<T extends boolean = true> {
   primary?: T;
   updatedAt?: T;
   createdAt?: T;
+  deletedAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1319,6 +1354,7 @@ export interface MediaSelect<T extends boolean = true> {
   folder?: T;
   updatedAt?: T;
   createdAt?: T;
+  deletedAt?: T;
   url?: T;
   thumbnailURL?: T;
   filename?: T;
@@ -1358,6 +1394,7 @@ export interface MediaSelect<T extends boolean = true> {
  * via the `definition` "users_select".
  */
 export interface UsersSelect<T extends boolean = true> {
+  role?: T;
   updatedAt?: T;
   createdAt?: T;
   enableAPIKey?: T;
@@ -1846,9 +1883,4 @@ export interface CollectionsWidget {
  */
 export interface Auth {
   [k: string]: unknown;
-}
-
-
-declare module 'payload' {
-  export interface GeneratedTypes extends Config {}
 }
