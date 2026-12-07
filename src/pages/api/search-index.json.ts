@@ -7,13 +7,8 @@ import type { APIRoute } from "astro";
 
 import { getCVRows } from "../../cv/list";
 import { anchorOf } from "../../lib/anchor";
-import {
-  cachedLoader,
-  getFaves,
-  getPosts,
-  getSocials,
-  getUses,
-} from "../../lib/cms/content";
+import { cachedLoader } from "../../lib/cms/cache";
+import { getFaves, getPosts, getSocials, getUses } from "../../lib/cms/content";
 import { getLogos } from "../../lib/cms/logos";
 import { fileIdOf, mediaUrl } from "../../lib/cms/media";
 import type { SearchEntry } from "../../lib/command-menu";

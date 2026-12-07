@@ -31,18 +31,6 @@ export function mediaUrl(
   return `/media/${id}${query.size ? `?${query}` : ""}`;
 }
 
-/**
- * Old Markdown bodies link images as `<directus>/assets/<uuid>`. Point those,
- * and bare `/assets/<uuid>` paths, at the media route.
- */
-export function rewriteAssetUrls(source: string): string {
-  return source.replace(
-    /(?:https?:\/\/[^\s)"']+)?\/assets\/([0-9a-f-]{36})(\?[^\s)"']*)?/gi,
-    (match, id: string, query: string | undefined) =>
-      isFileId(id) ? `/media/${id}${query ?? ""}` : match,
-  );
-}
-
 /** The media id in a `/media/<id>` URL, or the id itself. */
 export function fileIdOf(
   value: string | number | null | undefined,

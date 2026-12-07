@@ -1,114 +1,22 @@
-// Site content edited in Payload (the cms/ app): posts, prose pages, faves,
+// Site content edited in Payload (the cms/ app): posts, faves,
 // uses and socials. Reads are cached (see cachedLoader), and an edit shows on
 // the next load: Payload calls /api/refresh after a save, which expires them.
 
-import {
-  isJsonNumber,
-  isJsonObject,
-  isJsonString,
-  type JsonObject,
-  type JsonValue,
-} from "../json";
+import { isJsonString, type JsonObject, type JsonValue } from "../json";
+import type {
+  Fave as FaveDoc,
+  Post as PostDoc,
+  Social as SocialDoc,
+  Use as UsesDoc,
+} from "../../../cms/src/payload-types";
 import { getStore } from "../personal-data/store";
-import { lexicalToMarkdown, type LexicalState } from "./lexical";
-
-const TTL_MS = 60_000;
-
-/** A relation's id as text. Payload gives the id at depth 0 and the related
- * document at depth 1. */
-export function relationId(value: JsonValue | undefined): string | null {
-  const id = value !== undefined && isJsonObject(value) ? value.id : value;
-  if (isJsonNumber(id)) return String(id);
-  return isJsonString(id) && id ? id : null;
-}
-
-/** The texts of a Payload list field (rows of `{ text }`), in order. */
-export function texts(value: JsonValue | undefined): string[] {
-  if (!Array.isArray(value)) return [];
-  return value.flatMap((item) =>
-    isJsonObject(item) && isJsonString(item.text) && item.text.trim()
-      ? [item.text]
-      : [],
-  );
-}
-
-/** Payload stores rich text as a Lexical editor state: a root node. */
-function isLexicalState(value: JsonObject): value is JsonObject & LexicalState {
-  const root = value.root;
-  return root !== undefined && isJsonObject(root) && isJsonString(root.type);
-}
-
-/** A Payload rich text field as the site's Markdown. */
-export function markdownOf(value: JsonValue | undefined): string {
-  if (value === undefined || !isJsonObject(value)) return "";
-  return isLexicalState(value) ? lexicalToMarkdown(value) : "";
-}
-
-/** YYYY-MM-DD of a Payload date. Dates are stored in UTC: the admin picks
- * noon and the Directus import midnight, so the UTC day is the one chosen. */
-export function dayOf(value: JsonValue | undefined): string {
-  return isJsonString(value) ? value.slice(0, 10) : "";
-}
-
-const expirers = new Set<() => void>();
-
-/** After an edit in Payload (src/pages/api/refresh.ts): the next read of
- * each loader waits for Payload, its last copy still the fallback. */
-export function expireContent(): void {
-  for (const expire of expirers) expire();
-}
-
-/**
- * A cached loader. A copy over a minute old is served while a new one loads
- * behind it, so visits never wait for Payload once it has a copy. After an
- * edit the next read waits for a copy read after the edit, so a reload after
- * saving shows the change. A failed read keeps serving the last good copy.
- */
-export function cachedLoader<T>(
-  name: string,
-  load: () => Promise<T>,
-): () => Promise<T> {
-  // Bumped by each edit; a copy read before the latest edit is not served.
-  let edits = 0;
-  let value: { data: T; at: number; edits: number } | undefined;
-  let running: { edits: number; data: Promise<T> } | undefined;
-  expirers.add(() => {
-    edits += 1;
-  });
-  const refresh = (): Promise<T> => {
-    if (running?.edits === edits) return running.data;
-    const after = edits;
-    // A read already under way may predate the edit: read again after it.
-    const previous = running?.data.catch(() => undefined);
-    const data = (previous ?? Promise.resolve())
-      .then(load)
-      .then((loaded) => {
-        value = { data: loaded, at: Date.now(), edits: after };
-        return loaded;
-      })
-      .catch((error: Error) => {
-        if (!value) throw error;
-        console.warn(`[cms] ${name}: serving the last copy`, error);
-        return value.data;
-      })
-      .finally(() => {
-        if (running?.data === data) running = undefined;
-      });
-    running = { edits: after, data };
-    return data;
-  };
-  return () => {
-    if (!value || value.edits !== edits) return refresh();
-    if (Date.now() - value.at >= TTL_MS) {
-      refresh().catch(() => undefined);
-    }
-    return Promise.resolve(value.data);
-  };
-}
+import { cachedLoader } from "./cache";
+import { richTextOf, type LexicalState } from "./richtext";
+import { dayOf, relationId } from "./values";
 
 /** Every document of a collection. Rich text needs depth 1, so its links and
  * uploads come filled in; relations are read with relationId() either way. */
-function readCollection<T extends JsonObject>(
+function readCollection<T extends object>(
   collection: string,
   options: { sort?: string[]; filter?: JsonObject; depth?: number } = {},
 ): Promise<T[]> {
@@ -145,22 +53,7 @@ export interface Post {
   tags: string[];
   /** Payload media id of the cover. */
   coverImage: string | null;
-  katex: boolean;
-  body: string;
-}
-
-interface PostDoc extends JsonObject {
-  id: number;
-  slug: string;
-  title: string;
-  description: string | null;
-  publishedAt: string | null;
-  updatedAt: string | null;
-  unlisted: boolean | null;
-  tags: string[] | null;
-  coverImage: JsonValue;
-  katex: boolean | null;
-  body: JsonValue;
+  body: LexicalState | null;
 }
 
 /**
@@ -188,14 +81,13 @@ function toPost(doc: PostDoc): Post {
     updatedAt: updatedDay(publishedAt, doc.updatedAt),
     tags: strings(doc.tags),
     coverImage: relationId(doc.coverImage),
-    katex: doc.katex === true,
-    body: markdownOf(doc.body),
+    body: richTextOf(doc.body),
   };
 }
 
-/** Published posts, unlisted ones included, newest first. Drafts never
- * leave Payload. */
-const getVisiblePosts = cachedLoader("posts", async () =>
+/** Published posts, unlisted and future ones included, newest first.
+ * Drafts show only in a preview (getDraftPost). */
+const getPublishedPosts = cachedLoader("posts", async () =>
   (
     await readCollection<PostDoc>("posts", {
       sort: ["-publishedAt"],
@@ -205,11 +97,33 @@ const getVisiblePosts = cachedLoader("posts", async () =>
   ).map(toPost),
 );
 
+/** Published posts whose day has come: a post dated ahead shows from that
+ * day (UTC), with no scheduler, since pages render on each request. */
+async function getVisiblePosts(): Promise<Post[]> {
+  const today = new Date().toISOString().slice(0, 10);
+  return (await getPublishedPosts()).filter(
+    (post) => post.publishedAt <= today,
+  );
+}
+
 /** Posts listed on the home page and in RSS. */
 export async function getPosts(): Promise<Post[]> {
   return (await getVisiblePosts()).filter(
     (post) => post.status === "published",
   );
+}
+
+/** A post's latest draft by Payload id, for a preview; never cached. */
+export async function getDraftPost(cmsId: number): Promise<Post | undefined> {
+  const [doc] = await getStore().readAll<PostDoc>("posts", {
+    filter: { id: { _eq: cmsId } },
+    draft: true,
+    depth: 1,
+    limit: 1,
+  });
+  return doc
+    ? toPost({ ...doc, slug: doc.slug || `draft-${doc.id}` })
+    : undefined;
 }
 
 /** The view transition name a post's title shares between the home list
@@ -237,16 +151,6 @@ export interface SocialAccount {
   primary: boolean;
 }
 
-interface SocialDoc extends JsonObject {
-  id: number;
-  slug: string;
-  label: string;
-  handle: string;
-  url: string;
-  logo: JsonValue;
-  primary: boolean | null;
-}
-
 export const getSocials = cachedLoader("socials", async () =>
   (await readCollection<SocialDoc>("socials", { sort: ["_order"] })).map(
     (doc): SocialAccount => ({
@@ -254,7 +158,7 @@ export const getSocials = cachedLoader("socials", async () =>
       cmsId: doc.id,
       label: doc.label,
       handle: doc.handle,
-      url: doc.url,
+      url: doc.url ?? null,
       logo: relationId(doc.logo),
       primary: doc.primary === true,
     }),
@@ -281,20 +185,6 @@ export interface UsesItem {
   referral: boolean;
 }
 
-interface UsesDoc extends JsonObject {
-  id: number;
-  slug: string;
-  name: string;
-  parent: JsonValue;
-  section: string | null;
-  subsection: string | null;
-  url: string | null;
-  description: string | null;
-  logo: JsonValue;
-  referral: boolean | null;
-  hidden: boolean | null;
-}
-
 /** Every item not hidden, in their dragged order. */
 export const getUses = cachedLoader("uses", async () => {
   // Hidden items are read too, so a parent always resolves to its slug.
@@ -307,10 +197,10 @@ export const getUses = cachedLoader("uses", async () => {
       cmsId: doc.id,
       name: doc.name,
       parent: slugs.get(relationId(doc.parent) ?? "") ?? null,
-      section: doc.section,
-      subsection: doc.subsection,
-      url: doc.url,
-      description: doc.description,
+      section: doc.section ?? null,
+      subsection: doc.subsection ?? null,
+      url: doc.url ?? null,
+      description: doc.description ?? null,
       logo: relationId(doc.logo),
       referral: doc.referral === true,
     }));
@@ -335,20 +225,6 @@ export interface Fave {
   comment: string | null;
 }
 
-interface FaveDoc extends JsonObject {
-  id: number;
-  slug: string;
-  kind: string;
-  title: string;
-  creator: string | null;
-  year: string | null;
-  rating: number | null;
-  url: string | null;
-  image: JsonValue;
-  icon: string | null;
-  comment: string | null;
-}
-
 /** Every fave not hidden, in their dragged order. */
 export const getFaves = cachedLoader("faves", async () =>
   (
@@ -361,12 +237,12 @@ export const getFaves = cachedLoader("faves", async () =>
     cmsId: doc.id,
     kind: doc.kind,
     title: doc.title,
-    creator: doc.creator,
-    year: doc.year,
+    creator: doc.creator ?? null,
+    year: doc.year ?? null,
     rating: Math.min(5, Math.max(0, Number(doc.rating) || 0)),
-    url: doc.url,
+    url: doc.url ?? null,
     image: relationId(doc.image),
-    icon: doc.icon,
-    comment: doc.comment,
+    icon: doc.icon ?? null,
+    comment: doc.comment ?? null,
   })),
 );

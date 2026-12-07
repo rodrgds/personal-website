@@ -1,3 +1,5 @@
+import type { LexicalState } from "../lib/cms/richtext";
+
 export interface ExperienceData {
   company: string;
   role: string;
@@ -99,8 +101,8 @@ export interface CVCollectionEntry<T> {
   /** The Payload document id, for edit links. */
   cmsId: number;
   data: T;
-  // Astro leaves it out for entries without a body.
-  body?: string;
+  /** The rich text body, when the entry has one. */
+  body?: LexicalState;
 }
 
 /** A line of the PDF's Skills section: "Languages: TypeScript, ...". */

@@ -9,8 +9,10 @@ const SECURITY_HEADERS = {
   "Referrer-Policy": "strict-origin-when-cross-origin",
   "X-Content-Type-Options": "nosniff",
   // Only the CMS may frame these pages: Payload's live preview shows the
-  // page beside the form.
-  "Content-Security-Policy": `frame-ancestors 'self' ${CMS_PUBLIC_URL}`,
+  // page beside the form. A local CMS runs on port 3100.
+  "Content-Security-Policy": `frame-ancestors 'self' ${CMS_PUBLIC_URL}${
+    import.meta.env.DEV ? " http://localhost:3100 http://127.0.0.1:3100" : ""
+  }`,
 } as const;
 
 const EDU_CONTENT_SECURITY_POLICY = [

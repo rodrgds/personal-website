@@ -1,7 +1,7 @@
 // Pictures inside [data-zoom] (the long bio, posts, CV entries) open in a
 // lightbox: the picture as large as the screen allows, its caption, and
 // the other pictures of the same gallery (a `.gallery` row from
-// src/lib/cms/markdown.ts) or, outside one, the same block. A finger drags
+// src/lib/cms/richtext.ts) or, outside one, the same block. A finger drags
 // the row of pictures 1:1 and a flick or a long enough drag moves to the
 // next; arrows (hidden on touch screens, where they only take room) and the
 // arrow keys slide the same way. Each picture's size is set from its shape

@@ -253,7 +253,7 @@ export class PersonalDataStore {
     return query;
   }
 
-  async readAll<T extends JsonObject>(
+  async readAll<T extends object>(
     collection: string,
     options: ReadOptions = {},
   ): Promise<T[]> {
@@ -268,7 +268,7 @@ export class PersonalDataStore {
     }
   }
 
-  async readOne<T extends JsonObject>(
+  async readOne<T extends object>(
     collection: string,
     id: string,
     fields?: string[],
@@ -281,9 +281,15 @@ export class PersonalDataStore {
     return rows[0] ?? null;
   }
 
-  /** A global (the homepage). */
-  readGlobal<T extends JsonObject>(slug: string, depth = 0): Promise<T> {
-    return this.request<T>(`/globals/${slug}`, { query: { depth } });
+  /** A global (the homepage), its latest draft with `draft`. */
+  readGlobal<T extends object>(
+    slug: string,
+    depth = 0,
+    draft = false,
+  ): Promise<T> {
+    const query: JsonObject = { depth };
+    if (draft) query.draft = true;
+    return this.request<T>(`/globals/${slug}`, { query });
   }
 
   private async bulk(

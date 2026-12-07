@@ -56,7 +56,9 @@ const pageUrl = new URL(
     try {
       fromSite = new URL(document.referrer).origin === location.origin;
     } catch {}
-    if (!fromSite || (nav && nav.type === "reload")) {
+    // A draft preview reloads on each save: no entrance there.
+    var previewing = /[?&]preview=/.test(location.search);
+    if (!previewing && (!fromSite || (nav && nav.type === "reload"))) {
       document.documentElement.classList.add("landing");
     }
     // A chosen theme (src/lib/theme.ts), before anything paints.
@@ -333,12 +335,13 @@ const pageUrl = new URL(
     vertical-align: middle;
     margin-right: 0.5em;
   }
-  /* Galleries (src/lib/cms/markdown.ts): a paragraph of pictures in a
-     post, CV entry or the long bio is a wrapping row of thumbnails at
-     one height, each keeping its shape, so phone shots stand narrow and
-     landscape ones run wider. An optional muted label sits above; "large"
-     makes a thumbnail half again as tall, "full" spans the
-     column. A YouTube link is its thumbnail with a play button. */
+  /* Galleries (src/lib/cms/richtext.ts): a Gallery block, or a picture
+     on its own, in a post, CV entry or the long bio is a wrapping row of
+     thumbnails at one height, each keeping its shape, so phone shots
+     stand narrow and landscape ones run wider. An optional muted label
+     sits above; "large" makes a thumbnail half again as tall, "full"
+     spans the column. A YouTube video is its thumbnail with a play
+     button. */
   .gallery {
     --thumb: 132px;
     display: flex;

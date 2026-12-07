@@ -5,12 +5,18 @@ import Footer from "../components/common/Footer.astro";
 import SeasonalPhoto from "../components/home/SeasonalPhoto.astro";
 import { SITE_TITLE, SITE_DESCRIPTION } from "../config";
 import { getPosts, postTitleTransition } from "../lib/cms/content";
+import LivePreview from "../components/common/LivePreview.astro";
 import { getHomepageContent } from "../lib/cms/homepage";
+import { previewOf } from "../lib/cms/preview";
 import { editPath } from "../lib/edit";
 
 // Everything here is edited in Payload: the `homepage` global (the long
 // bio is its `about` field) and `posts`.
-const [homepage, posts] = await Promise.all([getHomepageContent(), getPosts()]);
+const preview = previewOf(Astro.url, Astro.response.headers);
+const [homepage, posts] = await Promise.all([
+  getHomepageContent(preview?.kind === "homepage"),
+  getPosts(),
+]);
 
 // Posts newest first, the year shown on the first of each year. One from
 // the last two and a half months is marked new.
@@ -328,5 +334,6 @@ const edit: [string, string][] = [["home and about", editPath("homepage")]];
         }
       }
     </style>
+    {preview && <LivePreview />}
   </body>
 </html>

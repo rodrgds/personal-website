@@ -12,7 +12,7 @@ import {
   type JsonObject,
   type JsonValue,
 } from "../json";
-import { getPosts, getSocials, getUses, relationId } from "../cms/content";
+import { getPosts, getSocials, getUses } from "../cms/content";
 import { getCVEntryRows } from "../cms/cv";
 import { getStore } from "../personal-data/store";
 import { PUBLIC_TABLES, VIEWS, type PublicTable } from "./schema";
@@ -381,7 +381,6 @@ async function loadRows(): Promise<Record<string, Row[]>> {
       published_at: text(post.publishedAt),
       updated_at: post.updatedAt,
       tags: json(post.tags),
-      body: text(post.body),
     })),
     cv: cv.map((row) => ({
       id: row.id,
@@ -409,7 +408,6 @@ async function loadRows(): Promise<Record<string, Row[]>> {
       tags: jsonList(row.tags),
       bullets: jsonList(row.bullets),
       related: jsonList(row.related),
-      body: text(row.body),
     })),
     // The position in the dragged order, as Directus' sort numbers were.
     faves: faves.map((row, index) => ({
@@ -421,7 +419,7 @@ async function loadRows(): Promise<Record<string, Row[]>> {
       rating: num(row.rating),
       url: text(row.url),
       tmdb_id: num(row.tmdbId),
-      image_url: media(relationId(row.image)),
+      image_url: media(isJsonNumber(row.image) ? String(row.image) : null),
       icon: text(row.icon),
       comment: text(row.comment),
       categories: json(row.categories),

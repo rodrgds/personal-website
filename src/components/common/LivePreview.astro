@@ -1,0 +1,35 @@
+---
+// On a draft preview (src/lib/cms/preview.ts), shown beside the CMS form:
+// tells the CMS the page is ready and reloads after each save or autosave,
+// so the page follows the draft. Reloads keep the scroll position.
+import { CMS_PUBLIC_URL } from "../../config";
+
+const origins = import.meta.env.DEV
+  ? [CMS_PUBLIC_URL, "http://localhost:3100", "http://127.0.0.1:3100"]
+  : [CMS_PUBLIC_URL];
+---
+
+<script is:inline define:vars={{ origins }}>
+  (function () {
+    var cms =
+      window.opener || (window.parent !== window ? window.parent : null);
+    if (!cms) return;
+    origins.forEach(function (origin) {
+      cms.postMessage({ type: "payload-live-preview", ready: true }, origin);
+    });
+    var KEY = "preview-scroll";
+    try {
+      var saved = sessionStorage.getItem(KEY);
+      sessionStorage.removeItem(KEY);
+      if (saved) window.scrollTo(0, Number(saved));
+    } catch {}
+    window.addEventListener("message", function (event) {
+      if (origins.indexOf(event.origin) < 0) return;
+      if (!event.data || event.data.type !== "payload-document-event") return;
+      try {
+        sessionStorage.setItem(KEY, String(window.scrollY));
+      } catch {}
+      location.reload();
+    });
+  })();
+</script>

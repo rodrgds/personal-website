@@ -20,7 +20,6 @@ export const PUBLIC_TABLES: PublicTable[] = [
       ["published_at", "TEXT", "YYYY-MM-DD"],
       ["updated_at", "TEXT", "YYYY-MM-DD"],
       ["tags", "TEXT", "JSON array; use json_each(tags)"],
-      ["body", "TEXT", "Markdown"],
     ],
   },
   {
@@ -53,7 +52,6 @@ export const PUBLIC_TABLES: PublicTable[] = [
       ["tags", "TEXT", "JSON array of technologies and topics"],
       ["bullets", "TEXT", "JSON array of highlights"],
       ["related", "TEXT", "JSON array of related cv ids"],
-      ["body", "TEXT", "Markdown"],
     ],
     indexes: [["kind"]],
   },

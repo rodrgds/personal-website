@@ -1,18 +1,9 @@
-import type { JsonObject, JsonValue } from "../json";
+import type { Homepage as HomepageDoc } from "../../../cms/src/payload-types";
 import { getStore } from "../personal-data/store";
-import { cachedLoader, markdownOf, relationId } from "./content";
-import { getLogos, markLogos } from "./logos";
-import { renderMarkdown } from "./markdown";
+import { cachedLoader } from "./cache";
+import { relationId } from "./values";
 import { mediaUrl } from "./media";
-
-interface HomepageDoc extends JsonObject {
-  title: string | null;
-  image: JsonValue;
-  imageAlt: string | null;
-  bio: JsonValue;
-  writingsHeading: string | null;
-  about: JsonValue;
-}
+import { renderRichText, richTextOf } from "./richtext";
 
 export interface HomepageContent {
   title: string;
@@ -28,33 +19,39 @@ export interface HomepageContent {
   aboutHtml: string;
 }
 
-/** The home page's name, photo, bios and list, from the `homepage` global. */
-export const getHomepageContent = cachedLoader(
-  "homepage",
-  async (): Promise<HomepageContent> => {
-    // Depth 1 fills in the bio's links and uploads.
-    const [record, logos] = await Promise.all([
-      getStore().readGlobal<HomepageDoc>("homepage", 1),
-      getLogos(),
-    ]);
-    const title = record.title?.trim() || "Rodrigo Dias";
-    const image = relationId(record.image);
-    return {
-      title,
-      imageId: image ?? undefined,
-      imageSrc: mediaUrl(image, { width: 320, format: "webp" }),
-      imageSrcset: image
-        ? [160, 320, 480]
-            .map(
-              (width) =>
-                `${mediaUrl(image, { width, format: "webp" })} ${width}w`,
-            )
-            .join(", ")
-        : undefined,
-      imageAlt: record.imageAlt?.trim() || title,
-      bioHtml: markLogos(renderMarkdown(markdownOf(record.bio)), logos),
-      writingsHeading: record.writingsHeading?.trim() || "Writings",
-      aboutHtml: markLogos(renderMarkdown(markdownOf(record.about)), logos),
-    };
-  },
-);
+/** The home page's name, photo and bios, from the `homepage` global; its
+ * latest draft for a preview. */
+async function readHomepage(draft: boolean): Promise<HomepageContent> {
+  // Depth 1 fills in the bio's links and uploads.
+  const record = await getStore().readGlobal<HomepageDoc>("homepage", 1, draft);
+  const [bio, about] = await Promise.all([
+    renderRichText(richTextOf(record.bio)),
+    renderRichText(richTextOf(record.about)),
+  ]);
+  const title = record.title?.trim() || "Rodrigo Dias";
+  const image = relationId(record.image);
+  return {
+    title,
+    imageId: image ?? undefined,
+    imageSrc: mediaUrl(image, { width: 320, format: "webp" }),
+    imageSrcset: image
+      ? [160, 320, 480]
+          .map(
+            (width) =>
+              `${mediaUrl(image, { width, format: "webp" })} ${width}w`,
+          )
+          .join(", ")
+      : undefined,
+    imageAlt: record.imageAlt?.trim() || title,
+    bioHtml: bio.html,
+    writingsHeading: record.writingsHeading?.trim() || "Writings",
+    aboutHtml: about.html,
+  };
+}
+
+const getPublished = cachedLoader("homepage", () => readHomepage(false));
+
+/** The home page's content; the draft is read fresh, never cached. */
+export function getHomepageContent(draft = false): Promise<HomepageContent> {
+  return draft ? readHomepage(true) : getPublished();
+}

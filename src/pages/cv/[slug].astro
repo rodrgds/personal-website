@@ -12,10 +12,14 @@ import {
   getCVCollectionsData,
   getCVRelatedItems,
 } from "../../cv/data";
-import { getLogos, markLogos } from "../../lib/cms/logos";
+import Katex from "../../components/common/Katex.astro";
+import LivePreview from "../../components/common/LivePreview.astro";
+import { getDraftCVRow } from "../../lib/cms/cv";
+import { getLogos } from "../../lib/cms/logos";
 import { fileIdOf, imageSrc, mediaUrl } from "../../lib/cms/media";
+import { previewOf } from "../../lib/cms/preview";
+import { renderRichText, youtubeId } from "../../lib/cms/richtext";
 import { getCVRows } from "../../cv/list";
-import { renderMarkdown, youtubeId } from "../../lib/cms/markdown";
 import {
   formatTimelineDuration,
   getTimelineEntries,
@@ -34,10 +38,13 @@ const COLLECTION = {
   certifications: "certifications",
 } satisfies Record<TimelineCategory, Collection>;
 
-const data = await getCVCollectionsData();
-const entry = getTimelineEntries(data).find(
-  (other) => other.slug === Astro.params.slug,
-);
+// A preview shows the entry's latest draft in place of its published copy.
+const preview = previewOf(Astro.url, Astro.response.headers);
+const draft =
+  preview?.kind === "cv-entries" ? await getDraftCVRow(preview.id) : undefined;
+const data = await getCVCollectionsData(new Date(), draft);
+const slug = draft?.id ?? Astro.params.slug;
+const entry = getTimelineEntries(data).find((other) => other.slug === slug);
 if (!entry) return Astro.rewrite("/404");
 // Newer and older entries in the order /cv lists them.
 const list = await getCVRows();
@@ -54,7 +61,7 @@ const item = source.data;
 // link stays a plain link.
 const walkthrough = "demoVideo" in item ? item.demoVideo : undefined;
 const video = youtubeId(walkthrough) ? walkthrough : undefined;
-const html = markLogos(renderMarkdown(source.body, { video }), logos);
+const { html, math } = await renderRichText(source.body, { video });
 
 /** A link under the entry's header: the site, the code, the proof. */
 interface EntryLink {
@@ -171,6 +178,7 @@ const icon =
       icon={icon}
       edit={[["entry", editPath("cv-entries", source.cmsId)]]}
     />
+    {math && <Katex />}
     <script
       is:inline
       define:vars={{
@@ -466,5 +474,6 @@ const icon =
         }
       }
     </style>
+    {preview && <LivePreview />}
   </body>
 </html>

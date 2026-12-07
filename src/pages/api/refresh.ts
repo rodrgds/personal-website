@@ -5,13 +5,11 @@ import { timingSafeEqual } from "node:crypto";
 
 import type { APIRoute } from "astro";
 
-import { expireContent } from "../../lib/cms/content";
+import { expireContent } from "../../lib/cms/cache";
+import { siteSecret } from "../../lib/cms/preview";
 
 function allowed(header: string | null): boolean {
-  const token =
-    process.env.SITE_REFRESH_SECRET ??
-    import.meta.env.SITE_REFRESH_SECRET ??
-    "";
+  const token = siteSecret();
   if (!token || !header) return false;
   const given = Buffer.from(header);
   const expected = Buffer.from(`Bearer ${token}`);

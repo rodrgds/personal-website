@@ -83,7 +83,7 @@ linked from the header keep their `h1` for screen readers only
 (`.visually-hidden`), with no intro text; only the home shows its title.
 Keep the home page simple, one narrow centred column a little way down:
 the name, the photo and the few lines of the `homepage` global (its
-Markdown can put logos before links with `![](/media/<logo id>)`), a
+bio can put inline Logo blocks before links), a
 "read more" button (`src/lib/home.ts`) that opens the long bio (the
 global's `about` field) under them (also `/#about` and `/about`), then every post after benji.org (year once on
 the left, dd/mm on the right, other rows dim on hover, posts under 76 days
@@ -179,10 +179,32 @@ certification/honor), `cv-skills`, `faves`, `uses` (tree via `parent`),
 `cms/README.md` covers the admin and the editor blocks. Pages read it through
 `src/lib/cms/` (REST with the site user's API key, `PAYLOAD_URL` and
 `PAYLOAD_API_KEY`; one-minute cache that keeps the last good copy) and are
-rendered per request, so an edit shows without a deploy. Rich text becomes
-the site's Markdown again in `src/lib/cms/lexical.ts` (galleries, logos,
-keys, math), then renders as before; read rich text with
-`depth=1` so links and image alts resolve.
+rendered per request, so an edit shows without a deploy. The site types
+documents with the CMS's generated `cms/src/payload-types.ts` (imported
+from `src/lib/cms/`; never redeclare a document shape), so a field change
+shows up as a type error. Rich text renders straight from Lexical to HTML in
+`src/lib/cms/richtext.ts`, one case per block in `cms/src/blocks.ts`
+(galleries, logos, keys, code, math, collapsible, age), for every rich text
+field alike; read it with `depth=1` so links and picture alts resolve. A
+new block needs its case there.
+
+Access (`cms/src/access.ts`): users have a `role`. `admin` (Rodrigo) does
+everything; `site` (the API key rgo.pt and the sync jobs use) reads
+everything and writes only the synced collections, and cannot see users or
+version history. Every content collection and the homepage are built with
+`contentCollection()` (`cms/src/content.ts`): admin-only writes, trash
+(deleted documents can be restored), slugs from `slugField()`, version
+history, and the site refresh. Posts, CV entries and the homepage are
+drafts with autosave and a live preview; the rest keep versions only.
+
+Live preview: the CMS links each draft to its page with
+`?preview=<token>`, an HMAC of the target and an expiry with
+`SITE_REFRESH_SECRET` (`cms/src/site.ts`, shared by both apps). With a valid
+token the page reads the latest draft uncached, sends `no-store` and
+`noindex`, and `LivePreview.astro` reloads it after each autosave (keeping
+the scroll). Only `cms.rgo.pt` may frame the site (`src/middleware.ts`;
+local port 3100 in dev). Locally, set `SITE_URL=http://localhost:4321` in
+`cms/.env` to preview against the dev site.
 
 The CV PDF is compiled with Typst on
 request and cached until its source changes, so the runtime needs Typst too.
@@ -214,7 +236,7 @@ shown when later than `publishedAt`; there is no hand-set updated field.
 Edits show at once: the content collections and the homepage call
 `cms/src/refresh.ts` after a change, which POSTs `/api/refresh` (Bearer
 `SITE_REFRESH_SECRET`, debounced). That expires the content loaders
-(`cachedLoader` in `src/lib/cms/content.ts`): the next read waits for the
+(`cachedLoader` in `src/lib/cms/cache.ts`): the next read waits for the
 CMS; otherwise a copy over a minute old is served while a new one loads.
 `uses`, `faves` and `cv-entries` have a `hidden` switch; the loaders leave
 hidden rows out.
@@ -228,17 +250,18 @@ commit `cms/src/migrations/`. Production runs pending migrations on start
   id); `src/pages/media/[id].ts` proxies them (with `?width=`), so pages
   never link to the CMS host. An old Directus file UUID (`directusId` on the
   media item) gets a 301 to the numeric URL, so old links keep working.
-  Bodies render through `src/lib/cms/markdown.ts` (sanitised allowlist).
+  Rich text is escaped as it renders; links are limited to web, mail and
+  site addresses.
 - Logos are media in the `Logos` folder (`logo` fields on `cv-entries`,
   `uses` and `socials`; `MediaLogo.astro` renders them, inline Logo blocks in
   rich text). The media item's contrast sets how it adapts: `white`
   (darkened on light pages), `black` (lightened on dark ones) or
   `monochrome`. A logo with a dark variant (a second transparent logo) needs
-  no contrast: `MediaLogo` and `markLogos()` render a `<picture>` that swaps
-  to it under `prefers-color-scheme: dark`. The home bio and footer stay
-  text only. Markdown that may hold logos goes through `markLogos()`, or the
-  logo shows full size. Fave covers, posters included, are media too, never
-  outside links. Every `img.logo` fits a 1em square.
+  no contrast: `MediaLogo` and the rich text renderer draw a `<picture>`
+  that swaps to it under `prefers-color-scheme: dark`. In rich text a logo
+  is an inline Logo block (an Upload is a picture on its own line). Fave
+  covers, posters included, are media too, never outside links. Every
+  `img.logo` fits a 1em square.
 - The blog and CV MDX files, `src/assets/cv`, `src/data/about.md` and
   `uses.mdx` were migrated into the CMS (Dec 2026) and deleted, and the
   old terminal UI, 3D boot scene, home windows, `/activity` and `/20` were
@@ -368,35 +391,23 @@ with Typst from the same data.
 - Do not publish a repository link for a private project.
 - After CV edits, check `/cv`, the affected entry pages and the PDFs.
 
-## Pictures in Markdown
+## Pictures in rich text
 
-Bodies of posts, CV entries and the long bio lay pictures out as
-galleries (`src/lib/cms/markdown.ts`, styled in `BaseHead.astro`):
+Bodies of posts, CV entries and the long bio lay pictures out with the
+Gallery block (`galleryBlock` in `src/lib/cms/richtext.ts`, styled in
+`BaseHead.astro`):
 
-- A paragraph whose lines are only pictures is one row of small thumbnails
-  at a fixed height (132px, three 16:10 shots to a row), each keeping its
-  shape. Clicking one opens the lightbox, whose arrows step through that
-  row only, so a row is a group.
-  A blank line starts a new row and group.
-- A plain text first line in that paragraph is the row's muted label
-  ("Screenshots", "Team"). Leave it out when a heading already names it.
-- A picture's title sets its size: `"large"` (taller, for charts and
-  diagrams) or `"full"` (column width, alone in its row). Any other title
-  is a caption under the thumbnail; `"large: caption"` sets both.
-- A YouTube link on its own line in the row is a video thumbnail with a
-  play button that opens YouTube; its text is the caption. A CV entry's
-  `demo_video` leads its first row the same way.
-- Logos stay inline with text (see above); a paragraph mixing text and
-  pictures on one line is not a gallery.
-
-```markdown
-Screenshots
-![Offline map](/media/<id>)
-![Knowledge library](/media/<id>)
-[Walkthrough](https://youtu.be/<id>)
-
-![Efficiency against baud rate](/media/<id> "large")
-```
+- A gallery is one row of small thumbnails at a fixed height (132px, three
+  16:10 shots to a row), each keeping its shape. Clicking one opens the
+  lightbox, whose arrows step through that row only, so a row is a group.
+- Its optional label is the row's muted line above it ("Screenshots",
+  "Team"). Leave it out when a heading already names it.
+- An item's size is `normal`, `large` (taller, for charts and diagrams) or
+  `full` (column width, alone in its row); its caption sits under it.
+- A video item is a YouTube link shown as a thumbnail with a play button
+  (its poster, or YouTube's); a CV entry's `demoVideo` leads its first
+  gallery the same way.
+- A picture alone is an Upload node with the same size and caption.
 
 ## Personal data
 
@@ -551,7 +562,7 @@ src/
   content/slides/           # Slide decks (the only content collection)
   cv/                       # CV data, timeline and Typst/PDF generation
   layouts/                  # Default (MDX pages) and ToolLayout
-  lib/cms/                  # CMS reads for pages, Lexical to Markdown
+  lib/cms/                  # CMS reads, cache, rich text and previews
   lib/db/                   # The weekly stats copy (export) and the chart client
   lib/stats.ts              # The /stats charts and their weekly cut
   lib/personal-data/        # CMS store client and sync jobs

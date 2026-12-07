@@ -1,4 +1,8 @@
-import { getCVEntriesByKind, getCVSkills } from "../lib/cms/cv";
+import {
+  getCVEntriesByKind,
+  getCVSkills,
+  type CVEntryRow,
+} from "../lib/cms/cv";
 import type {
   ExperienceData,
   CVCollectionEntry,
@@ -139,10 +143,12 @@ function withPlannedEnd<T extends { endDate?: string; status?: string }>(
 
 export async function getCVCollectionsData(
   now = new Date(),
+  draft?: CVEntryRow,
 ): Promise<CVCollectionsData> {
-  // Every entry is a document of the Payload `cv-entries` collection.
+  // Every entry is a document of the Payload `cv-entries` collection; a
+  // previewed draft stands in for its published copy.
   const [{ experience, projects, education, certifications, honors }, skills] =
-    await Promise.all([getCVEntriesByKind(), getCVSkills()]);
+    await Promise.all([getCVEntriesByKind(draft), getCVSkills()]);
 
   return {
     skills,

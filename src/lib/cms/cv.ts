@@ -11,9 +11,15 @@ import type {
   HonorData,
   ProjectData,
 } from "../../cv/types";
-import { isJsonString, type JsonObject, type JsonValue } from "../json";
+import type {
+  CvEntry as CVEntryDoc,
+  CvSkill as CVSkillDoc,
+} from "../../../cms/src/payload-types";
+import { isJsonString } from "../json";
 import { getStore } from "../personal-data/store";
-import { cachedLoader, markdownOf, relationId, texts } from "./content";
+import { cachedLoader } from "./cache";
+import { relationId, texts } from "./values";
+import { richTextOf, type LexicalState } from "./richtext";
 
 export const CV_KINDS = [
   "experience",
@@ -65,79 +71,41 @@ export interface CVEntryRow {
   activities: string[];
   /** Slugs of the related entries. */
   related: string[];
-  /** Markdown; empty when the entry has no body. */
-  body: string;
-}
-
-interface CVEntryDoc extends JsonObject {
-  id: number;
-  slug: string;
-  kind: string;
-  name: string;
-  short: string | null;
-  tagline: string | null;
-  blurb: string | null;
-  role: string | null;
-  area: string | null;
-  org: string | null;
-  orgShort: string | null;
-  employmentType: string | null;
-  category: string | null;
-  status: string | null;
-  location: string | null;
-  startDate: string | null;
-  endDate: string | null;
-  grade: string | null;
-  gradeNote: string | null;
-  association: string | null;
-  url: string | null;
-  repo: string | null;
-  demoVideo: string | null;
-  logo: JsonValue;
-  logoSize: number | null;
-  image: JsonValue;
-  cover: JsonValue;
-  featured: boolean | null;
-  hidden: boolean | null;
-  tags: string[] | null;
-  bullets: JsonValue;
-  activities: JsonValue;
-  related: JsonValue;
-  body: JsonValue;
+  body: LexicalState | null;
 }
 
 /** YYYY-MM of a Payload date (stored in UTC at midnight or noon). */
-const monthOf = (value: string | null): string | null =>
+const monthOf = (value: string | null | undefined): string | null =>
   value ? value.slice(0, 7) : null;
 
 function toRow(doc: CVEntryDoc, slugs: Map<string, string>): CVEntryRow {
   const related = Array.isArray(doc.related) ? doc.related : [];
   return {
-    id: doc.slug,
+    id: doc.slug || `draft-${doc.id}`,
     cmsId: doc.id,
     kind: doc.kind,
     name: doc.name,
-    short: doc.short,
-    tagline: doc.tagline,
-    blurb: doc.blurb,
-    role: doc.role,
-    area: doc.area,
-    org: doc.org,
-    orgShort: doc.orgShort,
-    employmentType: doc.employmentType,
-    category: doc.category,
-    status: doc.status,
-    location: doc.location,
+    short: doc.short ?? null,
+    tagline: doc.tagline ?? null,
+    blurb: doc.blurb ?? null,
+    role: doc.role ?? null,
+    area: doc.area ?? null,
+    org: doc.org ?? null,
+    orgShort: doc.orgShort ?? null,
+    employmentType: doc.employmentType ?? null,
+    category: doc.category ?? null,
+    status: doc.status ?? null,
+    location: doc.location ?? null,
     startDate: monthOf(doc.startDate) ?? "",
     endDate: monthOf(doc.endDate),
-    grade: doc.grade,
-    gradeNote: doc.gradeNote,
-    association: doc.association,
-    url: doc.url,
-    repo: doc.repo,
-    demoVideo: doc.demoVideo,
+    grade: doc.grade ?? null,
+    gradeNote: doc.gradeNote ?? null,
+    association: doc.association ?? null,
+    url: doc.url ?? null,
+    repo: doc.repo ?? null,
+    demoVideo: doc.demoVideo ?? null,
     logo: relationId(doc.logo),
-    logoSize: doc.logoSize,
+    logoSize: doc.logoSize ?? null,
     image: relationId(doc.image),
     cover: relationId(doc.cover),
     featured: doc.featured === true,
@@ -145,7 +113,7 @@ function toRow(doc: CVEntryDoc, slugs: Map<string, string>): CVEntryRow {
     bullets: texts(doc.bullets),
     activities: texts(doc.activities),
     related: related.flatMap((item) => slugs.get(relationId(item) ?? "") ?? []),
-    body: markdownOf(doc.body),
+    body: richTextOf(doc.body),
   };
 }
 
@@ -201,7 +169,7 @@ function groupCVRows(rows: CVEntryRow[]): CVEntriesByKind {
     honors: [],
   };
   for (const row of rows) {
-    const body = row.body || undefined;
+    const body = row.body ?? undefined;
     const base = common(row);
     switch (row.kind) {
       case "experience":
@@ -303,22 +271,42 @@ function groupCVRows(rows: CVEntryRow[]): CVEntriesByKind {
   return grouped;
 }
 
-/** Every CV entry not hidden. Hidden ones are read too, so a relation to
- * one still resolves to its slug, as it did when relations were slugs. */
-export const getCVEntryRows = cachedLoader("cv_entries", async () => {
+/** Published CV entries, as their documents. Hidden ones are kept here, so
+ * a relation to one still resolves to its slug. */
+const getPublishedDocs = cachedLoader("cv_entries", async () => {
   const docs = await getStore().readAll<CVEntryDoc>("cv-entries", {
+    filter: { _status: { _eq: "published" } },
     depth: 1,
     limit: 500,
   });
-  const slugs = new Map(docs.map((doc) => [String(doc.id), doc.slug]));
+  return {
+    docs,
+    slugs: new Map(docs.map((doc) => [String(doc.id), doc.slug])),
+  };
+});
+
+/** Every published CV entry not hidden. */
+export async function getCVEntryRows(): Promise<CVEntryRow[]> {
+  const { docs, slugs } = await getPublishedDocs();
   return docs
     .filter((doc) => doc.hidden !== true)
     .map((doc) => toRow(doc, slugs));
-});
+}
 
-interface CVSkillDoc extends JsonObject {
-  label: string | null;
-  items: JsonValue;
+/** A CV entry's latest draft by Payload id, for a preview; never cached. */
+export async function getDraftCVRow(
+  cmsId: number,
+): Promise<CVEntryRow | undefined> {
+  const [[doc], { slugs }] = await Promise.all([
+    getStore().readAll<CVEntryDoc>("cv-entries", {
+      filter: { id: { _eq: cmsId } },
+      draft: true,
+      depth: 1,
+      limit: 1,
+    }),
+    getPublishedDocs(),
+  ]);
+  return doc ? toRow(doc, slugs) : undefined;
 }
 
 /** The CV's Skills lines, from `cv-skills` in their dragged order. */
@@ -339,6 +327,13 @@ export const getCVSkills = cachedLoader(
       .filter((group) => group.label && group.items.length > 0),
 );
 
-export async function getCVEntriesByKind(): Promise<CVEntriesByKind> {
-  return groupCVRows(await getCVEntryRows());
+/** The entries by kind; a previewed draft takes its published copy's
+ * place, or joins them when it has none. */
+export async function getCVEntriesByKind(
+  draft?: CVEntryRow,
+): Promise<CVEntriesByKind> {
+  const rows = (await getCVEntryRows()).filter(
+    (row) => row.cmsId !== draft?.cmsId,
+  );
+  return groupCVRows(draft ? [...rows, draft] : rows);
 }
