@@ -11,7 +11,7 @@ import {
   type JsonObject,
   type JsonValue,
 } from "../../../lib/json";
-import { getPersonalDataDirectus } from "../../../lib/personal-data/directus";
+import { getStore } from "../../../lib/personal-data/store";
 import { getSleepSessionStartTime } from "../../../lib/personal-data/sleep";
 
 export const prerender = false;
@@ -937,7 +937,7 @@ async function handleRequest(
     return json({ error: "Invalid health payload" }, 400);
   }
 
-  const directus = getPersonalDataDirectus();
+  const store = getStore();
   const rows: StoredHealthDay[] = [];
   const ignored: Array<{ id: string; observed_at: string }> = [];
   const ids = payloads.map((payload) => `macrodroid:${payload.date}`);
@@ -945,8 +945,8 @@ async function handleRequest(
     ids.length === 0
       ? []
       : ids.length > 50
-        ? await directus.readAll<JsonObject>("health_days")
-        : await directus.readAll<JsonObject>("health_days", {
+        ? await store.readAll<JsonObject>("health_days")
+        : await store.readAll<JsonObject>("health_days", {
             filter: { id: { _in: ids } },
             limit: 100,
           });
@@ -1009,15 +1009,15 @@ async function handleRequest(
 
   const result =
     rows.length > 0
-      ? await directus.upsertMany("health_days", rows)
+      ? await store.upsertMany("health_days", rows)
       : { created: 0, updated: 0, skipped: 0 };
   const sleepResult =
     sleepSessions.length > 0
-      ? await directus.upsertMany("sleep_sessions", sleepSessions)
+      ? await store.upsertMany("sleep_sessions", sleepSessions)
       : { created: 0, updated: 0, skipped: 0 };
   const heartRateResult =
     heartRate.length > 0
-      ? await directus.upsertMany("heart_rate", heartRate)
+      ? await store.upsertMany("heart_rate", heartRate)
       : { created: 0, updated: 0, skipped: 0 };
   if (!isMacroDroid) {
     return json(

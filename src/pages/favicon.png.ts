@@ -1,4 +1,4 @@
-// The tab icon: the home page's photo (Directus `homepage.image`), cut round
+// The tab icon: the home page's photo (the homepage's `image`), cut round
 // around the face like on the page. Made once per photo and kept in memory;
 // browsers keep it a day, so a new photo shows up within one.
 import type { APIRoute } from "astro";

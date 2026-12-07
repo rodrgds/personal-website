@@ -1,4 +1,5 @@
 ---
+import { editPath } from "../lib/edit";
 import BaseHead from "../components/common/BaseHead.astro";
 import Header from "../components/common/Header.astro";
 import Footer from "../components/common/Footer.astro";
@@ -6,7 +7,7 @@ import UsesTree from "../components/common/UsesTree.astro";
 import type { UsesNode } from "../components/common/UsesTree.astro";
 import { getUses, type UsesItem } from "../lib/cms/content";
 
-// The items from Directus, each top-level one with its children under it,
+// The items from Payload, each top-level one with its children under it,
 // in their dragged order. Consecutive top-level items of a section (and of
 // a subsection within it) share a heading.
 const items = await getUses();
@@ -17,6 +18,7 @@ for (const item of items) {
 }
 const nodeOf = (item: UsesItem): UsesNode => ({
   id: item.id,
+  cmsId: item.cmsId,
   name: item.name,
   url: item.url,
   description: item.description,
@@ -54,7 +56,7 @@ const columns = [sections.slice(0, 1), sections.slice(1)];
     <BaseHead
       title="Uses"
       description="The apps, services and tools I use."
-      edit={[["uses", "uses"]]}
+      edit={[["uses", editPath("uses")]]}
     />
   </head>
   <body>
@@ -67,7 +69,7 @@ const columns = [sections.slice(0, 1), sections.slice(1)];
             class="cascade"
             style={`--s: ${index * 2 + side}`}
           >
-            <h2 data-directus-new="uses">{section}</h2>
+            <h2 data-edit-new="uses">{section}</h2>
             {groups.map((group) => (
               <>
                 {group.subsection && <h3>{group.subsection}</h3>}

@@ -48,7 +48,7 @@ function levelOf(value: number, quartiles: number[]): number {
   return 1 + quartiles.filter((threshold) => value > threshold).length;
 }
 
-/** Pictures: Directus files through /media, or links to image files. */
+/** Pictures: CMS media through /media, or links to image files. */
 const IMAGE =
   /^((https?:\/\/[^/\s]+)?\/media\/[0-9a-f-]{36}|\/cover\/[0-9a-f]{32}\.\w+\.webp|https?:\/\/\S+\.(png|jpe?g|webp|gif|avif|svg))(\?\S*)?$/i;
 const MEDIA = /^(https?:\/\/[^/\s]+)?\/media\//;

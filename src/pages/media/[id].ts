@@ -1,18 +1,27 @@
-// Directus files, served from this site so pages never link to the Directus
-// host. `?width=` and `?format=` resize and convert through Directus' own
-// transforms; the original stays in Directus.
+// Payload media, served from this site so pages never link to the CMS host.
+// `/media/<id>` takes the numeric Payload id; an old Directus UUID gets a 301
+// to the numeric URL. `?width=` and `?format=` resize and convert with sharp;
+// the original stays in Payload.
 //
-// Responses come from the in-memory cache in lib/cms/media-cache.ts; going
-// back to Directus costs about 200 ms on the VPS.
+// Responses come from the in-memory cache in lib/cms/media-cache.ts.
 import type { APIRoute } from "astro";
 
 import { isFileId } from "../../lib/cms/media";
-import { load } from "../../lib/cms/media-cache";
+import { load, resolveMedia } from "../../lib/cms/media-cache";
 
 const FORMATS = new Set(["webp", "avif", "jpg", "png"]);
 export const GET: APIRoute = async ({ params, url, request }) => {
   const id = params.id ?? "";
   if (!isFileId(id)) return new Response("Not found", { status: 404 });
+
+  if (!/^\d+$/.test(id)) {
+    const file = await resolveMedia(id).catch(() => undefined);
+    if (!file) return new Response("Not found", { status: 404 });
+    return new Response(null, {
+      status: 301,
+      headers: { Location: `/media/${file.id}${url.search}` },
+    });
+  }
 
   const query = new URLSearchParams();
   const width = Number(url.searchParams.get("width"));
@@ -28,7 +37,7 @@ export const GET: APIRoute = async ({ params, url, request }) => {
   if (entry === "failed") return new Response("Bad gateway", { status: 502 });
 
   const out = new Headers(entry.headers);
-  // A file keeps its id when replaced in Directus, so not immutable: a
+  // A file keeps its id when replaced in Payload, so not immutable: a
   // month, then served while it checks again.
   out.set(
     "Cache-Control",

@@ -1,7 +1,6 @@
-// POST /api/refresh: Directus calls this after every content edit (the
-// "Refresh the site" flow), so the change shows on the next load: the
-// cached Directus reads expire. It carries the site's own Directus token as
-// a shared secret.
+// POST /api/refresh: Payload's hooks call this after every content edit, so
+// the change shows on the next load: the cached reads expire. It carries
+// SITE_REFRESH_SECRET as a bearer token.
 import { timingSafeEqual } from "node:crypto";
 
 import type { APIRoute } from "astro";
@@ -10,8 +9,8 @@ import { expireContent } from "../../lib/cms/content";
 
 function allowed(header: string | null): boolean {
   const token =
-    process.env.DIRECTUS_ACCESS_TOKEN ??
-    import.meta.env.DIRECTUS_ACCESS_TOKEN ??
+    process.env.SITE_REFRESH_SECRET ??
+    import.meta.env.SITE_REFRESH_SECRET ??
     "";
   if (!token || !header) return false;
   const given = Buffer.from(header);

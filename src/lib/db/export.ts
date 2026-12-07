@@ -1,6 +1,6 @@
 // rgo.sqlite: a public, read-only copy of the site's data for /db. Only the
-// tables and columns listed here leave Directus; sync internals, drafts and
-// Directus' own tables never do.
+// tables and columns listed here leave Payload; sync internals, drafts and
+// Payload's own tables never do.
 
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
@@ -9,17 +9,23 @@ import initSqlJs, { type Database, type SqlValue } from "sql.js";
 import {
   isJsonNumber,
   isJsonObject,
-  isJsonString,
   type JsonObject,
   type JsonValue,
 } from "../json";
-import { updatedDay } from "../cms/content";
-import { getPersonalDataDirectus } from "../personal-data/directus";
+import {
+  getPages,
+  getPosts,
+  getSocials,
+  getUses,
+  relationId,
+} from "../cms/content";
+import { getCVEntryRows } from "../cms/cv";
+import { getStore } from "../personal-data/store";
 import { PUBLIC_TABLES, VIEWS, type PublicTable } from "./schema";
 
 type Row = Record<string, SqlValue>;
 
-// A few reads at a time: all of them at once slowed Directus past the
+// A few reads at a time: all of them at once slowed the CMS past the
 // client's timeout on the large collections.
 const MAX_READS = 4;
 let reading = 0;
@@ -29,12 +35,13 @@ async function readAll(
   collection: string,
   fields: string[],
   filter?: JsonObject,
+  sort?: string[],
 ): Promise<JsonObject[]> {
   // A finished read hands its slot straight to the next one waiting.
   if (reading < MAX_READS) reading += 1;
   else await new Promise<void>((resolve) => queued.push(resolve));
   try {
-    return await readNow(collection, fields, filter);
+    return await readNow(collection, fields, filter, sort);
   } finally {
     const next = queued.shift();
     if (next) next();
@@ -46,17 +53,9 @@ function readNow(
   collection: string,
   fields: string[],
   filter?: JsonObject,
+  sort?: string[],
 ): Promise<JsonObject[]> {
-  return getPersonalDataDirectus().request<JsonObject[]>(
-    `/items/${collection}`,
-    {
-      query: {
-        fields: fields.join(","),
-        filter,
-        limit: -1,
-      },
-    },
-  );
+  return getStore().readAll<JsonObject>(collection, { fields, filter, sort });
 }
 
 const text = (value: JsonValue | undefined): string | null =>
@@ -66,8 +65,11 @@ const num = (value: JsonValue | undefined): number | null =>
 const bool = (value: JsonValue | undefined): number => (value ? 1 : 0);
 const json = (value: JsonValue | undefined): string | null =>
   value === undefined || value === null ? null : JSON.stringify(value);
-const media = (id: JsonValue | undefined): string | null =>
-  isJsonString(id) && id ? `https://rgo.pt/media/${id}` : null;
+const media = (id: string | null): string | null =>
+  id ? `https://rgo.pt/media/${id}` : null;
+/** A list as a JSON array; NULL when empty, as an unset list was. */
+const jsonList = (value: string[]): string | null =>
+  value.length > 0 ? JSON.stringify(value) : null;
 
 // Last.fm returns this generic star icon when a track has no cover art.
 const LASTFM_PLACEHOLDER = "2a96cbd8b46e442fc41c2b86b821562f";
@@ -114,7 +116,8 @@ function lisbonMinute(value: string): string | null {
   return `${part("year")}-${part("month")}-${part("day")} ${part("hour")}:${part("minute")}`;
 }
 
-/** Every table's rows, read from Directus and shaped for SQL. */
+/** Every table's rows, read from Payload and shaped for SQL. The content
+ * tables come through the site's own loaders, so they match the pages. */
 async function loadRows(): Promise<Record<string, Row[]>> {
   const [
     posts,
@@ -139,12 +142,12 @@ async function loadRows(): Promise<Record<string, Row[]>> {
     weather,
     heartRate,
   ] = await Promise.all([
-    readAll("posts", ["*"], { status: { _eq: "published" } }),
-    readAll("pages", ["*"]),
-    readAll("cv_entries", ["*"], { hidden: { _neq: true } }),
-    readAll("faves", ["*"], { hidden: { _neq: true } }),
-    readAll("uses", ["*"], { hidden: { _neq: true } }),
-    readAll("socials", ["*"]),
+    getPosts(),
+    getPages(),
+    getCVEntryRows(),
+    readAll("faves", ["*"], { hidden: { _neq: true } }, ["_order"]),
+    getUses(),
+    getSocials(),
     readAll("music_scrobbles", [
       "played_at",
       "artist",
@@ -379,82 +382,83 @@ async function loadRows(): Promise<Record<string, Row[]>> {
   }
 
   return {
-    posts: posts.map((row) => ({
-      id: String(row.id),
-      title: text(row.title),
-      description: text(row.description),
-      published_at: text(row.published_at),
-      updated_at: updatedDay(text(row.published_at) ?? "", row.date_updated),
-      tags: json(row.tags),
-      body: text(row.body),
+    posts: posts.map((post) => ({
+      id: post.id,
+      title: post.title,
+      description: text(post.description),
+      published_at: text(post.publishedAt),
+      updated_at: post.updatedAt,
+      tags: json(post.tags),
+      body: text(post.body),
     })),
-    pages: pages.map((row) => ({
-      id: String(row.id),
-      title: text(row.title),
-      body: text(row.body),
+    pages: pages.map((page) => ({
+      id: page.id,
+      title: page.title,
+      body: text(page.body),
     })),
     cv: cv.map((row) => ({
-      id: String(row.id),
-      kind: text(row.kind),
-      name: text(row.name),
+      id: row.id,
+      kind: row.kind,
+      name: row.name,
       short: text(row.short),
       tagline: text(row.tagline),
       blurb: text(row.blurb),
       role: text(row.role),
       area: text(row.area),
       org: text(row.org),
-      org_short: text(row.org_short),
-      employment_type: text(row.employment_type),
+      org_short: text(row.orgShort),
+      employment_type: text(row.employmentType),
       category: text(row.category),
       status: text(row.status),
       location: text(row.location),
-      start_date: text(row.start_date),
-      end_date: text(row.end_date),
+      start_date: text(row.startDate),
+      end_date: text(row.endDate),
       grade: text(row.grade),
       url: text(row.url),
       repo: text(row.repo),
       logo_url: media(row.logo),
       cover_url: media(row.cover),
       featured: bool(row.featured),
-      tags: json(row.tags),
-      bullets: json(row.bullets),
-      related: json(row.related),
+      tags: jsonList(row.tags),
+      bullets: jsonList(row.bullets),
+      related: jsonList(row.related),
       body: text(row.body),
     })),
-    faves: faves.map((row) => ({
-      id: String(row.id),
+    // The position in the dragged order, as Directus' sort numbers were.
+    faves: faves.map((row, index) => ({
+      id: text(row.slug),
       kind: text(row.kind),
       title: text(row.title),
       creator: text(row.creator),
       year: text(row.year),
       rating: num(row.rating),
       url: text(row.url),
-      tmdb_id: num(row.tmdb_id),
-      image_url: media(row.image) ?? text(row.image_url),
+      tmdb_id: num(row.tmdbId),
+      image_url: media(relationId(row.image)),
       icon: text(row.icon),
       comment: text(row.comment),
       categories: json(row.categories),
-      sort: num(row.sort),
+      sort: index + 1,
     })),
-    uses: uses.map((row) => ({
-      id: String(row.id),
-      section: text(row.section),
-      subsection: text(row.subsection),
-      parent: text(row.parent),
-      name: text(row.name),
-      url: text(row.url),
-      description: text(row.description),
-      logo_url: media(row.logo),
-      referral: bool(row.referral),
-      sort: num(row.sort),
+    uses: uses.map((item, index) => ({
+      id: item.id,
+      section: item.section,
+      subsection: item.subsection,
+      parent: item.parent,
+      name: item.name,
+      url: item.url,
+      description: item.description,
+      logo_url: media(item.logo),
+      referral: bool(item.referral),
+      sort: index + 1,
     })),
-    socials: socials.map((row) => ({
-      id: String(row.id),
-      label: text(row.label),
-      handle: text(row.handle),
-      url: text(row.url),
-      logo_url: media(row.logo),
-      is_primary: bool(row.primary),
+    socials: socials.map((social) => ({
+      id: social.id,
+      label: social.label,
+      handle: social.handle,
+      url: social.url,
+      logo_url: media(social.logo),
+      is_primary: bool(social.primary),
     })),
     // The sync stores only music, one row per listen (personal-data/music.ts).
     scrobbles: scrobbles.map((row) => {

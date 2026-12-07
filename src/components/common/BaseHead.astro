@@ -9,9 +9,9 @@ export interface Props {
   image?: string;
   /** A logo for link previews of a page with no picture, and its classes. */
   icon?: { src: string; classes: string };
-  /** Where this page is edited in Directus, as [label, admin path] pairs
-   * under /admin/content (src/lib/admin.ts shows them in admin mode); a
-   * path ending in /+ makes a new one. */
+  /** Where this page is edited in the CMS, as [label, path] pairs from
+   * `editPath()` / `newPath()` in src/lib/edit.ts (src/lib/admin.ts shows
+   * them in admin mode). */
   edit?: [string, string][];
 }
 
@@ -619,7 +619,7 @@ const pageUrl = new URL(
       min(var(--s, 0), 8) * 50ms + min(var(--r, 0), 16) * 20ms
     );
   }
-  /* Admin mode (src/lib/admin.ts): links into Directus, bottom right. */
+  /* Admin mode (src/lib/admin.ts): links into the CMS, bottom right. */
   .admin-bar {
     position: fixed;
     right: 1rem;

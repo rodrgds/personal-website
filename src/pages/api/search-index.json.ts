@@ -1,7 +1,7 @@
 // GET /api/search-index.json: everything the command menu
 // (src/lib/command-menu.ts) can find, built from the same loaders the pages
 // use. The site is small, so one prebuilt list searched in the browser is
-// faster than asking Directus (its `?search=` is a substring filter per
+// faster than asking Payload (its `like` filter is a substring match per
 // collection, with no ranking and a round trip for each).
 import type { APIRoute } from "astro";
 

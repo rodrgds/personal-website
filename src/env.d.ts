@@ -21,9 +21,9 @@ declare global {
 }
 
 interface ImportMetaEnv {
-  readonly DIRECTUS_INTERNAL_URL?: string;
-  readonly DIRECTUS_URL?: string;
-  readonly DIRECTUS_ACCESS_TOKEN?: string;
+  readonly PAYLOAD_URL?: string;
+  readonly PAYLOAD_API_KEY?: string;
+  readonly SITE_REFRESH_SECRET?: string;
   readonly PERSONAL_DATA_API_KEY?: string;
 }
 

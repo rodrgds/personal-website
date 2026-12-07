@@ -58,6 +58,23 @@ export default defineConfig({
     : {},
   env: {
     schema: {
+      // The Payload server (cms/) and the key of its `site` user.
+      PAYLOAD_URL: envField.string({
+        context: "server",
+        access: "public",
+        optional: true,
+      }),
+      PAYLOAD_API_KEY: envField.string({
+        context: "server",
+        access: "secret",
+        optional: true,
+      }),
+      // The bearer token Payload's hooks send to /api/refresh.
+      SITE_REFRESH_SECRET: envField.string({
+        context: "server",
+        access: "secret",
+        optional: true,
+      }),
       // The WeTrakr app key; my profile and watch lists are public with it.
       WETRAKR_CLIENT_ID: envField.string({
         context: "server",

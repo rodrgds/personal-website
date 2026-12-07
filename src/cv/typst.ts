@@ -359,7 +359,7 @@ ${ICON_DICTIONARY}
 export interface TypstOptions {
   /** A photo file next to the .typ input, set top right in a circle. */
   photo?: string;
-  /** Logo files next to the .typ input, by Directus file id. */
+  /** Logo files next to the .typ input, by media id. */
   logos?: Logos;
 }
 

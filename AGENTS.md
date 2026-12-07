@@ -82,9 +82,9 @@ that slides to the next page's link through the view transition. Pages
 linked from the header keep their `h1` for screen readers only
 (`.visually-hidden`), with no intro text; only the home shows its title.
 Keep the home page simple, one narrow centred column a little way down:
-the name, the photo and the few lines of the `homepage` singleton (its
+the name, the photo and the few lines of the `homepage` global (its
 Markdown can put logos before links with `![](/media/<logo id>)`), a
-"read more" button (`src/lib/home.ts`) that opens the Directus `about` page
+"read more" button (`src/lib/home.ts`) that opens the `about` page
 under them (also `/#about`), then every post after benji.org (year once on
 the left, dd/mm on the right, other rows dim on hover, posts under 76 days
 old circled "New"), about three of them in the first screen. A post's
@@ -95,17 +95,16 @@ line by line (after benji.org), the writing and footer 300ms after the
 intro, and the header links follow left to right at 1.6s. The same rule holds for every page's entrance. The footer shows the main accounts,
 "more" for the rest, then rss and `ssh.pub`.
 
-Admin mode is per browser: `/admin` stores the Directus address in
-localStorage, and `src/lib/admin.ts` then shows a bar of links to where the
-page is edited (the `edit` prop of `BaseHead.astro`, `[label, path under
-/admin/content]`, a path ending in `/+` for a new one), a pencil on every
-element with `data-directus` (`editAttr()` from `src/lib/edit.ts`, the
-format of `@directus/visual-editing`) and a "+" on every element with
-`data-directus-new="<collection>"`. Rows that are one block link take
-`data-edit-gutter` so the pencil sits in the margin. Give new Directus
-content those attributes. Inside Directus' visual editor (the site framed
-by Directus; `src/middleware.ts` allows only that frame) the same
-attributes become editable and a save reloads the page.
+Admin mode is per browser: `/admin` turns it on in localStorage, and
+`src/lib/admin.ts` then shows a bar of links to where the page is edited
+(the `edit` prop of `BaseHead.astro`, `[label, path under /admin]` from
+`editPath()`/`newPath()` in `src/lib/edit.ts`), a pencil on every element
+with `data-edit` and a "+" on every element with
+`data-edit-new="<collection>"`. Links open `CMS_ADMIN_URL`
+(`https://cms.rgo.pt/admin`). Content types carry `cmsId` (the Payload id)
+for these links; `id` stays the slug. Rows that are one block link take
+`data-edit-gutter` so the pencil sits in the margin. Give new CMS content
+those attributes. `src/middleware.ts` lets only `cms.rgo.pt` frame the site.
 
 Pages cross-fade with native view transitions (`@view-transition`, no
 client router), and same-site links prefetch on hover (speculation rules
@@ -147,7 +146,7 @@ the small scorer in `src/lib/command-menu.ts`). It searches one prebuilt
 list, `/api/search-index.json`, built from the pages' own loaders (pages,
 CV rows, published posts, /uses and /faves rows, socials, email, RSS and
 the CV PDF) and fetched on first open or when the trigger is hovered or
-focused; Directus `?search=` was not used, it is a per-collection substring
+focused; the CMS search was not used, it is a per-collection substring
 filter with no ranking. Results are links: same-site ones open in the tab
 with the usual view transition, /uses and /faves items through a text
 fragment, other sites (and the PDF and feed) in a new tab. Give a new
@@ -169,16 +168,23 @@ For multi-route requests, test every changed route rather than sampling one
 shared component. When publishing UI work, repeat the important smoke checks on
 `https://rgo.pt/` after the deploy succeeds.
 
-## Content in Directus
+## Content in Payload
 
-Directus is the source of truth for site content: the `homepage` singleton,
-`posts` (Markdown, `status` draft/published/unlisted), `pages` (`about`),
-`cv_entries` (one row per entry, `kind` experience/project/education/
-certification/honor), `faves`, `uses` (tree via `parent`) and `socials`.
-The collections are declared in `src/lib/personal-data/schema.ts` and applied
-with `bun run personal-data schema`. Pages read them through `src/lib/cms/`
-(one-minute cache that keeps the last good copy) and are rendered per request,
-so an edit shows without a deploy. The CV PDF is compiled with Typst on
+Payload 3 (`cms/`, its own Next app, SQLite, at `cms.rgo.pt`, Tailnet only)
+is the source of truth for site content: the `homepage` global, `posts`
+(Lexical rich text, drafts, an `unlisted` switch), `pages` (`about`),
+`cv-entries` (one row per entry, `kind` experience/project/education/
+certification/honor), `cv-skills`, `faves`, `uses` (tree via `parent`),
+`socials` and `media`. It replaced Directus in Dec 2026; `cms/README.md`
+covers the admin, the editor blocks and the importer. Pages read it through
+`src/lib/cms/` (REST with the site user's API key, `PAYLOAD_URL` and
+`PAYLOAD_API_KEY`; one-minute cache that keeps the last good copy) and are
+rendered per request, so an edit shows without a deploy. Rich text becomes
+the site's Markdown again in `src/lib/cms/lexical.ts` (galleries, logos,
+keys, font samples, math), then renders as before; read rich text with
+`depth=1` so links and image alts resolve.
+
+The CV PDF is compiled with Typst on
 request and cached until its source changes, so the runtime needs Typst too.
 Its fonts (Geist Serif and Geist, OFL, licence alongside)
 are committed in `src/cv/fonts`; `src/cv/compiler.ts` passes that folder,
@@ -188,8 +194,8 @@ fonts: add static files only. The PDF route puts the home page photo
 (`homepage.image`, a 400px JPEG via the media cache; the favicon,
 `src/pages/favicon.png.ts`, is cut round from the same photo) next to the `.typ`; the
 `.typ` download has no photo, and a profile can turn it off with
-`photo: false`. Entry logos go next to it too (the `Logos` folder files, as
-PNG; `white` and `monochrome` ones turned black by Directus, as the site's CSS does).
+`photo: false`. Entry logos go next to it too (logo media as PNG; `white`
+and `monochrome` ones turned black, as the site's CSS does).
 `src/cv/profiles.ts` picks each PDF's entries and their order (strongest
 first, not newest), and PDF-only bullets in `overrides`; a new entry shows
 on a PDF only once listed there. /resume.pdf has no photo or logos, for
@@ -197,71 +203,51 @@ applicant tracking systems, and must stay one page. Check text order with
 `pdftotext` after layout changes: an entry's head is one font size, since
 poppler splits lines of different sizes into separate blocks and reorders
 them.
-`src/cv/data.ts` maps `cv_entries` rows back to the per-kind CV types. The PDF's Skills lines are the `cv_skills`
+`src/cv/data.ts` maps `cv-entries` rows back to the per-kind CV types. The PDF's Skills lines are the `cv-skills`
 collection (a label and its items, in dragged order). The Typst template is
 a `String.raw` string: write non-ASCII in it as Typst escapes (`\u{00B7}`),
 since the build rewrites the characters as JavaScript escapes, which a raw
 string prints as text.
 
-The Directus admin is laid out from the same file: a `content` folder
-(`CONTENT`, in that order) and a folded `synced` folder for everything the
-sync jobs fill. Content forms take their field order, widths, notes and
-conditions from `schema.ts` (`half()`, `form()`, `onlyFor()` hides a field
-for CV or fave kinds that do not use it); `personal-data schema` rewrites
-them, so change a form there, not in the admin. `uses.parent` is a
-metadata-only relation with a `children` tree view. List columns and
-bookmarks (CV per kind, uses top level, post drafts) are Directus presets.
-Directus returns booleans as `0`/`1`: read them with `isTrue()` from
-`src/lib/cms/content.ts`. A post's "updated" day is Directus' automatic
-`date_updated` (`updatedDay()`), shown when later than `published_at`;
-there is no hand-set updated field.
+A post's "updated" day is Payload's automatic `updatedAt` (`updatedDay()`),
+shown when later than `publishedAt`; there is no hand-set updated field.
+Edits show at once: the content collections and the homepage call
+`cms/src/refresh.ts` after a change, which POSTs `/api/refresh` (Bearer
+`SITE_REFRESH_SECRET`, debounced). That expires the content loaders
+(`cachedLoader` in `src/lib/cms/content.ts`): the next read waits for the
+CMS; otherwise a copy over a minute old is served while a new one loads.
+`uses`, `faves` and `cv-entries` have a `hidden` switch; the loaders leave
+hidden rows out.
 
-Edits show at once: the Directus flow "Refresh the site" POSTs to
-`/api/refresh` after any create, update or delete in the content
-collections, with the site's Directus token as the secret. That expires the
-content loaders (`cachedLoader` in `src/lib/cms/content.ts`): the next read
-waits for Directus; otherwise a copy over a minute old is served while a
-new one loads. Every page, /uses, /faves and /cv included, reads Directus
-through these loaders. `uses` and `faves` have a `hidden` switch, like
-`cv_entries`; the loaders leave hidden rows out. Each content collection has a live
-preview URL (`previewUrl` in `schema.ts`). Directus settings outside
-`schema.ts`, set through its API: custom CSS that enlarges the Markdown
-editor, the visual editor URL (`https://rgo.pt`), a rgo.pt link in the
-module bar, the accent as project colour, and the bookmarks (CV per kind,
-featured and hidden; faves per kind and hidden; uses top level and hidden;
-posts drafts and published). Bodies stay Markdown: a WYSIWYG interface would
-store HTML and lose the gallery, logo and math syntax. Ordered string lists (CV
-bullets, activities, related, skill items) use the `simple-list` interface
-from the `@directus-labs/simple-list-interface` marketplace extension,
-installed on the server (`lines()` in `schema.ts`): rows can be edited and
-dragged. Short keyword sets (tags, categories) keep the `tags` chips.
+Schema changes go through migrations: edit the collections, run
+`bun run generate:types` and `bun run migrate:create <name>` in `cms/`, and
+commit `cms/src/migrations/`. Production runs pending migrations on start
+(`prodMigrations`); never let dev push mode touch the production database.
 
-- Images are Directus files, linked in Markdown as `/media/<id>`;
-  `src/pages/media/[id].ts` proxies them (with `?width=`), so pages never
-  link to the Directus host. Bodies render through `src/lib/cms/markdown.ts`
-  (sanitised allowlist).
-- Logos are the files in the Directus `Logos` folder (`logo` fields on
-  `cv_entries`, `uses` and `socials`; `MediaLogo.astro` renders them). A
-  file tag sets contrast: `white` (darkened on light pages), `black`
-  (lightened on dark ones) or `monochrome`. In Markdown, a logo is an image
-  inside the link, `[![](/media/<id>)feup](...)`, though the home bio and
-  footer stay text only. CV entry bodies put a logo, with no space, before
-  the first bold mention of a tool, `![](/media/<id>)**Immich**`. Markdown
-  that may hold logos goes through `markLogos()`, or the logo shows full
-  size. A logo file with a `dark_variant` (a second transparent logo, set
-  on the file in Directus) needs no tag: `MediaLogo` and `markLogos()` render
-  a `<picture>` that swaps to it under `prefers-color-scheme: dark`. Fave
-  covers, posters included, are Directus files
-  too, never outside links. Every `img.logo` fits a 1em square.
+- Images are `media` uploads, linked as `/media/<id>` (the numeric Payload
+  id); `src/pages/media/[id].ts` proxies them (with `?width=`), so pages
+  never link to the CMS host. An old Directus file UUID (`directusId` on the
+  media item) gets a 301 to the numeric URL, so old links keep working.
+  Bodies render through `src/lib/cms/markdown.ts` (sanitised allowlist).
+- Logos are media in the `Logos` folder (`logo` fields on `cv-entries`,
+  `uses` and `socials`; `MediaLogo.astro` renders them, inline Logo blocks in
+  rich text). The media item's contrast sets how it adapts: `white`
+  (darkened on light pages), `black` (lightened on dark ones) or
+  `monochrome`. A logo with a dark variant (a second transparent logo) needs
+  no contrast: `MediaLogo` and `markLogos()` render a `<picture>` that swaps
+  to it under `prefers-color-scheme: dark`. The home bio and footer stay
+  text only. Markdown that may hold logos goes through `markLogos()`, or the
+  logo shows full size. Fave covers, posters included, are media too, never
+  outside links. Every `img.logo` fits a 1em square.
 - The blog and CV MDX files, `src/assets/cv`, `src/data/about.md` and
-  `uses.mdx` were migrated into Directus (Dec 2026) and deleted, and the
+  `uses.mdx` were migrated into the CMS (Dec 2026) and deleted, and the
   old terminal UI, 3D boot scene, home windows, `/activity` and `/20` were
   removed.
 - Synced data: `contributions` (GitHub, LeetCode), `watch_history` (every
   WeTrakr play, `is_backfill` for days with more than 24) and `thoughts`
   (Bluesky). There are no stored daily totals; the stats copy's
   `daily_activity` view sums them.
-- /stats is worked out from a SQLite copy built for it from Directus by
+- /stats is worked out from a SQLite copy built for it from the CMS by
   `src/lib/db/export.ts`. It is built once a week, just after the Monday cut (and at
   boot when there are no saved stats for the week), queried, and thrown
   away; the resulting rows are saved in the service's cache directory
@@ -270,7 +256,7 @@ dragged. Short keyword sets (tags, categories) keep the `tags` chips.
   back and editing a chart works them out again. Last week's serve while a
   new week's are worked out. There is no public database and no SQL
   explorer any more: never serve the copy or run visitors' queries. It
-  reads at most four Directus collections at once; more in parallel made
+  reads at most four CMS collections at once; more in parallel made
   the big reads time out. Only the tables and columns in
   `src/lib/db/schema.ts` go into the copy. In the browser, /stats draws
   each chart only when it comes within a screen of view.
@@ -299,16 +285,16 @@ dragged. Short keyword sets (tags, categories) keep the `tags` chips.
   never send a date beside a daily value (use weeks or months), no rolling
   averages, whole degrees and no dates where weather sits beside personal
   data. `hideDays()` sends calendars as shades 1 to 4, not numbers, and
-  shuffles the rows of charts that draw in any order. Directus keeps
+  shuffles the rows of charts that draw in any order. The CMS keeps
   everything. Scatter dots are drawn on a canvas (`dotCanvas` in
   `render.ts`); a thousand SVG nodes lagged.
 - `/cv` lists every entry under the year it started, newest first
   (`src/cv/list.ts`); entry pages link newer and older in that order.
-  Projects show their `blurb` (a few words, set in Directus) instead of
+  Projects show their `blurb` (a few words, set in the CMS) instead of
   "Personal project"; `featured` entries get an orange underline. A `hidden`
   entry is left out of the site and the stats, to pull one for a while
   without deleting it.
-- `/cv` (`src/cv/list.ts`), `/uses` and `/faves` read Directus through the
+- `/cv` (`src/cv/list.ts`), `/uses` and `/faves` read the CMS through the
   loaders in `src/lib/cms/` (`getCVEntryRows`, `getUses`, `getFaves`), as
   do the entry pages and the command menu's search index.
 - /faves sets its sections in up to three columns past the text column.
@@ -371,7 +357,7 @@ dragged. Short keyword sets (tags, categories) keep the `tags` chips.
 
 ## CV and content workflow
 
-CV entries, posts, faves and uses live in Directus (see above). `/cv` is the
+CV entries, posts, faves and uses live in Payload (see above). `/cv` is the
 project portfolio; the former `/projects` page redirects there. Each entry
 has its own page, `src/pages/cv/[slug].astro`, and the CV PDFs are compiled
 with Typst from the same data.
@@ -414,10 +400,14 @@ Screenshots
 
 ## Personal data
 
-- Activity data lives in raw Directus tables (see "Content in Directus"),
-  filled by `bun run personal-data sync --source <name>` on the VPS (systemd
-  timers in `~/.config/home/modules/hosting/sites/personal.nix`; Directus
-  only answers the API from the VPS). `tv` is WeTrakr: every film and
+- Activity data lives in the CMS's `Synced` collections
+  (`cms/src/collections/synced.ts`, snake_case fields and their own text
+  ids, so rows read back as they were written), filled by
+  `bun run personal-data sync --source <name>` on the VPS (systemd timers in
+  `~/.config/home/modules/hosting/sites/personal.nix`). The jobs write
+  through `src/lib/personal-data/store.ts`: Directus-style filters
+  (`_eq`, `_in`, `_null`...) become Payload `where`, and many rows go in one
+  request through each collection's `/bulk` endpoint. `tv` is WeTrakr: every film and
   episode on the public profile by its latest play date, needing only the
   app key `WETRAKR_CLIENT_ID` (days with more than 24 plays are backfills).
   `thoughts` are Bluesky posts, synced from the public feed with no key.
@@ -477,6 +467,12 @@ part from `src/content/slides/<slug>/`. Author with the components exported by
 ## Push-to-deploy maintenance
 
 Pushes to `main` are deployed by `.github/workflows/ci.yml`. The workflow path-filters application and CI changes, warms/restores the Nix/Devenv environment, caches Bun dependencies, runs the portable formatting/typecheck gate, and then signs a request to `https://webhooks.rgo.pt/hooks/deploy-personal-website`. Production is a VPS source build rather than a Docker image: the NixOS deploy service fetches the verified revision, runs the secret-dependent Astro build with declarative Typst, atomically updates the served site, and verifies the public URL. The server-side source of truth is `~/.config/home/modules/hosting/sites/personal.nix` and `~/.config/home/modules/hosting/deployments/default.nix`.
+
+The CMS deploys with the site: the VPS build rebuilds `cms/` only when its
+git tree changed (stamp in `cms/.next/.built-tree`), and `personal-cms`
+(Next on 127.0.0.1:3100, SQLite and uploads in `/var/lib/personal-cms`,
+nightly backups in `/var/backup/personal-cms`) restarts after it. Its
+secrets are sops templates in `~/.config/home`.
 
 When adding build inputs, update the workflow `app` path filter and cache keys so changes cannot skip verification or reuse stale dependencies. Preserve the shared Nix-store, Devenv/Cachix, `.devenv` evaluation, Bun download/`node_modules`, and Typst package caches; never put production secrets in GitHub caches or the Nix store. Validate workflow edits with `actionlint`, and treat the deploy as complete only after the workflow hook succeeds and `https://rgo.pt/` serves the new revision.
 
@@ -555,10 +551,10 @@ src/
   content/slides/           # Slide decks (the only content collection)
   cv/                       # CV data, timeline and Typst/PDF generation
   layouts/                  # Default (MDX pages) and ToolLayout
-  lib/cms/                  # Directus reads for pages
+  lib/cms/                  # CMS reads for pages, Lexical to Markdown
   lib/db/                   # The weekly stats copy (export) and the chart client
   lib/stats.ts              # The /stats charts and their weekly cut
-  lib/personal-data/        # Directus schema and sync jobs
+  lib/personal-data/        # CMS store client and sync jobs
   logos/                    # The few logos Logo.astro still shows
   pages/                    # Astro pages (.astro, .mdx) + API routes
   config.ts                 # Site-level constants (SITE_TITLE, SITE_DESCRIPTION)

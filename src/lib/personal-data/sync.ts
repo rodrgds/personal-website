@@ -6,7 +6,7 @@ import {
   type JsonObject,
   type JsonValue,
 } from "../json";
-import { getPersonalDataDirectus, type PersonalDataDirectus } from "./directus";
+import { getStore, type PersonalDataStore } from "./store";
 import type { DataSourceRow, SyncMode, SyncResult, SyncSource } from "./model";
 import { SOURCE_LABELS, SYNC_SOURCES } from "./model";
 import { isMusic, listenKey, oneCopyPerListen } from "./music";
@@ -106,11 +106,11 @@ function requireEnv(name: string): string {
 
 /** Daily counts for the `contributions` table (GitHub, LeetCode). */
 async function writeContributions(
-  directus: PersonalDataDirectus,
+  store: PersonalDataStore,
   source: "github" | "leetcode",
   daily: Map<string, number>,
 ): Promise<number> {
-  const result = await directus.upsertMany(
+  const result = await store.upsertMany(
     "contributions",
     [...daily].map(([date, count]) => ({
       id: `${source}:${date}`,
@@ -200,7 +200,7 @@ const GITHUB_ORGS = [
 ];
 
 async function importGithub(
-  directus: PersonalDataDirectus,
+  store: PersonalDataStore,
   mode: SyncMode,
   source: DataSourceRow,
 ): Promise<ImportResult> {
@@ -432,9 +432,9 @@ async function importGithub(
     }
   }
 
-  const contribWritten = await writeContributions(directus, "github", daily);
-  const repoResult = await directus.upsertMany("github_repos", repoRows);
-  const commitResult = await directus.upsertMany(
+  const contribWritten = await writeContributions(store, "github", daily);
+  const repoResult = await store.upsertMany("github_repos", repoRows);
+  const commitResult = await store.upsertMany(
     "github_commits",
     [...commitRows.values()],
     true,
@@ -444,35 +444,22 @@ async function importGithub(
   // public or owned (e.g. made private or deleted on GitHub).
   if (repoRows.length > 0) {
     const publicNames = new Set(repoRows.map((row) => row.id));
-    const storedRepos = await directus.readAll<JsonObject>("github_repos", {
+    const storedRepos = await store.readAll<JsonObject>("github_repos", {
       fields: ["id"],
     });
     const staleRepos = storedRepos
       .map((row) => asString(row.id))
       .filter((id) => id !== "" && !publicNames.has(id));
     if (staleRepos.length > 0) {
-      const staleCommits = await directus.readAll<JsonObject>(
-        "github_commits",
-        {
-          fields: ["id"],
-          filter: { repo: { _in: staleRepos } },
-        },
-      );
+      const staleCommits = await store.readAll<JsonObject>("github_commits", {
+        fields: ["id"],
+        filter: { repo: { _in: staleRepos } },
+      });
       const staleCommitIds = staleCommits
         .map((row) => asString(row.id))
         .filter(Boolean);
-      for (let i = 0; i < staleCommitIds.length; i += 100) {
-        await directus.request("/items/github_commits", {
-          method: "DELETE",
-          body: JSON.stringify(staleCommitIds.slice(i, i + 100)),
-        });
-      }
-      for (let i = 0; i < staleRepos.length; i += 100) {
-        await directus.request("/items/github_repos", {
-          method: "DELETE",
-          body: JSON.stringify(staleRepos.slice(i, i + 100)),
-        });
-      }
+      await store.deleteMany("github_commits", staleCommitIds);
+      await store.deleteMany("github_repos", staleRepos);
     }
   }
 
@@ -493,7 +480,7 @@ async function importGithub(
 }
 
 async function importLeetcode(
-  directus: PersonalDataDirectus,
+  store: PersonalDataStore,
   mode: SyncMode,
 ): Promise<ImportResult> {
   const response = await requestJson<JsonObject>(LEETCODE_GRAPHQL_ENDPOINT, {
@@ -530,7 +517,7 @@ async function importLeetcode(
     const count = asNumber(rawCount);
     if (count > 0) daily.set(date, count);
   }
-  const written = await writeContributions(directus, "leetcode", daily);
+  const written = await writeContributions(store, "leetcode", daily);
   return {
     source: "leetcode",
     mode,
@@ -589,7 +576,7 @@ function normalizeWorkout(workout: JsonObject): JsonObject & { id: string } {
 }
 
 async function importHevy(
-  directus: PersonalDataDirectus,
+  store: PersonalDataStore,
   mode: SyncMode,
   source: DataSourceRow,
 ): Promise<ImportResult> {
@@ -617,8 +604,8 @@ async function importHevy(
       updated_at: asString(routine.updated_at) || null,
       payload: routine,
     }));
-  const routineResult = await directus.upsertMany("routines", routineRows);
-  const storedRoutineIds = await directus.readAll<{ id: string }>("routines", {
+  const routineResult = await store.upsertMany("routines", routineRows);
+  const storedRoutineIds = await store.readAll<{ id: string }>("routines", {
     fields: ["id"],
   });
   const currentRoutineIds = new Set(routineRows.map((routine) => routine.id));
@@ -626,7 +613,7 @@ async function importHevy(
     (routine) => !currentRoutineIds.has(routine.id),
   );
   for (const staleRoutine of staleRoutines) {
-    await directus.deleteOne("routines", staleRoutine.id);
+    await store.deleteOne("routines", staleRoutine.id);
   }
 
   const exerciseTemplates = await readHevyPages(
@@ -643,11 +630,11 @@ async function importHevy(
       secondary_muscle_groups: asStrings(template.secondary_muscle_groups),
       is_custom: template.is_custom === true,
     }));
-  const exerciseTemplateResult = await directus.upsertMany(
+  const exerciseTemplateResult = await store.upsertMany(
     "exercise_templates",
     exerciseTemplateRows,
   );
-  const storedExerciseTemplateIds = await directus.readAll<{ id: string }>(
+  const storedExerciseTemplateIds = await store.readAll<{ id: string }>(
     "exercise_templates",
     { fields: ["id"] },
   );
@@ -658,7 +645,7 @@ async function importHevy(
     (template) => !currentExerciseTemplateIds.has(template.id),
   );
   for (const staleTemplate of staleExerciseTemplates) {
-    await directus.deleteOne("exercise_templates", staleTemplate.id);
+    await store.deleteOne("exercise_templates", staleTemplate.id);
   }
 
   let workoutRows: Array<JsonObject & { id: string }> = [];
@@ -670,7 +657,7 @@ async function importHevy(
       .filter((workout) => workout.id);
 
     const currentIds = new Set(workoutRows.map((workout) => workout.id));
-    const stored = await directus.readAll<{
+    const stored = await store.readAll<{
       id: string;
       deleted_at: string | null;
     }>("workouts", { fields: ["id", "deleted_at"] });
@@ -704,8 +691,8 @@ async function importHevy(
     }
   }
 
-  const workoutResult = await directus.upsertMany("workouts", workoutRows);
-  const deletedResult = await directus.upsertMany("workouts", deletedRows);
+  const workoutResult = await store.upsertMany("workouts", workoutRows);
+  const deletedResult = await store.upsertMany("workouts", deletedRows);
 
   const written =
     routineResult.created +
@@ -840,7 +827,7 @@ function listenRow(listen: JsonObject): JsonObject & { id: string } {
 }
 
 async function importListenbrainz(
-  directus: PersonalDataDirectus,
+  store: PersonalDataStore,
   mode: SyncMode,
   source: DataSourceRow,
 ): Promise<ImportResult> {
@@ -887,7 +874,7 @@ async function importListenbrainz(
         track: asString(row.track),
       })),
   );
-  const stored = await directus.readAll<JsonObject>("music_scrobbles", {
+  const stored = await store.readAll<JsonObject>("music_scrobbles", {
     fields: ["id", "played_at", "artist", "track"],
     filter: since
       ? { played_at: { _gte: new Date(since * 1_000).toISOString() } }
@@ -911,8 +898,8 @@ async function importListenbrainz(
     const id = storedIds.get(listenKey(row));
     return id === undefined || id === row.id;
   });
-  const written = await directus.fillMany("music_scrobbles", all);
-  const songs = await enrichRecordings(directus, mode);
+  const written = await store.fillMany("music_scrobbles", all);
+  const songs = await enrichRecordings(store, mode);
   return {
     source: "listenbrainz",
     mode,
@@ -1076,15 +1063,15 @@ async function lookupRecording(
  * refresh old lookups.
  */
 async function enrichRecordings(
-  directus: PersonalDataDirectus,
+  store: PersonalDataStore,
   mode: SyncMode,
 ): Promise<number> {
-  const played = await directus.readAll<JsonObject>("music_scrobbles", {
+  const played = await store.readAll<JsonObject>("music_scrobbles", {
     fields: ["recording_mbid", "artist", "track"],
     filter: { recording_mbid: { _nnull: true } },
     limit: 5_000,
   });
-  const known = await directus.readAll<JsonObject>("music_recordings", {
+  const known = await store.readAll<JsonObject>("music_recordings", {
     fields: ["id", "fetched_at"],
     limit: 5_000,
   });
@@ -1140,7 +1127,7 @@ async function enrichRecordings(
         fetched_at: fetchedAt,
       });
     }
-    const result = await directus.upsertMany("music_recordings", rows);
+    const result = await store.upsertMany("music_recordings", rows);
     written += result.created + result.updated;
   }
   return written;
@@ -1252,7 +1239,7 @@ function watchHistoryRow(
 }
 
 async function importWetrakr(
-  directus: PersonalDataDirectus,
+  store: PersonalDataStore,
   mode: SyncMode,
 ): Promise<ImportResult> {
   const apiKey = requireEnv("WETRAKR_CLIENT_ID");
@@ -1280,7 +1267,7 @@ async function importWetrakr(
       .filter(([, plays]) => plays > WETRAKR_BACKFILL_DAY)
       .map(([day]) => day),
   );
-  const historyWrites = await directus.upsertMany(
+  const historyWrites = await store.upsertMany(
     "watch_history",
     history.map(({ day, ...row }) => ({
       ...row,
@@ -1290,7 +1277,7 @@ async function importWetrakr(
   const written =
     historyWrites.created +
     historyWrites.updated +
-    (await enrichTitles(directus, mode));
+    (await enrichTitles(store, mode));
   return {
     source: "wetrakr",
     mode,
@@ -1323,14 +1310,14 @@ const TITLE_REFRESH_DAYS = 180;
  * season). Incremental runs look up what is new; full runs refresh old titles.
  */
 async function enrichTitles(
-  directus: PersonalDataDirectus,
+  store: PersonalDataStore,
   mode: SyncMode,
 ): Promise<number> {
-  const plays = await directus.readAll<JsonObject>("watch_history", {
+  const plays = await store.readAll<JsonObject>("watch_history", {
     fields: ["id", "kind", "title_id", "season", "episode", "runtime_minutes"],
     limit: 5_000,
   });
-  const known = await directus.readAll<JsonObject>("tmdb_titles", {
+  const known = await store.readAll<JsonObject>("tmdb_titles", {
     fields: ["id", "fetched_at", "runtime_minutes"],
     limit: 5_000,
   });
@@ -1385,7 +1372,7 @@ async function enrichTitles(
       fetched_at: new Date().toISOString(),
     });
   }
-  const titleWrites = await directus.upsertMany("tmdb_titles", titles);
+  const titleWrites = await store.upsertMany("tmdb_titles", titles);
 
   // Episode runtimes come one season at a time.
   const seasons = new Map<string, Map<number, number>>();
@@ -1415,7 +1402,7 @@ async function enrichTitles(
     runtime ||= runtimes.get(titleKey) ?? 0;
     if (runtime > 0) updates.push({ id: play.id, runtime_minutes: runtime });
   }
-  await directus.updateMany("watch_history", updates);
+  await store.updateMany("watch_history", updates);
   return titleWrites.created + titleWrites.updated + updates.length;
 }
 
@@ -1439,7 +1426,7 @@ const WEATHER_DAILY = [
 ];
 
 async function importWeather(
-  directus: PersonalDataDirectus,
+  store: PersonalDataStore,
   mode: SyncMode,
 ): Promise<ImportResult> {
   // The archive lags a few days behind; the forecast API covers the gap.
@@ -1500,7 +1487,7 @@ async function importWeather(
   // Today is still a forecast; it is stored once the day is over.
   const today = lisbonDay(new Date().toISOString());
   const finished = [...rows.values()].filter((row) => row.id < today);
-  const result = await directus.upsertMany("weather_days", finished);
+  const result = await store.upsertMany("weather_days", finished);
   return {
     source: "weather",
     mode,
@@ -1520,7 +1507,7 @@ function blueskyPostUrl(uri: string): string {
 }
 
 async function importBluesky(
-  directus: PersonalDataDirectus,
+  store: PersonalDataStore,
   mode: SyncMode,
 ): Promise<ImportResult> {
   const rows: Array<JsonObject & { id: string }> = [];
@@ -1577,7 +1564,7 @@ async function importBluesky(
     cursor = asString(response.cursor);
     if (!cursor) break;
   }
-  const result = await directus.upsertMany("thoughts", rows);
+  const result = await store.upsertMany("thoughts", rows);
   return {
     source: "bluesky",
     mode,
@@ -1590,24 +1577,24 @@ async function importBluesky(
 async function importSource(
   sourceName: SyncSource,
   mode: SyncMode,
-  directus: PersonalDataDirectus,
+  store: PersonalDataStore,
   source: DataSourceRow,
 ): Promise<ImportResult> {
   switch (sourceName) {
     case "github":
-      return importGithub(directus, mode, source);
+      return importGithub(store, mode, source);
     case "hevy":
-      return importHevy(directus, mode, source);
+      return importHevy(store, mode, source);
     case "leetcode":
-      return importLeetcode(directus, mode);
+      return importLeetcode(store, mode);
     case "listenbrainz":
-      return importListenbrainz(directus, mode, source);
+      return importListenbrainz(store, mode, source);
     case "wetrakr":
-      return importWetrakr(directus, mode);
+      return importWetrakr(store, mode);
     case "bluesky":
-      return importBluesky(directus, mode);
+      return importBluesky(store, mode);
     case "weather":
-      return importWeather(directus, mode);
+      return importWeather(store, mode);
   }
 }
 
@@ -1615,17 +1602,14 @@ export async function syncPersonalDataSource(
   sourceName: SyncSource,
   requestedMode: SyncMode = "incremental",
 ): Promise<SyncResult> {
-  const directus = getPersonalDataDirectus();
-  const source = await directus.readOne<DataSourceRow>(
-    "data_sources",
-    sourceName,
-  );
-  if (!source) throw new Error(`Missing Directus source row: ${sourceName}`);
+  const store = getStore();
+  const source = await store.readOne<DataSourceRow>("data_sources", sourceName);
+  if (!source) throw new Error(`Missing data source row: ${sourceName}`);
 
   const mode = !source.cursor ? "full" : requestedMode;
   const runId = randomUUID();
   const startedAt = new Date().toISOString();
-  await directus.createMany("sync_runs", [
+  await store.createMany("sync_runs", [
     {
       id: runId,
       source: sourceName,
@@ -1640,23 +1624,23 @@ export async function syncPersonalDataSource(
       error: null,
     },
   ]);
-  await directus.updateOne("data_sources", sourceName, {
+  await store.updateOne("data_sources", sourceName, {
     status: "running",
     last_synced_at: startedAt,
     last_error: null,
   });
 
   try {
-    const result = await importSource(sourceName, mode, directus, source);
+    const result = await importSource(sourceName, mode, store, source);
     const finishedAt = new Date().toISOString();
-    await directus.updateOne("sync_runs", runId, {
+    await store.updateOne("sync_runs", runId, {
       status: "success",
       finished_at: finishedAt,
       records_seen: result.seen,
       records_written: result.written,
       cursor_after: result.cursor,
     });
-    await directus.updateOne("data_sources", sourceName, {
+    await store.updateOne("data_sources", sourceName, {
       status: "healthy",
       cursor: result.cursor,
       state: result.state ?? source.state,
@@ -1668,12 +1652,12 @@ export async function syncPersonalDataSource(
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     const finishedAt = new Date().toISOString();
-    await directus.updateOne("sync_runs", runId, {
+    await store.updateOne("sync_runs", runId, {
       status: "error",
       finished_at: finishedAt,
       error: message.slice(0, 4_000),
     });
-    await directus.updateOne("data_sources", sourceName, {
+    await store.updateOne("data_sources", sourceName, {
       status: "error",
       last_error: message.slice(0, 4_000),
     });

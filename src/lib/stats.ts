@@ -3,7 +3,7 @@
 // browser, never the tables behind them. The synced data (music, health,
 // training, TV, weather, code) stops at the start of the week, and the charts
 // are worked out once a week, so checking the page often tells nobody what
-// I did today. Directus keeps everything. Add a chart by its example's label
+// I did today. The CMS keeps everything. Add a chart by its example's label
 // in src/lib/db/client/presets.ts, with the size of its tile.
 import { createHash } from "node:crypto";
 import type { SqlValue } from "sql.js";
@@ -448,7 +448,7 @@ let cached: { cut: number; stats: Stats } | undefined;
 let working: { cut: number; stats: Promise<Stats> } | undefined;
 
 /** Bump when the data behind the charts changes in a way the definitions
- * do not show (a clean-up in Directus, a change to the export), so saved
+ * do not show (a clean-up in the CMS, a change to the export), so saved
  * stats are worked out again. */
 const DATA_VERSION = 2;
 
@@ -518,7 +518,7 @@ async function loadStats(cut: number): Promise<Stats> {
 
 /**
  * Runs every chart's query over a copy of the data built for it from
- * Directus (src/lib/db/export.ts cleans and reshapes it), cut at `cut`.
+ * the CMS (src/lib/db/export.ts cleans and reshapes it), cut at `cut`.
  * The copy is thrown away after.
  */
 async function workOut(cut: number): Promise<Stats> {

@@ -4,11 +4,11 @@ import Header from "../components/common/Header.astro";
 import Footer from "../components/common/Footer.astro";
 import { Star } from "lucide-astro";
 import { anchorOf } from "../lib/anchor";
-import { editAttr } from "../lib/edit";
+import { editPath } from "../lib/edit";
 import { imageSrc } from "../lib/cms/media";
 import { getFaves } from "../lib/cms/content";
 
-// The faves from Directus, grouped by kind in this order, each kind in its
+// The faves from Payload, grouped by kind in this order, each kind in its
 // dragged order.
 const KINDS = [
   ["movies", "Movies"],
@@ -29,6 +29,7 @@ const rows = (await getFaves())
   .sort((a, b) => a.order - b.order || a.at - b.at)
   .map(({ fave }) => ({
     id: fave.id,
+    cmsId: fave.cmsId,
     section: sectionOf(fave.kind)[1],
     title: fave.title,
     byline: [fave.creator, fave.year].filter(Boolean).join(", "),
@@ -54,7 +55,7 @@ const sections = [...new Set(rows.map((row) => row.section))].map(
     <BaseHead
       title="Favorites"
       description="Movies, shows, podcasts, books, blogs and other things I like."
-      edit={[["faves", "faves"]]}
+      edit={[["faves", editPath("faves")]]}
     />
   </head>
   <body>
@@ -67,14 +68,14 @@ const sections = [...new Set(rows.map((row) => row.section))].map(
           class="cascade"
           style={`--s: ${index}`}
         >
-          <h2 data-directus-new="faves">
+          <h2 data-edit-new="faves">
             {section.section} <small>{section.rows.length}</small>
           </h2>
           <ul>
             {section.rows.map((item, row) => <li
               class="cascade"
               style={`--r: ${row + 1}`}
-              data-directus={editAttr("faves", item.id)}
+              data-edit={editPath("faves", item.cmsId)}
             >
               {item.image && (
                 <img

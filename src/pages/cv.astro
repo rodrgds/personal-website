@@ -4,13 +4,13 @@ import Footer from "../components/common/Footer.astro";
 import Header from "../components/common/Header.astro";
 import MediaLogo from "../components/common/MediaLogo.astro";
 import { ArrowRight } from "lucide-astro";
-import { editAttr } from "../lib/edit";
+import { editPath, newPath } from "../lib/edit";
 import { cvEnd, getCVRows, monthName, type CVRow } from "../cv/list";
 
 // The page is one query over the public database (src/cv/list.ts), shown
 // two ways: every entry under the year it started, or under its kind (the
 // switch at the top, remembered per browser), newest first either way. The
-// main ones (`featured` in Directus) show; "more" at the bottom adds the
+// main ones (`featured` in Payload) show; "more" at the bottom adds the
 // rest. Ongoing ones end in "present", which src/lib/notes.ts underlines.
 const rows = await getCVRows();
 
@@ -77,8 +77,8 @@ const restCount = rows.filter((row) => !row.featured).length;
       title="CV | Rodrigo Dias"
       description="My work, projects, education, awards, and courses, year by year."
       edit={[
-        ["cv", "cv_entries"],
-        ["entry", "cv_entries/+"],
+        ["cv", editPath("cv-entries")],
+        ["entry", newPath("cv-entries")],
       ]}
     />
     <script is:inline>
@@ -120,7 +120,7 @@ const restCount = rows.filter((row) => !row.featured).length;
             {group.rows.map((row) => <li
               class:list={{ rest: !row.featured }}
               style={`--i: ${row.step}`}
-              data-directus={editAttr("cv_entries", row.id)}
+              data-edit={editPath("cv-entries", row.cmsId)}
               data-edit-gutter
             >
               <a class="row" href={`/cv/${row.id}`}>

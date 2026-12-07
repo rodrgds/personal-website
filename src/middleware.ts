@@ -1,6 +1,6 @@
 import { defineMiddleware } from "astro:middleware";
 
-import { DIRECTUS_PUBLIC_URL } from "./config";
+import { CMS_PUBLIC_URL } from "./config";
 import { keepStatsFresh } from "./lib/stats";
 
 const SECURITY_HEADERS = {
@@ -8,9 +8,9 @@ const SECURITY_HEADERS = {
   "Permissions-Policy": "camera=(), geolocation=(), microphone=()",
   "Referrer-Policy": "strict-origin-when-cross-origin",
   "X-Content-Type-Options": "nosniff",
-  // Only Directus may frame these pages: its live preview and visual
-  // editor show the page beside the form (src/lib/admin.ts).
-  "Content-Security-Policy": `frame-ancestors 'self' ${DIRECTUS_PUBLIC_URL}`,
+  // Only the CMS may frame these pages: Payload's live preview shows the
+  // page beside the form.
+  "Content-Security-Policy": `frame-ancestors 'self' ${CMS_PUBLIC_URL}`,
 } as const;
 
 const EDU_CONTENT_SECURITY_POLICY = [

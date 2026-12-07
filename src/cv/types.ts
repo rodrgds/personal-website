@@ -94,7 +94,10 @@ export interface HonorData {
 }
 
 export interface CVCollectionEntry<T> {
+  /** The slug, as in /cv/<id>. */
   id: string;
+  /** The Payload document id, for edit links. */
+  cmsId: number;
   data: T;
   // Astro leaves it out for entries without a body.
   body?: string;
@@ -117,7 +120,7 @@ export interface CVCollectionsData {
 
 export interface CVEducation {
   slug: string;
-  /** Directus file id of the logo. */
+  /** Payload media id of the logo. */
   logo?: string;
   institution: string;
   degree: string;
@@ -133,7 +136,7 @@ export interface CVEducation {
 
 export interface CVExperience {
   slug: string;
-  /** Directus file id of the logo. */
+  /** Payload media id of the logo. */
   logo?: string;
   company: string;
   role: string;
@@ -149,7 +152,7 @@ export interface CVExperience {
 
 export interface CVProject {
   slug: string;
-  /** Directus file id of the logo. */
+  /** Payload media id of the logo. */
   logo?: string;
   name: string;
   startDate: string;

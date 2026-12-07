@@ -2,10 +2,10 @@
 import { getLogos } from "../../lib/cms/logos";
 import { fileIdOf, mediaUrl } from "../../lib/cms/media";
 
-// A logo from Directus, sized to the line of text it sits in. Takes a file
+// A logo from the media library, sized to the line of text it sits in. Takes a file
 // id or a /media URL (the public database stores URLs).
 export interface Props {
-  id: string | null | undefined;
+  id: string | number | null | undefined;
   /** `eager` for logos that are the content of the page. */
   loading?: "eager" | "lazy";
 }

@@ -3,7 +3,7 @@ import sanitizeHtml from "sanitize-html";
 
 import { rewriteAssetUrls } from "./media";
 
-// Bodies come from Directus, where only Rodrigo writes, so they may carry a
+// Bodies come from the CMS, where only Rodrigo writes, so they may carry a
 // little HTML (a figure, a details block, an embedded video). It still goes
 // through an allowlist so a leaked token cannot inject scripts.
 const markdown = new MarkdownIt({

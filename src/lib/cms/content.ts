@@ -1,31 +1,66 @@
-// Site content edited in Directus: posts, prose pages, faves, uses and
-// socials, read from Directus itself. Reads are cached (see cachedLoader),
-// and an edit shows on the next load: the "Refresh the site" flow calls
-// /api/refresh, which expires them.
+// Site content edited in Payload (the cms/ app): posts, prose pages, faves,
+// uses and socials. Reads are cached (see cachedLoader), and an edit shows on
+// the next load: Payload calls /api/refresh after a save, which expires them.
 
-import { isJsonString, type JsonObject, type JsonValue } from "../json";
-import { getPersonalDataDirectus } from "../personal-data/directus";
+import {
+  isJsonNumber,
+  isJsonObject,
+  isJsonString,
+  type JsonObject,
+  type JsonValue,
+} from "../json";
+import { getStore } from "../personal-data/store";
+import { lexicalToMarkdown, type LexicalState } from "./lexical";
 
 const TTL_MS = 60_000;
 
-/** Directus returns booleans from this database as 0 and 1. */
-export type DirectusBoolean = boolean | number | null;
+/** A relation's id as text. Payload gives the id at depth 0 and the related
+ * document at depth 1. */
+export function relationId(value: JsonValue | undefined): string | null {
+  const id = value !== undefined && isJsonObject(value) ? value.id : value;
+  if (isJsonNumber(id)) return String(id);
+  return isJsonString(id) && id ? id : null;
+}
 
-export function isTrue(value: DirectusBoolean): boolean {
-  return value === true || value === 1;
+/** The texts of a Payload list field (rows of `{ text }`), in order. */
+export function texts(value: JsonValue | undefined): string[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((item) =>
+    isJsonObject(item) && isJsonString(item.text) && item.text.trim()
+      ? [item.text]
+      : [],
+  );
+}
+
+/** Payload stores rich text as a Lexical editor state: a root node. */
+function isLexicalState(value: JsonObject): value is JsonObject & LexicalState {
+  const root = value.root;
+  return root !== undefined && isJsonObject(root) && isJsonString(root.type);
+}
+
+/** A Payload rich text field as the site's Markdown. */
+export function markdownOf(value: JsonValue | undefined): string {
+  if (value === undefined || !isJsonObject(value)) return "";
+  return isLexicalState(value) ? lexicalToMarkdown(value) : "";
+}
+
+/** YYYY-MM-DD of a Payload date. Dates are stored in UTC: the admin picks
+ * noon and the Directus import midnight, so the UTC day is the one chosen. */
+export function dayOf(value: JsonValue | undefined): string {
+  return isJsonString(value) ? value.slice(0, 10) : "";
 }
 
 const expirers = new Set<() => void>();
 
-/** After an edit in Directus (src/pages/api/refresh.ts): the next read of
- * each loader waits for Directus, its last copy still the fallback. */
+/** After an edit in Payload (src/pages/api/refresh.ts): the next read of
+ * each loader waits for Payload, its last copy still the fallback. */
 export function expireContent(): void {
   for (const expire of expirers) expire();
 }
 
 /**
  * A cached loader. A copy over a minute old is served while a new one loads
- * behind it, so visits never wait for Directus once it has a copy. After an
+ * behind it, so visits never wait for Payload once it has a copy. After an
  * edit the next read waits for a copy read after the edit, so a reload after
  * saving shows the change. A failed read keeps serving the last good copy.
  */
@@ -71,54 +106,66 @@ export function cachedLoader<T>(
   };
 }
 
-async function readCollection<T extends JsonObject>(
+/** Every document of a collection. Rich text needs depth 1, so its links and
+ * uploads come filled in; relations are read with relationId() either way. */
+function readCollection<T extends JsonObject>(
   collection: string,
-  options: { sort?: string[]; filter?: JsonObject } = {},
+  options: { sort?: string[]; filter?: JsonObject; depth?: number } = {},
 ): Promise<T[]> {
-  return getPersonalDataDirectus().readAll<T>(collection, {
-    fields: ["*"],
+  return getStore().readAll<T>(collection, {
     sort: options.sort,
     filter: options.filter,
+    depth: options.depth ?? 0,
     limit: 500,
   });
 }
 
-function strings(value: JsonValue): string[] {
+function strings(value: JsonValue | undefined): string[] {
   return Array.isArray(value) ? value.filter(isJsonString) : [];
+}
+
+/** Ids by their Payload id, to turn a relation back into a slug. */
+function slugsById(rows: Array<{ id: number; slug: string }>) {
+  return new Map(rows.map((row) => [String(row.id), row.slug]));
 }
 
 // --------------------------------------------------------------------------
 // Posts
 
 export interface Post {
+  /** The slug, as in /posts/<id>. */
   id: string;
+  /** The Payload document id, for edit links. */
+  cmsId: number;
   status: "draft" | "published" | "unlisted";
   title: string;
   description: string;
   publishedAt: string;
   updatedAt: string | null;
   tags: string[];
+  /** Payload media id of the cover. */
   coverImage: string | null;
   katex: boolean;
   body: string;
 }
 
-interface PostRow extends JsonObject {
-  id: string;
-  status: string;
+interface PostDoc extends JsonObject {
+  id: number;
+  slug: string;
   title: string;
-  description: string;
-  published_at: string;
-  date_updated: string | null;
+  description: string | null;
+  publishedAt: string | null;
+  updatedAt: string | null;
+  unlisted: boolean | null;
   tags: string[] | null;
-  cover_image: string | null;
-  katex: DirectusBoolean;
-  body: string;
+  coverImage: JsonValue;
+  katex: boolean | null;
+  body: JsonValue;
 }
 
 /**
- * The day a post was last saved in Directus (its automatic `date_updated`),
- * or null when that is not after the day it was published.
+ * The day a post was last saved (Payload's automatic `updatedAt`), or null
+ * when that is not after the day it was published.
  */
 export function updatedDay(
   publishedAt: string,
@@ -129,30 +176,31 @@ export function updatedDay(
   return day > publishedAt.slice(0, 10) ? day : null;
 }
 
-function toPost(row: PostRow): Post {
+function toPost(doc: PostDoc): Post {
+  const publishedAt = dayOf(doc.publishedAt);
   return {
-    id: row.id,
-    status:
-      row.status === "published" || row.status === "unlisted"
-        ? row.status
-        : "draft",
-    title: row.title,
-    description: row.description ?? "",
-    publishedAt: String(row.published_at ?? "").slice(0, 10),
-    updatedAt: updatedDay(String(row.published_at ?? ""), row.date_updated),
-    tags: strings(row.tags),
-    coverImage: row.cover_image,
-    katex: isTrue(row.katex),
-    body: row.body ?? "",
+    id: doc.slug,
+    cmsId: doc.id,
+    status: doc.unlisted === true ? "unlisted" : "published",
+    title: doc.title,
+    description: doc.description ?? "",
+    publishedAt,
+    updatedAt: updatedDay(publishedAt, doc.updatedAt),
+    tags: strings(doc.tags),
+    coverImage: relationId(doc.coverImage),
+    katex: doc.katex === true,
+    body: markdownOf(doc.body),
   };
 }
 
-/** Published and unlisted posts, newest first. Drafts never leave Directus. */
+/** Published posts, unlisted ones included, newest first. Drafts never
+ * leave Payload. */
 const getVisiblePosts = cachedLoader("posts", async () =>
   (
-    await readCollection<PostRow>("posts", {
-      sort: ["-published_at"],
-      filter: { status: { _in: ["published", "unlisted"] } },
+    await readCollection<PostDoc>("posts", {
+      sort: ["-publishedAt"],
+      filter: { _status: { _eq: "published" } },
+      depth: 1,
     })
   ).map(toPost),
 );
@@ -178,74 +226,87 @@ export async function getPost(id: string): Promise<Post | undefined> {
 // Pages
 
 export interface Page {
+  /** The slug, such as `about`. */
   id: string;
+  cmsId: number;
   title: string;
   description: string;
+  /** Payload media id of the picture above the text. */
   image: string | null;
   imageAlt: string;
   imageCaption: string;
   body: string;
 }
 
-interface PageRow extends JsonObject {
-  id: string;
+interface PageDoc extends JsonObject {
+  id: number;
+  slug: string;
   title: string;
   description: string | null;
-  image: string | null;
-  image_alt: string | null;
-  image_caption: string | null;
-  body: string;
+  image: JsonValue;
+  imageAlt: string | null;
+  imageCaption: string | null;
+  body: JsonValue;
 }
 
-const loadPages = cachedLoader("pages", () => readCollection<PageRow>("pages"));
+/** Every published page. */
+export const getPages = cachedLoader("pages", async () =>
+  (
+    await readCollection<PageDoc>("pages", {
+      filter: { _status: { _eq: "published" } },
+      depth: 1,
+    })
+  ).map((doc): Page => ({
+    id: doc.slug,
+    cmsId: doc.id,
+    title: doc.title,
+    description: doc.description ?? "",
+    image: relationId(doc.image),
+    imageAlt: doc.imageAlt ?? "",
+    imageCaption: doc.imageCaption ?? "",
+    body: markdownOf(doc.body),
+  })),
+);
 
 export async function getPage(id: string): Promise<Page | undefined> {
-  const pages = await loadPages();
-  const row = pages.find((page) => page.id === id);
-  return row
-    ? {
-        id: row.id,
-        title: row.title,
-        description: row.description ?? "",
-        image: row.image,
-        imageAlt: row.image_alt ?? "",
-        imageCaption: row.image_caption ?? "",
-        body: row.body ?? "",
-      }
-    : undefined;
+  return (await getPages()).find((page) => page.id === id);
 }
 
 // --------------------------------------------------------------------------
 // Socials
 
 export interface SocialAccount {
+  /** The slug. */
   id: string;
+  cmsId: number;
   label: string;
   handle: string;
   url: string;
-  /** Directus file id of the logo. */
+  /** Payload media id of the logo. */
   logo: string | null;
   primary: boolean;
 }
 
-interface SocialRow extends JsonObject {
-  id: string;
+interface SocialDoc extends JsonObject {
+  id: number;
+  slug: string;
   label: string;
   handle: string;
   url: string;
-  logo: string | null;
-  primary: DirectusBoolean;
+  logo: JsonValue;
+  primary: boolean | null;
 }
 
 export const getSocials = cachedLoader("socials", async () =>
-  (await readCollection<SocialRow>("socials", { sort: ["sort"] })).map(
-    (row): SocialAccount => ({
-      id: row.id,
-      label: row.label,
-      handle: row.handle,
-      url: row.url,
-      logo: row.logo,
-      primary: isTrue(row.primary),
+  (await readCollection<SocialDoc>("socials", { sort: ["_order"] })).map(
+    (doc): SocialAccount => ({
+      id: doc.slug,
+      cmsId: doc.id,
+      label: doc.label,
+      handle: doc.handle,
+      url: doc.url,
+      logo: relationId(doc.logo),
+      primary: doc.primary === true,
     }),
   ),
 );
@@ -254,79 +315,86 @@ export const getSocials = cachedLoader("socials", async () =>
 // Uses
 
 export interface UsesItem {
+  /** The slug. */
   id: string;
+  cmsId: number;
   name: string;
-  /** The item this sits under; null for a top-level one. */
+  /** The slug of the item this sits under; null for a top-level one. */
   parent: string | null;
   /** Set on top-level items; children take their parent's. */
   section: string | null;
   subsection: string | null;
   url: string | null;
   description: string | null;
-  /** Directus file id of the logo. */
+  /** Payload media id of the logo. */
   logo: string | null;
   referral: boolean;
 }
 
-interface UsesRow extends JsonObject {
-  id: string;
+interface UsesDoc extends JsonObject {
+  id: number;
+  slug: string;
   name: string;
-  parent: string | null;
+  parent: JsonValue;
   section: string | null;
   subsection: string | null;
   url: string | null;
   description: string | null;
-  logo: string | null;
-  referral: DirectusBoolean;
+  logo: JsonValue;
+  referral: boolean | null;
+  hidden: boolean | null;
 }
 
 /** Every item not hidden, in their dragged order. */
-export const getUses = cachedLoader("uses", async () =>
-  (
-    await readCollection<UsesRow>("uses", {
-      sort: ["sort", "name"],
-      filter: { hidden: { _neq: true } },
-    })
-  ).map((row): UsesItem => ({
-    id: row.id,
-    name: row.name,
-    parent: row.parent,
-    section: row.section,
-    subsection: row.subsection,
-    url: row.url,
-    description: row.description,
-    logo: row.logo,
-    referral: isTrue(row.referral),
-  })),
-);
+export const getUses = cachedLoader("uses", async () => {
+  // Hidden items are read too, so a parent always resolves to its slug.
+  const docs = await readCollection<UsesDoc>("uses", { sort: ["_order"] });
+  const slugs = slugsById(docs);
+  return docs
+    .filter((doc) => doc.hidden !== true)
+    .map((doc): UsesItem => ({
+      id: doc.slug,
+      cmsId: doc.id,
+      name: doc.name,
+      parent: slugs.get(relationId(doc.parent) ?? "") ?? null,
+      section: doc.section,
+      subsection: doc.subsection,
+      url: doc.url,
+      description: doc.description,
+      logo: relationId(doc.logo),
+      referral: doc.referral === true,
+    }));
+});
 
 // --------------------------------------------------------------------------
 // Faves
 
 export interface Fave {
+  /** The slug. */
   id: string;
+  cmsId: number;
   kind: string;
   title: string;
   creator: string | null;
   year: string | null;
   rating: number;
   url: string | null;
-  /** A Directus file id, or an old outside link. */
+  /** Payload media id of the poster or cover. */
   image: string | null;
   icon: string | null;
   comment: string | null;
 }
 
-interface FaveRow extends JsonObject {
-  id: string;
+interface FaveDoc extends JsonObject {
+  id: number;
+  slug: string;
   kind: string;
   title: string;
   creator: string | null;
-  year: string | number | null;
+  year: string | null;
   rating: number | null;
   url: string | null;
-  image: string | null;
-  image_url: string | null;
+  image: JsonValue;
   icon: string | null;
   comment: string | null;
 }
@@ -334,20 +402,21 @@ interface FaveRow extends JsonObject {
 /** Every fave not hidden, in their dragged order. */
 export const getFaves = cachedLoader("faves", async () =>
   (
-    await readCollection<FaveRow>("faves", {
-      sort: ["sort", "title"],
+    await readCollection<FaveDoc>("faves", {
+      sort: ["_order"],
       filter: { hidden: { _neq: true } },
     })
-  ).map((row): Fave => ({
-    id: row.id,
-    kind: row.kind,
-    title: row.title,
-    creator: row.creator,
-    year: row.year === null ? null : String(row.year),
-    rating: Math.min(5, Math.max(0, Number(row.rating) || 0)),
-    url: row.url,
-    image: row.image ?? row.image_url,
-    icon: row.icon,
-    comment: row.comment,
+  ).map((doc): Fave => ({
+    id: doc.slug,
+    cmsId: doc.id,
+    kind: doc.kind,
+    title: doc.title,
+    creator: doc.creator,
+    year: doc.year,
+    rating: Math.min(5, Math.max(0, Number(doc.rating) || 0)),
+    url: doc.url,
+    image: relationId(doc.image),
+    icon: doc.icon,
+    comment: doc.comment,
   })),
 );

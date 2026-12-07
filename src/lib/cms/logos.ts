@@ -1,25 +1,24 @@
-import type { JsonObject } from "../json";
-import { isJsonString } from "../json";
-import { getPersonalDataDirectus } from "../personal-data/directus";
-import { cachedLoader } from "./content";
+import type { JsonObject, JsonValue } from "../json";
+import { getStore } from "../personal-data/store";
+import { cachedLoader, relationId } from "./content";
 import { assetPath, warmAssets } from "./media-cache";
 
-// Logos are the Directus files in the `Logos` folder. A tag says how a logo
-// keeps its contrast: `white` logos turn black on a light page, `black`
-// logos turn white on a dark one, `monochrome` ones follow the text colour.
-// A logo with a `dark_variant` file swaps to it on a dark page and needs no
-// tone class. They are served 64px wide as WebP (SVGs come back as they
+// Logos are the Payload media in the `Logos` folder. Their `contrast` says
+// how a logo stays readable: `white` logos turn black on a light page,
+// `black` logos turn white on a dark one, `monochrome` ones follow the text
+// colour. A logo with a `darkVariant` swaps to it on a dark page and needs
+// no tone class. They are served 64px wide as WebP (SVGs come back as they
 // are).
 
-interface FileRow extends JsonObject {
-  id: string;
-  tags: string[] | null;
-  dark_variant: string | null;
+interface MediaDoc extends JsonObject {
+  id: number;
+  contrast: string | null;
+  darkVariant: JsonValue;
 }
 
 export interface Logo {
   classes: string;
-  /** File id of the version for a dark page, when the logo has one. */
+  /** Media id of the version for a dark page, when the logo has one. */
   dark?: string;
 }
 
@@ -29,37 +28,33 @@ const TONES = new Map([
   ["monochrome", "logo-exact-monochrome"],
 ]);
 
-/** Every logo file by id: its class names and dark variant. */
+/** Every logo by media id: its class names and dark variant. */
 export const getLogos = cachedLoader(
   "logos",
   async (): Promise<Map<string, Logo>> => {
-    const files = await getPersonalDataDirectus().request<FileRow[]>("/files", {
-      query: {
-        fields: "id,tags,dark_variant",
-        filter: { folder: { name: { _eq: "Logos" } } },
-        limit: -1,
-      },
-      retries: 1,
+    const files = await getStore().readAll<MediaDoc>("media", {
+      fields: ["contrast", "darkVariant"],
+      filter: { "folder.name": { _eq: "Logos" } },
     });
+    const logos = files.map((file) => ({
+      id: String(file.id),
+      contrast: file.contrast,
+      dark: relationId(file.darkVariant),
+    }));
     // Fetch every logo into the /media cache now, so the first visit after a
     // restart does not wait on a request per logo.
     warmAssets(
-      (files ?? []).flatMap((file) =>
-        [file.id, file.dark_variant].flatMap((id) =>
+      logos.flatMap((logo) =>
+        [logo.id, logo.dark].flatMap((id) =>
           id ? assetPath(id, 64, "webp") : [],
         ),
       ),
     );
     return new Map(
-      (files ?? []).map((file): [string, Logo] => {
-        if (file.dark_variant) {
-          return [file.id, { classes: "logo", dark: file.dark_variant }];
-        }
-        const tags = Array.isArray(file.tags)
-          ? file.tags.filter(isJsonString)
-          : [];
-        const tone = tags.flatMap((tag) => TONES.get(tag) ?? []);
-        return [file.id, { classes: ["logo", ...tone].join(" ") }];
+      logos.map((logo): [string, Logo] => {
+        if (logo.dark) return [logo.id, { classes: "logo", dark: logo.dark }];
+        const tone = TONES.get(logo.contrast ?? "");
+        return [logo.id, { classes: tone ? `logo ${tone}` : "logo" }];
       }),
     );
   },
@@ -84,7 +79,7 @@ export function markLogos(html: string, logos: Map<string, Logo>): string {
     /<img\b[^>]*>(<a\b[^>]*>[^<]*<\/a>)?/g,
     (match: string, link: string | undefined) => {
       const tag = link ? match.slice(0, -link.length) : match;
-      const src = /\ssrc="\/media\/([0-9a-f-]{36})([^"]*)"/.exec(tag);
+      const src = /\ssrc="\/media\/(\d+)([^"]*)"/.exec(tag);
       const logo = src ? logos.get(src[1] ?? "") : undefined;
       if (!src || !logo) return match;
       const sized = src[2]

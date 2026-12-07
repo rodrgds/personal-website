@@ -35,7 +35,6 @@
     "@codemirror/lint": "^6.9.8",
     "@codemirror/state": "^6.7.6",
     "@codemirror/view": "^6.44.2",
-    "@directus/visual-editing": "2.1.0",
     "@lezer/highlight": "^1.2.5",
     "@rehype-pretty/transformers": "^0.13.2",
     "astro": "7.4.1",

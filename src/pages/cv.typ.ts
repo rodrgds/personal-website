@@ -3,7 +3,7 @@ import { getCVCollectionsData, resolveCVProfile } from "../cv/data";
 import { cvProfiles } from "../cv/profiles";
 import { generateTypst } from "../cv/typst";
 
-// Rendered on request from Directus, so a CV edit shows without a deploy.
+// Rendered on request from Payload, so a CV edit shows without a deploy.
 
 export const GET: APIRoute = async () => {
   const profile = cvProfiles.default;

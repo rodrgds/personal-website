@@ -1,6 +1,6 @@
 // Files that outlive a restart. Every deploy restarts the server, and
 // without these the first visit after one waited for the public database to
-// be built from Directus and every stat to be worked out again (about 10s).
+// be built from the CMS and every stat to be worked out again (about 10s).
 // systemd gives the service its cache directory as $CACHE_DIRECTORY; other
 // runs use one under the system temp directory.
 import {

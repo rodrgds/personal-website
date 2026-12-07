@@ -1,21 +1,21 @@
-import type { JsonObject } from "../json";
-import { getPersonalDataDirectus } from "../personal-data/directus";
-import { cachedLoader } from "./content";
+import type { JsonObject, JsonValue } from "../json";
+import { getStore } from "../personal-data/store";
+import { cachedLoader, markdownOf, relationId } from "./content";
 import { getLogos, markLogos } from "./logos";
 import { renderMarkdown } from "./markdown";
 import { mediaUrl } from "./media";
 
-interface HomepageRecord extends JsonObject {
+interface HomepageDoc extends JsonObject {
   title: string | null;
-  image: string | null;
-  image_alt: string | null;
-  bio_markdown: string | null;
-  writings_heading: string | null;
+  image: JsonValue;
+  imageAlt: string | null;
+  bio: JsonValue;
+  writingsHeading: string | null;
 }
 
 export interface HomepageContent {
   title: string;
-  /** The photo's Directus file id; the favicon is cut from it. */
+  /** The photo's Payload media id; the favicon is cut from it. */
   imageId?: string;
   imageSrc?: string;
   /** The photo at 1x, 2x and 3x of its 160px, as WebP. */
@@ -25,38 +25,32 @@ export interface HomepageContent {
   writingsHeading: string;
 }
 
-/** The home page's name, photo and list, from the `homepage` singleton. */
+/** The home page's name, photo and list, from the `homepage` global. */
 export const getHomepageContent = cachedLoader(
   "homepage",
   async (): Promise<HomepageContent> => {
-    const record = await getPersonalDataDirectus().request<HomepageRecord>(
-      "/items/homepage",
-      {
-        query: {
-          fields: "title,image,image_alt,bio_markdown,writings_heading",
-        },
-        retries: 1,
-      },
-    );
-    const title = record?.title?.trim() || "Rodrigo Dias";
+    // Depth 1 fills in the bio's links and uploads.
+    const record = await getStore().readGlobal<HomepageDoc>("homepage", 1);
+    const title = record.title?.trim() || "Rodrigo Dias";
+    const image = relationId(record.image);
     return {
       title,
-      imageId: record?.image ?? undefined,
-      imageSrc: mediaUrl(record?.image, { width: 320, format: "webp" }),
-      imageSrcset: record?.image
+      imageId: image ?? undefined,
+      imageSrc: mediaUrl(image, { width: 320, format: "webp" }),
+      imageSrcset: image
         ? [160, 320, 480]
             .map(
               (width) =>
-                `${mediaUrl(record.image, { width, format: "webp" })} ${width}w`,
+                `${mediaUrl(image, { width, format: "webp" })} ${width}w`,
             )
             .join(", ")
         : undefined,
-      imageAlt: record?.image_alt?.trim() || title,
+      imageAlt: record.imageAlt?.trim() || title,
       bioHtml: markLogos(
-        renderMarkdown(record?.bio_markdown),
+        renderMarkdown(markdownOf(record.bio)),
         await getLogos(),
       ),
-      writingsHeading: record?.writings_heading?.trim() || "Writings",
+      writingsHeading: record.writingsHeading?.trim() || "Writings",
     };
   },
 );

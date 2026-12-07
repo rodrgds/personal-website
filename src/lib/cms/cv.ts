@@ -1,6 +1,6 @@
-// CV entries live in one Directus collection, `cv_entries`, with a `kind`
-// per row. This maps each row back to the per-kind shapes the CV code (the
-// timeline, entry pages, the Typst PDF) already understands.
+// CV entries live in one Payload collection, `cv-entries`, with a `kind`
+// per document. This maps each one back to the per-kind shapes the CV code
+// (the timeline, entry pages, the Typst PDF) already understands.
 
 import type {
   CertificationData,
@@ -12,8 +12,8 @@ import type {
   ProjectData,
 } from "../../cv/types";
 import { isJsonString, type JsonObject, type JsonValue } from "../json";
-import { getPersonalDataDirectus } from "../personal-data/directus";
-import { cachedLoader, isTrue, type DirectusBoolean } from "./content";
+import { getStore } from "../personal-data/store";
+import { cachedLoader, markdownOf, relationId, texts } from "./content";
 
 export const CV_KINDS = [
   "experience",
@@ -25,8 +25,12 @@ export const CV_KINDS = [
 
 export type CVKind = (typeof CV_KINDS)[number];
 
-export interface CVEntryRow extends JsonObject {
+/** A CV entry as the site reads it: relations as ids, lists as strings. */
+export interface CVEntryRow {
+  /** The slug, as in /cv/<id>. */
   id: string;
+  /** The Payload document id, for edit links. */
+  cmsId: number;
   kind: string;
   name: string;
   short: string | null;
@@ -35,29 +39,114 @@ export interface CVEntryRow extends JsonObject {
   role: string | null;
   area: string | null;
   org: string | null;
-  org_short: string | null;
-  employment_type: string | null;
+  orgShort: string | null;
+  employmentType: string | null;
   category: string | null;
   status: string | null;
   location: string | null;
-  start_date: string;
-  end_date: string | null;
+  /** YYYY-MM. */
+  startDate: string;
+  /** YYYY-MM; null while it is still going. */
+  endDate: string | null;
   grade: string | null;
-  grade_note: string | null;
+  gradeNote: string | null;
   association: string | null;
   url: string | null;
   repo: string | null;
-  demo_video: string | null;
+  demoVideo: string | null;
+  /** Payload media ids. */
   logo: string | null;
-  logo_size: number | null;
+  logoSize: number | null;
   image: string | null;
   cover: string | null;
-  featured: DirectusBoolean;
+  featured: boolean;
+  tags: string[];
+  bullets: string[];
+  activities: string[];
+  /** Slugs of the related entries. */
+  related: string[];
+  /** Markdown; empty when the entry has no body. */
+  body: string;
+}
+
+interface CVEntryDoc extends JsonObject {
+  id: number;
+  slug: string;
+  kind: string;
+  name: string;
+  short: string | null;
+  tagline: string | null;
+  blurb: string | null;
+  role: string | null;
+  area: string | null;
+  org: string | null;
+  orgShort: string | null;
+  employmentType: string | null;
+  category: string | null;
+  status: string | null;
+  location: string | null;
+  startDate: string | null;
+  endDate: string | null;
+  grade: string | null;
+  gradeNote: string | null;
+  association: string | null;
+  url: string | null;
+  repo: string | null;
+  demoVideo: string | null;
+  logo: JsonValue;
+  logoSize: number | null;
+  image: JsonValue;
+  cover: JsonValue;
+  featured: boolean | null;
+  hidden: boolean | null;
   tags: string[] | null;
-  bullets: string[] | null;
-  activities: string[] | null;
-  related: string[] | null;
-  body: string | null;
+  bullets: JsonValue;
+  activities: JsonValue;
+  related: JsonValue;
+  body: JsonValue;
+}
+
+/** YYYY-MM of a Payload date (stored in UTC at midnight or noon). */
+const monthOf = (value: string | null): string | null =>
+  value ? value.slice(0, 7) : null;
+
+function toRow(doc: CVEntryDoc, slugs: Map<string, string>): CVEntryRow {
+  const related = Array.isArray(doc.related) ? doc.related : [];
+  return {
+    id: doc.slug,
+    cmsId: doc.id,
+    kind: doc.kind,
+    name: doc.name,
+    short: doc.short,
+    tagline: doc.tagline,
+    blurb: doc.blurb,
+    role: doc.role,
+    area: doc.area,
+    org: doc.org,
+    orgShort: doc.orgShort,
+    employmentType: doc.employmentType,
+    category: doc.category,
+    status: doc.status,
+    location: doc.location,
+    startDate: monthOf(doc.startDate) ?? "",
+    endDate: monthOf(doc.endDate),
+    grade: doc.grade,
+    gradeNote: doc.gradeNote,
+    association: doc.association,
+    url: doc.url,
+    repo: doc.repo,
+    demoVideo: doc.demoVideo,
+    logo: relationId(doc.logo),
+    logoSize: doc.logoSize,
+    image: relationId(doc.image),
+    cover: relationId(doc.cover),
+    featured: doc.featured === true,
+    tags: Array.isArray(doc.tags) ? doc.tags.filter(isJsonString) : [],
+    bullets: texts(doc.bullets),
+    activities: texts(doc.activities),
+    related: related.flatMap((item) => slugs.get(relationId(item) ?? "") ?? []),
+    body: markdownOf(doc.body),
+  };
 }
 
 export interface CVEntriesByKind {
@@ -71,11 +160,8 @@ export interface CVEntriesByKind {
 const opt = (value: string | null | undefined): string | undefined =>
   value?.trim() ? value : undefined;
 
-const list = (value: string[] | null | undefined): string[] =>
-  Array.isArray(value) ? value.filter(isJsonString) : [];
-
-const optList = (value: string[] | null | undefined): string[] | undefined =>
-  list(value).length > 0 ? list(value) : undefined;
+const optList = (value: string[]): string[] | undefined =>
+  value.length > 0 ? value : undefined;
 
 const EMPLOYMENT = [
   "full-time",
@@ -100,7 +186,7 @@ function common(row: CVEntryRow) {
     short: opt(row.short),
     logo: opt(row.logo),
     image: opt(row.image),
-    tags: list(row.tags),
+    tags: row.tags,
     bullets: optList(row.bullets),
     related: optList(row.related),
   };
@@ -115,44 +201,46 @@ function groupCVRows(rows: CVEntryRow[]): CVEntriesByKind {
     honors: [],
   };
   for (const row of rows) {
-    const body = row.body ?? undefined;
+    const body = row.body || undefined;
     const base = common(row);
     switch (row.kind) {
       case "experience":
         grouped.experience.push({
           id: row.id,
+          cmsId: row.cmsId,
           body,
           data: {
             ...base,
             company: row.name,
             role: row.role ?? "",
-            orgShort: opt(row.org_short),
-            type: oneOf(EMPLOYMENT, row.employment_type, "full-time"),
+            orgShort: opt(row.orgShort),
+            type: oneOf(EMPLOYMENT, row.employmentType, "full-time"),
             location: row.location ?? "",
-            startDate: row.start_date,
-            endDate: opt(row.end_date),
+            startDate: row.startDate,
+            endDate: opt(row.endDate),
             url: opt(row.url),
-            featured: isTrue(row.featured),
+            featured: row.featured,
           },
         });
         break;
       case "project":
         grouped.projects.push({
           id: row.id,
+          cmsId: row.cmsId,
           body,
           data: {
             ...base,
             name: row.name,
             tagline: opt(row.tagline),
             cover: opt(row.cover),
-            startDate: row.start_date,
-            endDate: opt(row.end_date),
+            startDate: row.startDate,
+            endDate: opt(row.endDate),
             url: opt(row.url),
             repo: opt(row.repo),
-            demoVideo: opt(row.demo_video),
-            logoSize: row.logo_size ?? undefined,
+            demoVideo: opt(row.demoVideo),
+            logoSize: row.logoSize ?? undefined,
             category: row.category === "university" ? "university" : "personal",
-            featured: isTrue(row.featured),
+            featured: row.featured,
             status: oneOf(STATUS, row.status, "active"),
             cvRole: opt(row.role),
           },
@@ -161,6 +249,7 @@ function groupCVRows(rows: CVEntryRow[]): CVEntriesByKind {
       case "education":
         grouped.education.push({
           id: row.id,
+          cmsId: row.cmsId,
           body,
           data: {
             ...base,
@@ -168,26 +257,27 @@ function groupCVRows(rows: CVEntryRow[]): CVEntriesByKind {
             degree: row.role ?? "",
             area: row.area ?? "",
             location: row.location ?? "",
-            startDate: row.start_date,
-            endDate: opt(row.end_date),
+            startDate: row.startDate,
+            endDate: opt(row.endDate),
             grade: opt(row.grade),
-            gradeNote: opt(row.grade_note),
+            gradeNote: opt(row.gradeNote),
             url: opt(row.url),
-            activities: list(row.activities),
+            activities: row.activities,
           },
         });
         break;
       case "certification":
         grouped.certifications.push({
           id: row.id,
+          cmsId: row.cmsId,
           body,
           data: {
             ...base,
             name: row.name,
             issuer: row.org ?? "",
-            orgShort: opt(row.org_short),
-            issueDate: row.start_date,
-            expiryDate: opt(row.end_date),
+            orgShort: opt(row.orgShort),
+            issueDate: row.startDate,
+            expiryDate: opt(row.endDate),
             credentialUrl: opt(row.url),
           },
         });
@@ -195,13 +285,14 @@ function groupCVRows(rows: CVEntryRow[]): CVEntriesByKind {
       case "honor":
         grouped.honors.push({
           id: row.id,
+          cmsId: row.cmsId,
           body,
           data: {
             ...base,
             title: row.name,
             issuer: row.org ?? "",
-            orgShort: opt(row.org_short),
-            date: row.start_date,
+            orgShort: opt(row.orgShort),
+            date: row.startDate,
             association: opt(row.association),
             url: opt(row.url),
           },
@@ -212,34 +303,38 @@ function groupCVRows(rows: CVEntryRow[]): CVEntriesByKind {
   return grouped;
 }
 
-/** Every CV entry not hidden, as Directus has it. */
-export const getCVEntryRows = cachedLoader("cv_entries", () =>
-  getPersonalDataDirectus().readAll<CVEntryRow>("cv_entries", {
-    fields: ["*"],
-    filter: { hidden: { _neq: true } },
+/** Every CV entry not hidden. Hidden ones are read too, so a relation to
+ * one still resolves to its slug, as it did when relations were slugs. */
+export const getCVEntryRows = cachedLoader("cv_entries", async () => {
+  const docs = await getStore().readAll<CVEntryDoc>("cv-entries", {
+    depth: 1,
     limit: 500,
-  }),
-);
+  });
+  const slugs = new Map(docs.map((doc) => [String(doc.id), doc.slug]));
+  return docs
+    .filter((doc) => doc.hidden !== true)
+    .map((doc) => toRow(doc, slugs));
+});
 
-interface CVSkillRow extends JsonObject {
+interface CVSkillDoc extends JsonObject {
   label: string | null;
   items: JsonValue;
 }
 
-/** The CV's Skills lines, from `cv_skills` in their dragged order. */
+/** The CV's Skills lines, from `cv-skills` in their dragged order. */
 export const getCVSkills = cachedLoader(
   "cv_skills",
   async (): Promise<CVSkillGroup[]> =>
     (
-      await getPersonalDataDirectus().readAll<CVSkillRow>("cv_skills", {
+      await getStore().readAll<CVSkillDoc>("cv-skills", {
         fields: ["label", "items"],
-        sort: ["sort"],
+        sort: ["_order"],
         limit: 100,
       })
     )
-      .map((row) => ({
-        label: row.label?.trim() ?? "",
-        items: Array.isArray(row.items) ? row.items.filter(isJsonString) : [],
+      .map((doc) => ({
+        label: doc.label?.trim() ?? "",
+        items: texts(doc.items),
       }))
       .filter((group) => group.label && group.items.length > 0),
 );

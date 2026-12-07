@@ -1,8 +1,7 @@
-// The /cv list: one row per entry, read from Directus. /cv shows them
+// The /cv list: one row per entry, read from Payload. /cv shows them
 // newest first under the year each started, and each entry page links to
 // the ones before and after it in that order.
 import { getCVEntryRows, type CVEntryRow } from "../lib/cms/cv";
-import { isTrue } from "../lib/cms/content";
 
 const KIND_NAMES = new Map([
   ["experience", "Work"],
@@ -31,11 +30,12 @@ function toRow(row: CVEntryRow): CVRow {
   return {
     kind,
     id: row.id,
+    cmsId: row.cmsId,
     title: (row.kind === "experience" ? row.role : row.name) ?? "",
     subtitle: subtitle || null,
-    startDate: (row.start_date ?? "").slice(0, 7),
-    endDate: oneDate ? null : (row.end_date ?? "now").slice(0, 7),
-    featured: isTrue(row.featured),
+    startDate: row.startDate,
+    endDate: oneDate ? null : (row.endDate ?? "now"),
+    featured: row.featured,
     logo: row.logo,
   };
 }
@@ -43,7 +43,10 @@ function toRow(row: CVEntryRow): CVRow {
 export interface CVRow {
   /** Work, Project, University project, Education, Award or Course. */
   kind: string;
+  /** The slug, as in /cv/<id>. */
   id: string;
+  /** The Payload document id, for edit links. */
+  cmsId: number;
   title: string;
   subtitle: string | null;
   /** YYYY-MM. */
@@ -51,6 +54,7 @@ export interface CVRow {
   /** YYYY-MM, "now" for one still going, null for a single date. */
   endDate: string | null;
   featured: boolean;
+  /** Payload media id of the logo. */
   logo: string | null;
 }
 
@@ -58,7 +62,7 @@ export interface CVRow {
 export async function getCVRows(): Promise<CVRow[]> {
   const order = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
   return (await getCVEntryRows())
-    .map((entry) => ({ start: entry.start_date ?? "", row: toRow(entry) }))
+    .map((entry) => ({ start: entry.startDate, row: toRow(entry) }))
     .sort((a, b) => order(b.start, a.start) || order(a.row.title, b.row.title))
     .map(({ row }) => row);
 }

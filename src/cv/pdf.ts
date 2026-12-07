@@ -7,7 +7,7 @@ import { getLogos } from "../lib/cms/logos";
 import { fileIdOf } from "../lib/cms/media";
 import { load } from "../lib/cms/media-cache";
 
-// The CV PDFs (/cv.pdf and /resume.pdf), rendered on request from Directus,
+// The CV PDFs (/cv.pdf and /resume.pdf), rendered on request from the CMS,
 // so a CV edit shows without a deploy.
 
 // A PDF only changes when its Typst source does; compiling takes a second.
@@ -30,9 +30,9 @@ function compileCached(
 }
 
 /**
- * The home page photo as a 400px JPEG, named after its Directus file id so a
+ * The home page photo as a 400px JPEG, named after its media id so a
  * new photo changes the Typst source and so the cached PDF. Without a photo,
- * or when Directus fails, the CV is compiled without one.
+ * or when the CMS fails, the CV is compiled without one.
  */
 async function loadPhoto(): Promise<TypstAsset | undefined> {
   try {

@@ -140,7 +140,7 @@ function withPlannedEnd<T extends { endDate?: string; status?: string }>(
 export async function getCVCollectionsData(
   now = new Date(),
 ): Promise<CVCollectionsData> {
-  // Every entry is a row of the Directus `cv_entries` collection.
+  // Every entry is a document of the Payload `cv-entries` collection.
   const [{ experience, projects, education, certifications, honors }, skills] =
     await Promise.all([getCVEntriesByKind(), getCVSkills()]);
 

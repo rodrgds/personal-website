@@ -1,11 +1,84 @@
-// In-memory cache of Directus asset responses for the /media proxy: kept for
+// In-memory cache of Payload media responses for the /media route: kept for
 // an hour, bounded by total bytes with the least recently used entry evicted
 // first, and concurrent requests for a file share one upstream fetch.
-import { getPersonalDataDirectus } from "../personal-data/directus";
+//
+// Keys are `/assets/<id>?width=&withoutEnlargement=&format=&transforms=`
+// paths (the CV's PDF builder uses them too); `<id>` is a Payload media id
+// or an old Directus file UUID. The file is read from Payload and resized or
+// converted here with sharp. SVGs pass through untouched.
+import { createHash } from "node:crypto";
+
+import sharp from "sharp";
+
+import {
+  isJsonNumber,
+  isJsonObject,
+  type JsonObject,
+  type JsonValue,
+} from "../json";
+import { getStore } from "../personal-data/store";
 
 const MAX_BYTES = 64 * 1024 * 1024;
 const FRESH_MS = 60 * 60 * 1000;
-const PASSED_HEADERS = ["content-type", "etag", "last-modified"];
+const INDEX_MS = 5 * 60 * 1000;
+const FORMATS = {
+  webp: "image/webp",
+  avif: "image/avif",
+  jpg: "image/jpeg",
+  png: "image/png",
+} as const;
+
+interface MediaRow extends JsonObject {
+  id: number;
+  filename: string;
+  mimeType: string;
+  directusId: string | null;
+}
+
+export interface MediaFile {
+  id: number;
+  filename: string;
+  mimeType: string;
+}
+
+let index: { at: number; byId: Map<string, MediaFile> } | undefined;
+let indexing: Promise<Map<string, MediaFile>> | undefined;
+
+function loadIndex(): Promise<Map<string, MediaFile>> {
+  indexing ??= getStore()
+    .readAll<MediaRow>("media", {
+      fields: ["id", "filename", "mimeType", "directusId"],
+    })
+    .then((rows) => {
+      const byId = new Map<string, MediaFile>();
+      for (const row of rows) {
+        const file = {
+          id: row.id,
+          filename: row.filename,
+          mimeType: row.mimeType,
+        };
+        byId.set(String(row.id), file);
+        if (row.directusId) byId.set(row.directusId.toLowerCase(), file);
+      }
+      index = { at: Date.now(), byId };
+      return byId;
+    })
+    .finally(() => {
+      indexing = undefined;
+    });
+  return indexing;
+}
+
+/** The media file for a Payload id or an old Directus UUID. */
+export async function resolveMedia(id: string): Promise<MediaFile | undefined> {
+  const key = id.toLowerCase();
+  if (index && Date.now() - index.at < INDEX_MS) {
+    const hit = index.byId.get(key);
+    if (hit) return hit;
+  }
+  // A miss may be a file added since; look again, at most once at a time.
+  return (await loadIndex()).get(key);
+}
 
 export interface Entry {
   body: ArrayBuffer;
@@ -35,19 +108,92 @@ function remember(key: string, entry: Entry): void {
   }
 }
 
+interface Transform {
+  width?: number;
+  withoutEnlargement: boolean;
+  format?: keyof typeof FORMATS;
+  brightness?: number;
+}
+
+function isFormat(value: string): value is keyof typeof FORMATS {
+  return value in FORMATS;
+}
+
+function parseTransform(query: URLSearchParams): Transform {
+  const width = Number(query.get("width"));
+  const format = query.get("format") ?? "";
+  const transform: Transform = {
+    withoutEnlargement: query.get("withoutEnlargement") === "true",
+  };
+  if (Number.isInteger(width) && width > 0) transform.width = width;
+  if (isFormat(format)) transform.format = format;
+  // Only the one transform the CV uses: `[["modulate", {brightness}]]`.
+  try {
+    // SAFETY: JSON.parse yields JSON values; each is checked before use.
+    const parsed = JSON.parse(query.get("transforms") ?? "[]") as JsonValue;
+    if (Array.isArray(parsed)) {
+      for (const step of parsed) {
+        if (!Array.isArray(step) || step[0] !== "modulate") continue;
+        const options = step[1];
+        if (isJsonObject(options) && isJsonNumber(options.brightness)) {
+          transform.brightness = options.brightness;
+        }
+      }
+    }
+  } catch {
+    // Not JSON: no transforms.
+  }
+  return transform;
+}
+
 async function fetchEntry(path: string): Promise<Entry | "missing" | "failed"> {
-  const upstream = await getPersonalDataDirectus().fetchRaw(path);
+  const url = new URL(path, "http://media.invalid");
+  const id = url.pathname.split("/").pop() ?? "";
+  const file = await resolveMedia(id);
+  if (!file) return "missing";
+  const upstream = await getStore().fetchRaw(
+    `/api/media/file/${encodeURIComponent(file.filename)}`,
+  );
   if (!upstream.ok) {
     return upstream.status === 403 || upstream.status === 404
       ? "missing"
       : "failed";
   }
-  const headers: Array<[string, string]> = [];
-  for (const name of PASSED_HEADERS) {
-    const value = upstream.headers.get(name);
-    if (value) headers.push([name, value]);
+  let body = Buffer.from(await upstream.arrayBuffer());
+  let type = file.mimeType;
+  const transform = parseTransform(url.searchParams);
+  const wanted =
+    transform.width !== undefined ||
+    transform.format !== undefined ||
+    transform.brightness !== undefined;
+  if (wanted && !type.includes("svg")) {
+    let image = sharp(body).rotate();
+    if (transform.width) {
+      image = image.resize({
+        width: transform.width,
+        withoutEnlargement: transform.withoutEnlargement,
+      });
+    }
+    if (transform.brightness !== undefined) {
+      image = image.modulate({ brightness: transform.brightness });
+    }
+    if (transform.format) {
+      image = image.toFormat(
+        transform.format === "jpg" ? "jpeg" : transform.format,
+      );
+      type = FORMATS[transform.format];
+    }
+    body = await image.toBuffer();
   }
-  return { body: await upstream.arrayBuffer(), headers, at: Date.now() };
+  const etag = `"${createHash("sha1").update(body).digest("hex").slice(0, 20)}"`;
+  return {
+    body: new Uint8Array(body).buffer,
+    headers: [
+      ["content-type", type],
+      ["etag", etag],
+    ],
+    at: Date.now(),
+  };
 }
 
 export async function load(
@@ -72,7 +218,7 @@ export async function load(
   return request;
 }
 
-/** The upstream path the /media proxy uses for a file at a width. */
+/** The cache key the /media route uses for a file at a width. */
 export function assetPath(id: string, width: number, format?: string): string {
   return `/assets/${id}?width=${width}&withoutEnlargement=true${format ? `&format=${format}` : ""}`;
 }

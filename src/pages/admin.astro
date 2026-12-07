@@ -2,10 +2,10 @@
 import BaseHead from "../components/common/BaseHead.astro";
 import Header from "../components/common/Header.astro";
 import Footer from "../components/common/Footer.astro";
+import { CMS_ADMIN_URL } from "../config";
 
 // Turns admin mode (src/lib/admin.ts) on or off for this browser. The
-// Directus address is what the edit links point at.
-const directus = process.env.DIRECTUS_URL ?? import.meta.env.DIRECTUS_URL ?? "";
+// Payload admin address is what the edit links point at.
 ---
 
 <!doctype html>
@@ -19,11 +19,11 @@ const directus = process.env.DIRECTUS_URL ?? import.meta.env.DIRECTUS_URL ?? "";
     <main>
       <p>
         Admin mode adds links to each page that open it in
-        <a href={directus}>Directus</a>, plus one for a new post. It is kept in
-        this browser only.
+        <a href={CMS_ADMIN_URL}>the CMS</a>, plus one for a new post. It is kept
+        in this browser only.
       </p>
       <p>
-        <button type="button" id="admin-toggle" data-directus-url={directus}>
+        <button type="button" id="admin-toggle" data-admin-url={CMS_ADMIN_URL}>
           Turn on
         </button>
       </p>
@@ -44,7 +44,7 @@ const directus = process.env.DIRECTUS_URL ?? import.meta.env.DIRECTUS_URL ?? "";
       button?.addEventListener("click", () => {
         try {
           if (read()) localStorage.removeItem("admin");
-          else localStorage.setItem("admin", button.dataset.directusUrl ?? "");
+          else localStorage.setItem("admin", button.dataset.adminUrl ?? "");
         } catch {
           return;
         }
