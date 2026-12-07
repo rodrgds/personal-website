@@ -68,7 +68,6 @@ export interface Config {
   blocks: {};
   collections: {
     posts: Post;
-    pages: Page;
     'cv-entries': CvEntry;
     'cv-skills': CvSkill;
     uses: Use;
@@ -109,7 +108,6 @@ export interface Config {
   };
   collectionsSelect: {
     posts: PostsSelect<false> | PostsSelect<true>;
-    pages: PagesSelect<false> | PagesSelect<true>;
     'cv-entries': CvEntriesSelect<false> | CvEntriesSelect<true>;
     'cv-skills': CvSkillsSelect<false> | CvSkillsSelect<true>;
     uses: UsesSelect<false> | UsesSelect<true>;
@@ -153,7 +151,9 @@ export interface Config {
   locale: null;
   widgets: {
     quick: QuickWidget;
+    posts: PostsWidget;
     status: StatusWidget;
+    syncs: SyncsWidget;
     recent: RecentWidget;
     collections: CollectionsWidget;
   };
@@ -306,42 +306,6 @@ export interface FolderInterface {
   folderType?: 'media'[] | null;
   updatedAt: string;
   createdAt: string;
-}
-/**
- * Prose pages such as /about.
- *
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "pages".
- */
-export interface Page {
-  id: number;
-  slug: string;
-  title: string;
-  description?: string | null;
-  body: {
-    root: {
-      type: string;
-      children: {
-        type: any;
-        version: number;
-        [k: string]: unknown;
-      }[];
-      direction: ('ltr' | 'rtl') | null;
-      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
-      indent: number;
-      version: number;
-    };
-    [k: string]: unknown;
-  };
-  /**
-   * Optional picture above the text.
-   */
-  image?: (number | null) | Media;
-  imageAlt?: string | null;
-  imageCaption?: string | null;
-  updatedAt: string;
-  createdAt: string;
-  _status?: ('draft' | 'published') | null;
 }
 /**
  * Every CV entry. /cv, /cv/<slug> and the PDF read from here.
@@ -1052,10 +1016,6 @@ export interface PayloadLockedDocument {
         value: number | Post;
       } | null)
     | ({
-        relationTo: 'pages';
-        value: number | Page;
-      } | null)
-    | ({
         relationTo: 'cv-entries';
         value: number | CvEntry;
       } | null)
@@ -1211,22 +1171,6 @@ export interface PostsSelect<T extends boolean = true> {
   unlisted?: T;
   katex?: T;
   coverImage?: T;
-  updatedAt?: T;
-  createdAt?: T;
-  _status?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "pages_select".
- */
-export interface PagesSelect<T extends boolean = true> {
-  slug?: T;
-  title?: T;
-  description?: T;
-  body?: T;
-  image?: T;
-  imageAlt?: T;
-  imageCaption?: T;
   updatedAt?: T;
   createdAt?: T;
   _status?: T;
@@ -1772,7 +1716,7 @@ export interface PayloadMigrationsSelect<T extends boolean = true> {
   createdAt?: T;
 }
 /**
- * The home page: name, photo and the short list under it.
+ * The home page: name, photo, the short bio and the long one under it.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "homepage".
@@ -1798,6 +1742,21 @@ export interface Homepage {
     [k: string]: unknown;
   };
   writingsHeading?: string | null;
+  about?: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  } | null;
   _status?: ('draft' | 'published') | null;
   updatedAt?: string | null;
   createdAt?: string | null;
@@ -1812,6 +1771,7 @@ export interface HomepageSelect<T extends boolean = true> {
   imageAlt?: T;
   bio?: T;
   writingsHeading?: T;
+  about?: T;
   _status?: T;
   updatedAt?: T;
   createdAt?: T;
@@ -1829,9 +1789,29 @@ export interface QuickWidget {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "posts_widget".
+ */
+export interface PostsWidget {
+  data?: {
+    [k: string]: unknown;
+  };
+  width: 'small' | 'medium' | 'large' | 'x-large' | 'full';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "status_widget".
  */
 export interface StatusWidget {
+  data?: {
+    [k: string]: unknown;
+  };
+  width: 'small' | 'medium' | 'large' | 'x-large' | 'full';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "syncs_widget".
+ */
+export interface SyncsWidget {
   data?: {
     [k: string]: unknown;
   };

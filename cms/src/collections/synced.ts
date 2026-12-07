@@ -106,20 +106,43 @@ const bulkEndpoint = (name: string): Omit<Endpoint, "root"> => ({
   },
 });
 
+/** Names for the nav, in place of the table names. */
+const LABELS = {
+  data_sources: ["Sync source", "Sync sources"],
+  sync_runs: ["Sync run", "Sync runs"],
+  music_scrobbles: ["Scrobble", "Scrobbles"],
+  music_recordings: ["Song", "Songs"],
+  workouts: ["Workout", "Workouts"],
+  routines: ["Routine", "Routines"],
+  exercise_templates: ["Exercise", "Exercises"],
+  health_days: ["Health day", "Health days"],
+  sleep_sessions: ["Sleep session", "Sleep sessions"],
+  contributions: ["Contribution day", "Contributions"],
+  github_repos: ["GitHub repo", "GitHub repos"],
+  github_commits: ["GitHub commit", "GitHub commits"],
+  watch_history: ["Watch", "Watch history"],
+  tmdb_titles: ["Title", "Titles (TMDB)"],
+  weather_days: ["Weather day", "Weather"],
+  heart_rate: ["Heart rate", "Heart rate"],
+  thoughts: ["Thought", "Thoughts"],
+} as const satisfies Record<string, readonly [string, string]>;
+
 function synced(
-  slug: string,
+  slug: keyof typeof LABELS,
   description: string,
   columns: Columns,
   title?: string,
 ): CollectionConfig {
   const names = Object.keys(columns);
+  const [singular, plural] = LABELS[slug];
   return {
     slug,
+    labels: { singular, plural },
     // Some tables have their own created_at/updated_at (Hevy, GitHub), which
     // Payload's timestamps would clash with.
     timestamps: false,
     admin: {
-      group: "Synced",
+      group: "Synced data",
       description,
       useAsTitle: title,
       defaultColumns: ["id", ...names.slice(0, 5)],

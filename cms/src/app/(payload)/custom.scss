@@ -358,6 +358,68 @@ html[data-theme="dark"] .logo-monochrome {
   }
 }
 
+.cms-widget__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.75rem;
+
+  h3 {
+    margin: 0;
+  }
+}
+.cms-widget__more {
+  color: var(--theme-elevation-500) !important;
+  font-size: 0.85em;
+}
+.cms-widget__out {
+  width: 1rem;
+  text-align: right;
+  text-decoration: none;
+  color: var(--theme-elevation-500) !important;
+}
+.cms-widget__hidden {
+  display: flex;
+  gap: 1rem;
+  margin: 0;
+
+  a {
+    color: var(--theme-elevation-500);
+  }
+}
+.cms-chip {
+  padding: 0 0.45rem;
+  border-radius: 999px;
+  background: var(--theme-elevation-150);
+  color: var(--theme-elevation-700);
+  font-size: 0.75em;
+  white-space: nowrap;
+}
+.cms-chip--draft {
+  background: var(--theme-warning-100);
+  color: var(--theme-warning-800);
+}
+.cms-chip--bad {
+  background: var(--theme-error-100);
+  color: var(--theme-error-800);
+}
+.cms-dot {
+  flex: none;
+  align-self: center;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+}
+// Success is the orange accent in this theme, so a working sync is
+// Flexoki green.
+.cms-dot--ok {
+  background: #879a39;
+}
+.cms-dot--bad {
+  background: var(--theme-error-500);
+}
+
 // Upload columns show the picture, sized like a row of text.
 .cms-thumb {
   display: block;

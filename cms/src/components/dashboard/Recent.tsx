@@ -3,7 +3,6 @@ import type { WidgetServerProps } from "payload";
 /** Collections the recent list looks at, with a short label for each. */
 type ContentSlug =
   | "posts"
-  | "pages"
   | "cv-entries"
   | "cv-skills"
   | "uses"
@@ -12,7 +11,6 @@ type ContentSlug =
 
 const SOURCES: [ContentSlug, string][] = [
   ["posts", "Post"],
-  ["pages", "Page"],
   ["cv-entries", "CV"],
   ["cv-skills", "Skills"],
   ["uses", "Use"],
@@ -28,7 +26,7 @@ interface Named {
 }
 
 const titleOf = (doc: Named) =>
-  doc.title ?? doc.name ?? doc.label ?? String(doc.id);
+  doc.title || doc.name || doc.label || "Untitled";
 
 interface Row {
   href: string;
@@ -79,7 +77,9 @@ export default async function Recent({ req }: WidgetServerProps) {
           <li key={row.href}>
             <span className="cms-widget__kind">{row.kind}</span>
             <a href={row.href}>{row.title}</a>
-            {row.draft ? <span className="uses-tree__badge">draft</span> : null}
+            {row.draft ? (
+              <span className="cms-chip cms-chip--draft">draft</span>
+            ) : null}
             <time dateTime={row.updatedAt}>
               {when.format(new Date(row.updatedAt))}
             </time>

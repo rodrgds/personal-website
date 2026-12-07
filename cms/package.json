@@ -9,7 +9,6 @@
     "payload": "payload",
     "generate:importmap": "payload generate:importmap",
     "generate:types": "payload generate:types",
-    "import:directus": "payload run scripts/import-directus.ts",
     "migrate:create": "payload migrate:create",
     "typecheck": "tsc --noEmit"
   },

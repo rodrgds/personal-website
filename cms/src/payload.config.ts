@@ -13,21 +13,11 @@ import {
 import { buildConfig } from "payload";
 import sharp from "sharp";
 
-import {
-  Code,
-  Details,
-  FontSample,
-  Gallery,
-  Kbd,
-  Logo,
-  MathBlock,
-  size,
-} from "./blocks";
+import { Code, Details, Gallery, Kbd, Logo, MathBlock, size } from "./blocks";
 import { CvEntries } from "./collections/CvEntries";
 import { CvSkills } from "./collections/CvSkills";
 import { Faves } from "./collections/Faves";
 import { Media } from "./collections/Media";
-import { Pages } from "./collections/Pages";
 import { Posts } from "./collections/Posts";
 import { Socials } from "./collections/Socials";
 import { SYNCED } from "./collections/synced";
@@ -51,8 +41,9 @@ export default buildConfig({
     components: {
       graphics: { Logo: "/components/Logo", Icon: "/components/Icon" },
     },
-    // The dashboard leads with shortcuts and what changed; the collection
-    // cards (Payload's default) stay below for everything else.
+    // The dashboard is what gets checked or written most: shortcuts, the
+    // posts, counts, the sync jobs and recent edits. Payload's collection
+    // cards are left off; the nav has them.
     dashboard: {
       widgets: [
         {
@@ -62,9 +53,21 @@ export default buildConfig({
           minWidth: "small",
         },
         {
+          slug: "posts",
+          label: "Posts",
+          Component: "/components/dashboard/Posts",
+          minWidth: "small",
+        },
+        {
           slug: "status",
           label: "At a glance",
           Component: "/components/dashboard/Status",
+          minWidth: "small",
+        },
+        {
+          slug: "syncs",
+          label: "Syncs",
+          Component: "/components/dashboard/Syncs",
           minWidth: "small",
         },
         {
@@ -76,14 +79,15 @@ export default buildConfig({
       ],
       defaultLayout: [
         { widgetSlug: "quick", width: "medium" },
+        { widgetSlug: "posts", width: "medium" },
         { widgetSlug: "status", width: "medium" },
+        { widgetSlug: "syncs", width: "medium" },
         { widgetSlug: "recent", width: "full" },
-        { widgetSlug: "collections", width: "full" },
       ],
     },
   },
   collections: [
-    ...[Posts, Pages, CvEntries, CvSkills, Uses, Faves, Socials, Media].map(
+    ...[Posts, CvEntries, CvSkills, Uses, Faves, Socials, Media].map(
       withRefresh,
     ),
     {
@@ -107,10 +111,10 @@ export default buildConfig({
   ],
   editor: lexicalEditor({
     features: ({ defaultFeatures }) => [
-      // Links can point at a post, page or CV entry, and follow it when its
-      // slug changes.
+      // Links can point at a post or CV entry, and follow it when its slug
+      // changes.
       ...defaultFeatures.filter((feature) => feature.key !== "link"),
-      LinkFeature({ enabledCollections: ["posts", "pages", "cv-entries"] }),
+      LinkFeature({ enabledCollections: ["posts", "cv-entries"] }),
       FixedToolbarFeature(),
       EXPERIMENTAL_TableFeature(),
       UploadFeature({
@@ -121,7 +125,7 @@ export default buildConfig({
         },
       }),
       BlocksFeature({
-        blocks: [Code, Gallery, Details, FontSample, MathBlock],
+        blocks: [Code, Gallery, Details, MathBlock],
         inlineBlocks: [Logo, Kbd],
       }),
     ],

@@ -147,35 +147,6 @@ export const Details: Block = {
   ],
 };
 
-/** Text set in a web font, for posts about type (fonts-i-use). */
-export const FontSample: Block = {
-  slug: "fontSample",
-  labels: { singular: "Font sample", plural: "Font samples" },
-  admin: { disableBlockName: true },
-  fields: [
-    {
-      type: "row",
-      fields: [
-        {
-          name: "family",
-          type: "text",
-          required: true,
-          admin: { width: "40%", placeholder: "'Source Serif 4', serif" },
-        },
-        {
-          name: "stylesheet",
-          type: "text",
-          admin: {
-            width: "60%",
-            description: "Google Fonts CSS link that loads it.",
-          },
-        },
-      ],
-    },
-    { name: "body", type: "richText", required: true, editor: nestedEditor() },
-  ],
-};
-
 /** LaTeX shown as a display formula (posts with KaTeX on). */
 export const MathBlock: Block = {
   slug: "math",

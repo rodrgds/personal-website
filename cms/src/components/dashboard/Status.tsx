@@ -1,69 +1,54 @@
 import type { CollectionSlug, WidgetServerProps } from "payload";
 
-const COUNTS: [CollectionSlug, string, string][] = [
-  ["posts", "Posts", "/admin/collections/posts"],
-  ["cv-entries", "CV entries", "/admin/collections/cv-entries"],
-  ["uses", "Uses", "/admin/collections/uses"],
-  ["faves", "Faves", "/admin/collections/faves"],
-  ["media", "Files", "/admin/collections/media"],
+const COUNTS: [CollectionSlug, string][] = [
+  ["posts", "Posts"],
+  ["cv-entries", "CV entries"],
+  ["uses", "Uses"],
+  ["faves", "Faves"],
+  ["media", "Files"],
 ];
 
-/** How much there is, and what is not public yet: draft posts and hidden
- * rows. */
+/** Lists with a `hidden` switch: what is left off the site. */
+const HIDEABLE: ["cv-entries" | "faves" | "uses", string][] = [
+  ["cv-entries", "CV"],
+  ["faves", "faves"],
+  ["uses", "uses"],
+];
+
+/** How much there is, and what is kept off the site. */
 export default async function Status({ req }: WidgetServerProps) {
   const { payload } = req;
-  const [counts, drafts, hiddenCv, hiddenFaves, hiddenUses] = await Promise.all(
-    [
-      Promise.all(COUNTS.map(([collection]) => payload.count({ collection }))),
-      payload.find({
-        collection: "posts",
-        draft: true,
-        depth: 0,
-        limit: 5,
-        where: { _status: { equals: "draft" } },
-      }),
-      payload.count({
-        collection: "cv-entries",
-        where: { hidden: { equals: true } },
-      }),
-      payload.count({
-        collection: "faves",
-        where: { hidden: { equals: true } },
-      }),
-      payload.count({
-        collection: "uses",
-        where: { hidden: { equals: true } },
-      }),
-    ],
-  );
+  const [counts, hidden] = await Promise.all([
+    Promise.all(COUNTS.map(([collection]) => payload.count({ collection }))),
+    Promise.all(
+      HIDEABLE.map(([collection]) =>
+        payload.count({ collection, where: { hidden: { equals: true } } }),
+      ),
+    ),
+  ]);
 
   return (
     <div className="cms-widget">
       <h3>At a glance</h3>
       <dl className="cms-widget__stats">
-        {COUNTS.map(([, label, href], index) => (
-          <a key={href} href={href}>
+        {COUNTS.map(([collection, label], index) => (
+          <a key={collection} href={`/admin/collections/${collection}`}>
             <dt>{label}</dt>
             <dd>{counts[index]?.totalDocs ?? 0}</dd>
           </a>
         ))}
       </dl>
-      <h3>Not public yet</h3>
-      <ul className="cms-widget__list">
-        {drafts.docs.map((post) => (
-          <li key={post.id}>
-            <span className="cms-widget__kind">Draft</span>
-            <a href={`/admin/collections/posts/${post.id}`}>{post.title}</a>
-          </li>
+      <h3>Hidden from the site</h3>
+      <p className="cms-widget__hidden">
+        {HIDEABLE.map(([collection, label], index) => (
+          <a
+            key={collection}
+            href={`/admin/collections/${collection}?where[hidden][equals]=true`}
+          >
+            {hidden[index]?.totalDocs ?? 0} {label}
+          </a>
         ))}
-        {drafts.docs.length === 0 ? (
-          <li className="cms-widget__muted">No draft posts.</li>
-        ) : null}
-        <li className="cms-widget__muted">
-          Hidden: {hiddenCv.totalDocs} CV, {hiddenFaves.totalDocs} faves,{" "}
-          {hiddenUses.totalDocs} uses
-        </li>
-      </ul>
+      </p>
     </div>
   );
 }

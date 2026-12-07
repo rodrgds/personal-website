@@ -36,7 +36,9 @@ import { FolderTypeField as FolderTypeField_2b8867833a34864a02ddf429b0728a40 } f
 import { default as default_a02a4abfb5c9da17149cbadc8057c129 } from '../../../components/Icon'
 import { default as default_919492c8e60179286a0f183c0a5b652e } from '../../../components/Logo'
 import { default as default_0f49e7e9aabae4f7198d98b2a8a69b58 } from '../../../components/dashboard/QuickActions'
+import { default as default_a03a67041c788a3e028dd4e8370a858a } from '../../../components/dashboard/Posts'
 import { default as default_f399d2fcf70502cd15327114f1e82281 } from '../../../components/dashboard/Status'
+import { default as default_ff4a456d8c2003e8a2627e639cce99c3 } from '../../../components/dashboard/Syncs'
 import { default as default_4ff2784990e922ab1406cb79be2f5d0c } from '../../../components/dashboard/Recent'
 import { CollectionCards as CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1 } from '@payloadcms/next/rsc'
 
@@ -80,7 +82,9 @@ export const importMap = {
   "/components/Icon#default": default_a02a4abfb5c9da17149cbadc8057c129,
   "/components/Logo#default": default_919492c8e60179286a0f183c0a5b652e,
   "/components/dashboard/QuickActions#default": default_0f49e7e9aabae4f7198d98b2a8a69b58,
+  "/components/dashboard/Posts#default": default_a03a67041c788a3e028dd4e8370a858a,
   "/components/dashboard/Status#default": default_f399d2fcf70502cd15327114f1e82281,
+  "/components/dashboard/Syncs#default": default_ff4a456d8c2003e8a2627e639cce99c3,
   "/components/dashboard/Recent#default": default_4ff2784990e922ab1406cb79be2f5d0c,
   "@payloadcms/next/rsc#CollectionCards": CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1
 }
