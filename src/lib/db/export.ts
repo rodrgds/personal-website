@@ -12,13 +12,7 @@ import {
   type JsonObject,
   type JsonValue,
 } from "../json";
-import {
-  getPages,
-  getPosts,
-  getSocials,
-  getUses,
-  relationId,
-} from "../cms/content";
+import { getPosts, getSocials, getUses, relationId } from "../cms/content";
 import { getCVEntryRows } from "../cms/cv";
 import { getStore } from "../personal-data/store";
 import { PUBLIC_TABLES, VIEWS, type PublicTable } from "./schema";
@@ -121,7 +115,6 @@ function lisbonMinute(value: string): string | null {
 async function loadRows(): Promise<Record<string, Row[]>> {
   const [
     posts,
-    pages,
     cv,
     faves,
     uses,
@@ -143,7 +136,6 @@ async function loadRows(): Promise<Record<string, Row[]>> {
     heartRate,
   ] = await Promise.all([
     getPosts(),
-    getPages(),
     getCVEntryRows(),
     readAll("faves", ["*"], { hidden: { _neq: true } }, ["_order"]),
     getUses(),
@@ -390,11 +382,6 @@ async function loadRows(): Promise<Record<string, Row[]>> {
       updated_at: post.updatedAt,
       tags: json(post.tags),
       body: text(post.body),
-    })),
-    pages: pages.map((page) => ({
-      id: page.id,
-      title: page.title,
-      body: text(page.body),
     })),
     cv: cv.map((row) => ({
       id: row.id,

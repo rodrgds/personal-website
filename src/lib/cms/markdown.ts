@@ -206,10 +206,7 @@ const ALLOWED_TAGS = [
   "sub",
   "kbd",
   "del",
-  "link",
 ];
-
-const FONT_HOSTS = /^https:\/\/fonts\.(googleapis|gstatic)\.com\//;
 
 const YOUTUBE_EMBED = /^https:\/\/www\.youtube(-nocookie)?\.com\/embed\//;
 
@@ -229,8 +226,6 @@ export function renderMarkdown(
       source: ["src", "type"],
       iframe: ["src", "title", "allow", "allowfullscreen", "width", "height"],
       code: ["class"],
-      div: ["style"],
-      link: ["rel", "href", "crossorigin"],
       "*": ["id"],
     },
     // Only the gallery's own classes (see above).
@@ -240,14 +235,10 @@ export function renderMarkdown(
       figure: ["large", "full"],
       a: ["video"],
     },
-    // Font samples set their face inline; nothing else may be styled.
-    allowedStyles: { div: { "font-family": [/^[\w\s',-]+$/] } },
     allowedIframeHostnames: ["www.youtube.com", "www.youtube-nocookie.com"],
-    // Embeds only from YouTube, stylesheets only from Google Fonts.
+    // Embeds only from YouTube.
     exclusiveFilter: (frame) =>
-      (frame.tag === "iframe" &&
-        !YOUTUBE_EMBED.test(frame.attribs.src ?? "")) ||
-      (frame.tag === "link" && !FONT_HOSTS.test(frame.attribs.href ?? "")),
+      frame.tag === "iframe" && !YOUTUBE_EMBED.test(frame.attribs.src ?? ""),
     transformTags: {
       img: (tagName, attribs) => ({
         tagName,

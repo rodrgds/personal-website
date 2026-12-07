@@ -11,6 +11,7 @@ interface HomepageDoc extends JsonObject {
   imageAlt: string | null;
   bio: JsonValue;
   writingsHeading: string | null;
+  about: JsonValue;
 }
 
 export interface HomepageContent {
@@ -23,9 +24,11 @@ export interface HomepageContent {
   imageAlt: string;
   bioHtml: string;
   writingsHeading: string;
+  /** The long bio under "read more"; empty when there is none. */
+  aboutHtml: string;
 }
 
-/** The home page's name, photo and list, from the `homepage` global. */
+/** The home page's name, photo, bios and list, from the `homepage` global. */
 export const getHomepageContent = cachedLoader(
   "homepage",
   async (): Promise<HomepageContent> => {
@@ -51,6 +54,7 @@ export const getHomepageContent = cachedLoader(
         await getLogos(),
       ),
       writingsHeading: record.writingsHeading?.trim() || "Writings",
+      aboutHtml: renderMarkdown(markdownOf(record.about)),
     };
   },
 );

@@ -124,9 +124,6 @@ function destination(url: string): string {
 }
 
 class Serializer {
-  /** Google Fonts stylesheets the font samples ask for, hoisted to the top. */
-  readonly stylesheets = new Set<string>();
-
   constructor(private readonly resolveLink: LinkResolver | undefined) {}
 
   blocks(nodes: LexicalNode[] | undefined): string {
@@ -249,8 +246,6 @@ class Serializer {
         return this.gallery(fields);
       case "details":
         return `<details>\n<summary>${str(fields.summary)}</summary>\n\n${this.nested(fields.body)}\n\n</details>`;
-      case "fontSample":
-        return this.fontSample(fields);
       case "math":
         return `$$\n${str(fields.latex).trim()}\n$$`;
       default:
@@ -277,13 +272,6 @@ class Serializer {
     });
     const label = str(fields.label).trim();
     return [...(label ? [label] : []), ...rows].join("\n");
-  }
-
-  private fontSample(fields: JsonObject): string {
-    const family = str(fields.family);
-    const stylesheet = str(fields.stylesheet);
-    if (stylesheet) this.stylesheets.add(stylesheet);
-    return `<div style="font-family: ${family}">\n\n${this.nested(fields.body)}\n\n</div>`;
   }
 
   private table(node: LexicalNode): string {
@@ -398,21 +386,11 @@ function defaultPath(relationTo: string, slug: string): string {
   return `/${slug}`;
 }
 
-const PRECONNECT = [
-  '<link rel="preconnect" href="https://fonts.googleapis.com" />',
-  '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />',
-];
-
 export function lexicalToMarkdown(
   state: LexicalState | null | undefined,
   resolveLink?: LinkResolver,
 ): string {
   if (!state?.root) return "";
   const serializer = new Serializer(resolveLink);
-  const body = serializer.blocks(state.root.children);
-  const links = [...serializer.stylesheets].map(
-    (href) => `<link href="${href}" rel="stylesheet" />`,
-  );
-  const head = links.length > 0 ? [...PRECONNECT, ...links].join("\n") : "";
-  return `${head ? `${head}\n\n` : ""}${body}\n`;
+  return `${serializer.blocks(state.root.children)}\n`;
 }

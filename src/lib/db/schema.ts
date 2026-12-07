@@ -24,15 +24,6 @@ export const PUBLIC_TABLES: PublicTable[] = [
     ],
   },
   {
-    name: "pages",
-    description: "Prose pages such as about.",
-    columns: [
-      ["id", "TEXT PRIMARY KEY"],
-      ["title", "TEXT"],
-      ["body", "TEXT", "Markdown"],
-    ],
-  },
-  {
     name: "cv",
     description:
       "Every CV entry: work, projects, education, certifications, honors.",

@@ -223,56 +223,6 @@ export async function getPost(id: string): Promise<Post | undefined> {
 }
 
 // --------------------------------------------------------------------------
-// Pages
-
-export interface Page {
-  /** The slug, such as `about`. */
-  id: string;
-  cmsId: number;
-  title: string;
-  description: string;
-  /** Payload media id of the picture above the text. */
-  image: string | null;
-  imageAlt: string;
-  imageCaption: string;
-  body: string;
-}
-
-interface PageDoc extends JsonObject {
-  id: number;
-  slug: string;
-  title: string;
-  description: string | null;
-  image: JsonValue;
-  imageAlt: string | null;
-  imageCaption: string | null;
-  body: JsonValue;
-}
-
-/** Every published page. */
-export const getPages = cachedLoader("pages", async () =>
-  (
-    await readCollection<PageDoc>("pages", {
-      filter: { _status: { _eq: "published" } },
-      depth: 1,
-    })
-  ).map((doc): Page => ({
-    id: doc.slug,
-    cmsId: doc.id,
-    title: doc.title,
-    description: doc.description ?? "",
-    image: relationId(doc.image),
-    imageAlt: doc.imageAlt ?? "",
-    imageCaption: doc.imageCaption ?? "",
-    body: markdownOf(doc.body),
-  })),
-);
-
-export async function getPage(id: string): Promise<Page | undefined> {
-  return (await getPages()).find((page) => page.id === id);
-}
-
-// --------------------------------------------------------------------------
 // Socials
 
 export interface SocialAccount {
