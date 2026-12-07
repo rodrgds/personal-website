@@ -3,6 +3,7 @@ import * as migration_20261207_194720_about_on_homepage from './20261207_194720_
 import * as migration_20261207_210925_consistent_content from './20261207_210925_consistent_content';
 import * as migration_20261207_210929_drop_katex from './20261207_210929_drop_katex';
 import * as migration_20261207_213818_font_samples from './20261207_213818_font_samples';
+import * as migration_20261207_214842_font_samples_as_html from './20261207_214842_font_samples_as_html';
 
 export const migrations = [
   {
@@ -28,6 +29,11 @@ export const migrations = [
   {
     up: migration_20261207_213818_font_samples.up,
     down: migration_20261207_213818_font_samples.down,
-    name: '20261207_213818_font_samples'
+    name: '20261207_213818_font_samples',
+  },
+  {
+    up: migration_20261207_214842_font_samples_as_html.up,
+    down: migration_20261207_214842_font_samples_as_html.down,
+    name: '20261207_214842_font_samples_as_html'
   },
 ];

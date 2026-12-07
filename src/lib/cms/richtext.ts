@@ -309,8 +309,6 @@ class Renderer {
         const body = stateOf(fields.body);
         return `<details><summary>${escapeHtml(str(fields.summary))}</summary>${this.blocks(body?.root.children)}</details>`;
       }
-      case "fontSample":
-        return this.fontSample(fields);
       case "html":
         // Admin-written and trusted (cms/src/blocks.ts): as written.
         return str(fields.html);
@@ -320,20 +318,6 @@ class Renderer {
       default:
         return "";
     }
-  }
-
-  /** Stylesheets already linked on this page. */
-  private readonly stylesheets = new Set<string>();
-
-  private fontSample(fields: JsonObject): string {
-    const stylesheet = str(fields.stylesheet);
-    const link =
-      stylesheet.startsWith("https://") && !this.stylesheets.has(stylesheet)
-        ? `<link rel="stylesheet" href="${escapeHtml(stylesheet)}" />`
-        : "";
-    if (link) this.stylesheets.add(stylesheet);
-    const body = stateOf(fields.body);
-    return `${link}<div style="font-family: ${escapeHtml(str(fields.family))}">${this.blocks(body?.root.children)}</div>`;
   }
 
   private galleryBlock(fields: JsonObject): string {

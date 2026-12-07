@@ -184,8 +184,7 @@ documents with the CMS's generated `cms/src/payload-types.ts` (imported
 from `src/lib/cms/`; never redeclare a document shape), so a field change
 shows up as a type error. Rich text renders straight from Lexical to HTML in
 `src/lib/cms/richtext.ts`, one case per block in `cms/src/blocks.ts`
-(galleries, logos, keys, code, math, collapsible, age, font samples and
-custom HTML), for every rich text field alike; read it with `depth=1` so links and picture alts resolve. A
+(galleries, logos, keys, code, math, collapsible, age and custom HTML), for every rich text field alike; read it with `depth=1` so links and picture alts resolve. A
 new block needs its case there.
 
 Access (`cms/src/access.ts`): users have a `role`. `admin` (Rodrigo) does
@@ -254,8 +253,8 @@ commit `cms/src/migrations/`. Production runs pending migrations on start
   site addresses. The one exception is the Custom HTML block, put in the
   page as written (scripts run), for demos and widgets the other blocks
   cannot draw; it is safe only because content writes are admin-only, so
-  keep them that way. A Font sample block sets its section in a font and
-  links that font's stylesheet once per page.
+  keep them that way. One-offs such as the fonts post's sections set in
+  their own font are Custom HTML around ordinary rich text, not new blocks.
 - Logos are media in the `Logos` folder (`logo` fields on `cv-entries`,
   `uses` and `socials`; `MediaLogo.astro` renders them, inline Logo blocks in
   rich text). The media item's contrast sets how it adapts: `white`
