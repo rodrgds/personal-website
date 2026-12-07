@@ -84,8 +84,8 @@ linked from the header keep their `h1` for screen readers only
 Keep the home page simple, one narrow centred column a little way down:
 the name, the photo and the few lines of the `homepage` global (its
 Markdown can put logos before links with `![](/media/<logo id>)`), a
-"read more" button (`src/lib/home.ts`) that opens the `about` page
-under them (also `/#about`), then every post after benji.org (year once on
+"read more" button (`src/lib/home.ts`) that opens the long bio (the
+global's `about` field) under them (also `/#about` and `/about`), then every post after benji.org (year once on
 the left, dd/mm on the right, other rows dim on hover, posts under 76 days
 old circled "New"), about three of them in the first screen. A post's
 title shares a view transition name with its page's `h1`, so it moves
@@ -172,16 +172,16 @@ shared component. When publishing UI work, repeat the important smoke checks on
 
 Payload 3 (`cms/`, its own Next app, SQLite, at `cms.rgo.pt`, Tailnet only)
 is the source of truth for site content: the `homepage` global, `posts`
-(Lexical rich text, drafts, an `unlisted` switch), `pages` (`about`),
+(Lexical rich text, drafts, an `unlisted` switch),
 `cv-entries` (one row per entry, `kind` experience/project/education/
 certification/honor), `cv-skills`, `faves`, `uses` (tree via `parent`),
-`socials` and `media`. It replaced Directus in Dec 2026; `cms/README.md`
-covers the admin, the editor blocks and the importer. Pages read it through
+`socials` and `media`. It replaced Directus in Dec 2026 (Directus is gone from the VPS);
+`cms/README.md` covers the admin and the editor blocks. Pages read it through
 `src/lib/cms/` (REST with the site user's API key, `PAYLOAD_URL` and
 `PAYLOAD_API_KEY`; one-minute cache that keeps the last good copy) and are
 rendered per request, so an edit shows without a deploy. Rich text becomes
 the site's Markdown again in `src/lib/cms/lexical.ts` (galleries, logos,
-keys, font samples, math), then renders as before; read rich text with
+keys, math), then renders as before; read rich text with
 `depth=1` so links and image alts resolve.
 
 The CV PDF is compiled with Typst on
@@ -370,7 +370,7 @@ with Typst from the same data.
 
 ## Pictures in Markdown
 
-Bodies of posts, CV entries and the `about` page lay pictures out as
+Bodies of posts, CV entries and the long bio lay pictures out as
 galleries (`src/lib/cms/markdown.ts`, styled in `BaseHead.astro`):
 
 - A paragraph whose lines are only pictures is one row of small thumbnails

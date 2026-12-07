@@ -1,10 +1,11 @@
 # Personal data store
 
-The site keeps durable copies of activity data in Directus. Visitor requests read
-Directus only. Scheduled jobs call GitHub, Hevy, LeetCode, ListenBrainz (with
-MusicBrainz details), WeTrakr (with TMDB details), Open-Meteo and Bluesky
-outside the request path. Site content (posts, CV, faves, uses) lives in
-Directus too; see "Content in Directus" in `AGENTS.md`.
+The site keeps durable copies of activity data in the CMS (Payload, the
+"Synced data" collections). Visitor requests read the CMS only. Scheduled jobs
+call GitHub, Hevy, LeetCode, ListenBrainz (with MusicBrainz details), WeTrakr
+(with TMDB details), Open-Meteo and Bluesky outside the request path. Site
+content (posts, CV, faves, uses) lives in the CMS too; see "Content in Payload"
+in `AGENTS.md`.
 
 ## Data model
 
@@ -27,15 +28,9 @@ Directus too; see "Content in Directus" in `AGENTS.md`.
 - `sleep_sessions` stores Health Connect sleep sessions with stable IDs.
 
 Credentials remain in the service environment. They are never stored in a
-Directus item.
+CMS row.
 
 ## Imports
-
-The schema command is additive and safe to rerun:
-
-```bash
-bun run personal-data schema
-```
 
 Run one incremental import:
 
@@ -71,7 +66,7 @@ sleep history. In HC Webhook:
 1. Grant read access only to Steps and Sleep plus background reads.
 2. Enable only Steps and Sleep. Set Steps to **Daily** and Sleep to
    **Summary**. Summary keeps the session duration but leaves out sleep stages,
-   which keeps webhook payloads and the Directus database small.
+   which keeps webhook payloads and the CMS database small.
 3. Add this webhook URL:
    `https://rgo.pt/api/personal-data/health?timezone=Europe%2FLisbon`.
 4. Add the custom header
@@ -96,7 +91,7 @@ permission.
 
 Backfill at most one year at a time. The website accepts up to 400 daily Steps
 records and 800 Sleep sessions in one authenticated request, then writes them in
-Directus batches. Use adjacent, non-overlapping yearly ranges for a longer
+CMS batches. Use adjacent, non-overlapping yearly ranges for a longer
 history. Re-sending a range is safe: the date remains the stable Steps key and
 the inferred sleep session start time remains the stable Sleep key.
 
@@ -131,17 +126,13 @@ updates during the day because the date is the stable row key.
 
 ## Backups and recovery
 
-The VPS creates one compressed Directus archive each day. Each archive contains a
-SQLite online backup and the uploads directory. Only the newest seven archives
-and their checksums remain. A weekly job extracts the newest archive and runs
+The VPS backs up the CMS each night (`personal-cms-backup`): a SQLite online
+backup of `cms.db` and the `media` uploads in one archive, sent to the NAS
+(dataset `directus`, named for the CMS it replaced). A weekly job
+(`personal-cms-backup-check`) restores the newest copy on the NAS and runs
 SQLite's integrity check.
 
-The archives live on the same VPS under `/var/backup/directus`. They protect
-against bad migrations and accidental data changes, but not loss of the whole
-server. Add an encrypted off-site target before treating this as disaster
-recovery.
-
-To restore, stop Directus, verify the archive checksum, extract
-`database.sqlite`, replace `/var/lib/directus/database/data.db`, restore the
-`uploads` directory, fix ownership to UID/GID 1000, and start Directus. Keep the
-current database until the restored instance passes its health check.
+To restore, stop `personal-cms`, take `cms.db` and `media/` from the archive,
+replace them in `/var/lib/personal-cms` (owner `personal-cms`), and start the
+service.
+Keep the current database until the restored one passes its checks.
