@@ -87,7 +87,10 @@ const nestedEditor = () =>
   lexicalEditor({
     features: ({ defaultFeatures }) => [
       ...defaultFeatures,
-      BlocksFeature({ blocks: [Code, Gallery], inlineBlocks: INLINE_BLOCKS }),
+      BlocksFeature({
+        blocks: [Code, Gallery, Html],
+        inlineBlocks: INLINE_BLOCKS,
+      }),
     ],
   });
 
@@ -162,6 +165,54 @@ export const Details: Block = {
   ],
 };
 
+/** A section set in a font of its own, loading the font's stylesheet
+ * (a post about fonts shows each in itself). */
+export const FontSample: Block = {
+  slug: "fontSample",
+  labels: { singular: "Font sample", plural: "Font samples" },
+  admin: { disableBlockName: true },
+  fields: [
+    {
+      type: "row",
+      fields: [
+        {
+          name: "family",
+          type: "text",
+          required: true,
+          admin: { width: "40%", placeholder: "'Source Serif 4', serif" },
+        },
+        {
+          name: "stylesheet",
+          type: "text",
+          admin: {
+            width: "60%",
+            placeholder: "https://fonts.googleapis.com/css2?family=…",
+            description: "The CSS that loads the font, unless the site has it.",
+          },
+        },
+      ],
+    },
+    { name: "body", type: "richText", required: true, editor: nestedEditor() },
+  ],
+};
+
+/** Custom HTML, put in the page as written: demos, widgets, embeds and
+ * anything the other blocks cannot draw. Scripts run. Only the admin can
+ * write content, so it is trusted. */
+export const Html: Block = {
+  slug: "html",
+  labels: { singular: "Custom HTML", plural: "Custom HTML" },
+  admin: { disableBlockName: true },
+  fields: [
+    {
+      name: "html",
+      type: "code",
+      required: true,
+      admin: { language: "html" },
+    },
+  ],
+};
+
 /** LaTeX shown as a display formula; a page with one loads KaTeX. */
 export const MathBlock: Block = {
   slug: "math",
@@ -178,4 +229,4 @@ export const MathBlock: Block = {
 };
 
 /** Every block the editors offer; the site renders each. */
-export const BLOCKS = [Code, Gallery, Details, MathBlock];
+export const BLOCKS = [Code, Gallery, Details, FontSample, Html, MathBlock];

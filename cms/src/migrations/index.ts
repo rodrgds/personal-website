@@ -2,6 +2,7 @@ import * as migration_20261207_175425_initial from './20261207_175425_initial';
 import * as migration_20261207_194720_about_on_homepage from './20261207_194720_about_on_homepage';
 import * as migration_20261207_210925_consistent_content from './20261207_210925_consistent_content';
 import * as migration_20261207_210929_drop_katex from './20261207_210929_drop_katex';
+import * as migration_20261207_213818_font_samples from './20261207_213818_font_samples';
 
 export const migrations = [
   {
@@ -22,6 +23,11 @@ export const migrations = [
   {
     up: migration_20261207_210929_drop_katex.up,
     down: migration_20261207_210929_drop_katex.down,
-    name: '20261207_210929_drop_katex'
+    name: '20261207_210929_drop_katex',
+  },
+  {
+    up: migration_20261207_213818_font_samples.up,
+    down: migration_20261207_213818_font_samples.down,
+    name: '20261207_213818_font_samples'
   },
 ];

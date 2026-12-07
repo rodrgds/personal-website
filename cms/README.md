@@ -42,8 +42,10 @@ The admin wears the site's look (`src/app/(payload)/custom.scss`): Flexoki
 paper and ink, the orange accent, Geist and Geist Serif from `public/fonts`.
 
 Editor blocks live in `src/blocks.ts`: Code, Gallery, Collapsible
-(`<details>`) and Math, plus inline Logo, Key and Age (the live age the home
-bio shows). The site renders each in `src/lib/cms/richtext.ts`; a new block
+(`<details>`), Font sample (a section set in a font, with the stylesheet
+that loads it), Custom HTML (put in the page as written, scripts included:
+demos, widgets, embeds) and Math, plus inline Logo, Key and Age (the live
+age the home bio shows). The site renders each in `src/lib/cms/richtext.ts`; a new block
 needs a case there. The dashboard
 (`src/components/dashboard/`) has shortcuts, the posts with drafts first,
 counts and hidden rows, each sync source's health, and recent edits; the Uses list opens with the whole tree above the
