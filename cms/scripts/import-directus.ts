@@ -178,10 +178,24 @@ if (PARTS.has("content") && process.env.REPLACE_CONTENT !== "yes") {
 /** Writes made here must not ask the site to refresh, row by row. */
 const context = { skipRefresh: true };
 
+/** GETs only, so a retry is safe. Directus closes idle keep-alive sockets
+ * while a page of rows is being written here, and the next read can land on
+ * one ("other side closed"). */
+async function get(url: string): Promise<Response> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await fetch(url, {
+        headers: { Authorization: `Bearer ${TOKEN}` },
+      });
+    } catch (error) {
+      if (attempt >= 4) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 1000 * attempt));
+    }
+  }
+}
+
 async function directus<T>(path: string): Promise<T> {
-  const response = await fetch(`${DIRECTUS_URL}${path}`, {
-    headers: { Authorization: `Bearer ${TOKEN}` },
-  });
+  const response = await get(`${DIRECTUS_URL}${path}`);
   if (!response.ok) throw new Error(`GET ${path}: ${response.status}`);
   const body: { data: T } = await response.json();
   return body.data;
@@ -248,9 +262,7 @@ async function importFiles(payload: Payload): Promise<Files> {
   const logos = new Set<string>();
   for (const [index, file] of files.entries()) {
     const id = file.id;
-    const response = await fetch(`${DIRECTUS_URL}/assets/${id}`, {
-      headers: { Authorization: `Bearer ${TOKEN}` },
-    });
+    const response = await get(`${DIRECTUS_URL}/assets/${id}`);
     if (!response.ok) {
       console.warn(`skipped file ${id}: ${response.status}`);
       continue;
