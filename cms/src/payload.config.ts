@@ -30,8 +30,11 @@ import { Media } from "./collections/Media";
 import { Pages } from "./collections/Pages";
 import { Posts } from "./collections/Posts";
 import { Socials } from "./collections/Socials";
+import { SYNCED } from "./collections/synced";
 import { Uses } from "./collections/Uses";
 import { Homepage } from "./globals/Homepage";
+import { migrations } from "./migrations";
+import { refreshAfterGlobalChange, withRefresh } from "./refresh";
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -80,17 +83,13 @@ export default buildConfig({
     },
   },
   collections: [
-    Posts,
-    Pages,
-    CvEntries,
-    CvSkills,
-    Uses,
-    Faves,
-    Socials,
-    Media,
+    ...[Posts, Pages, CvEntries, CvSkills, Uses, Faves, Socials, Media].map(
+      withRefresh,
+    ),
     {
       slug: "users",
-      auth: true,
+      // The site and its sync jobs sign in with an API key (the `site` user).
+      auth: { useAPIKey: true },
       admin: {
         group: "Settings",
         useAsTitle: "email",
@@ -98,8 +97,14 @@ export default buildConfig({
       },
       fields: [],
     },
+    ...SYNCED,
   ],
-  globals: [Homepage],
+  globals: [
+    {
+      ...Homepage,
+      hooks: { afterChange: [refreshAfterGlobalChange] },
+    },
+  ],
   editor: lexicalEditor({
     features: ({ defaultFeatures }) => [
       // Links can point at a post, page or CV entry, and follow it when its
@@ -126,15 +131,42 @@ export default buildConfig({
   folders: { browseByFolder: false },
   secret: process.env.PAYLOAD_SECRET ?? "",
   typescript: { outputFile: path.resolve(dirname, "payload-types.ts") },
+  // Locally the schema follows the config (push); production applies the
+  // migrations in src/migrations when it starts (`bun run migrate:create`
+  // after changing fields).
   db: sqliteAdapter({
     client: { url: process.env.DATABASE_URL ?? "file:./cms.db" },
+    migrationDir: path.resolve(dirname, "migrations"),
+    prodMigrations: migrations,
   }),
   sharp,
+  // Users the environment names are created when missing, never changed:
+  // the admin (production's first login) and the site's API user.
   async onInit(payload) {
-    if (!isDev) return;
-    const { totalDocs } = await payload.count({ collection: "users" });
-    if (totalDocs === 0) {
-      await payload.create({ collection: "users", data: DEV_USER });
+    const ensure = async (data: {
+      email: string;
+      password: string;
+      enableAPIKey?: boolean;
+      apiKey?: string;
+    }) => {
+      const { totalDocs } = await payload.count({
+        collection: "users",
+        where: { email: { equals: data.email } },
+      });
+      if (totalDocs === 0) await payload.create({ collection: "users", data });
+    };
+    if (isDev) await ensure(DEV_USER);
+    const { ADMIN_EMAIL, ADMIN_PASSWORD, SITE_API_KEY } = process.env;
+    if (ADMIN_EMAIL && ADMIN_PASSWORD) {
+      await ensure({ email: ADMIN_EMAIL, password: ADMIN_PASSWORD });
+    }
+    if (SITE_API_KEY) {
+      await ensure({
+        email: "site@rgo.pt",
+        password: crypto.randomUUID(),
+        enableAPIKey: true,
+        apiKey: SITE_API_KEY,
+      });
     }
   },
 });

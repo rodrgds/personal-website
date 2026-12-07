@@ -12,7 +12,8 @@ export const Media: CollectionConfig = {
   },
   access: { read: () => true },
   upload: {
-    staticDir: "media",
+    // MEDIA_DIR on the server (outside the checkout); ./media locally.
+    staticDir: process.env.MEDIA_DIR ?? "media",
     focalPoint: true,
     imageSizes: [
       { name: "thumbnail", width: 400 },
@@ -23,6 +24,16 @@ export const Media: CollectionConfig = {
   },
   fields: [
     { name: "alt", type: "text" },
+    {
+      name: "directusId",
+      type: "text",
+      index: true,
+      admin: {
+        readOnly: true,
+        position: "sidebar",
+        description: "Its id in Directus: old /media/<id> links still work.",
+      },
+    },
     {
       name: "contrast",
       type: "select",

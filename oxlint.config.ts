@@ -14,6 +14,7 @@ export default {
     "tools/oxlint/anti-slop/**",
     "cms/src/payload-types.ts",
     "cms/src/app/(payload)/**",
+    "cms/src/migrations/**",
   ],
   jsPlugins: [
     { name: "anti-slop", specifier: "./tools/oxlint/anti-slop/index.ts" },

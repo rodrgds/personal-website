@@ -1,18 +1,27 @@
 /**
- * Copies the site's content from Directus into this local Payload database.
- * It only reads Directus (GET requests); production keeps running as it is.
- * Every run empties the local content collections and media first, so it
- * can be repeated to pick up newer edits.
+ * Copies Directus into Payload. It only reads Directus (GET requests).
+ * IMPORT names the parts, comma-separated:
  *
- *   bun run import:directus
+ * - `content`: empties Payload's content collections and media, then copies
+ *   them again. It replaces edits made in Payload, so it also needs
+ *   REPLACE_CONTENT=yes.
+ * - `synced`: copies the synced tables' rows that Payload does not have yet,
+ *   leaving existing ones alone; run it again after the switch to pick up
+ *   rows Directus received in between.
+ *
+ *   IMPORT=content,synced REPLACE_CONTENT=yes bun run import:directus
+ *
+ * DIRECTUS_URL and DIRECTUS_ACCESS_TOKEN come from the environment, or else
+ * the site's .env.
  */
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { parseEnv } from "node:util";
 
 import { editorConfigFactory } from "@payloadcms/richtext-lexical";
-import type { CollectionSlug, Payload } from "payload";
+import type { CollectionSlug, JsonObject, Payload } from "payload";
 import { getPayload } from "payload";
 
+import { SYNCED } from "../src/collections/synced";
 import config from "../src/payload.config";
 import { type Files, markdownToLexical } from "./markdown";
 
@@ -48,6 +57,8 @@ interface DirectusPost {
   description: Text;
   body: Text;
   published_at: string;
+  date_created: string | null;
+  date_updated: string | null;
   katex: Flag;
   tags: List;
   cover_image: Text;
@@ -138,16 +149,34 @@ interface DirectusSocial {
   primary: Flag;
 }
 
-const rootEnv = parseEnv(
-  readFileSync(new URL("../../.env", import.meta.url), "utf8"),
-);
-const DIRECTUS_URL = rootEnv.DIRECTUS_URL?.replace(/\/$/, "");
-const TOKEN = rootEnv.DIRECTUS_ACCESS_TOKEN;
+const siteEnv = new URL("../../.env", import.meta.url);
+const rootEnv = existsSync(siteEnv)
+  ? parseEnv(readFileSync(siteEnv, "utf8"))
+  : {};
+const DIRECTUS_URL = (
+  process.env.DIRECTUS_INTERNAL_URL ??
+  process.env.DIRECTUS_URL ??
+  rootEnv.DIRECTUS_URL
+)?.replace(/\/$/, "");
+const TOKEN =
+  process.env.DIRECTUS_ACCESS_TOKEN ?? rootEnv.DIRECTUS_ACCESS_TOKEN;
 if (!DIRECTUS_URL || !TOKEN) {
+  throw new Error("DIRECTUS_URL and DIRECTUS_ACCESS_TOKEN must be set");
+}
+const PARTS = new Set((process.env.IMPORT ?? "").split(",").filter(Boolean));
+if (
+  PARTS.size === 0 ||
+  [...PARTS].some((part) => !["content", "synced"].includes(part))
+) {
+  throw new Error("Set IMPORT to content, synced or content,synced");
+}
+if (PARTS.has("content") && process.env.REPLACE_CONTENT !== "yes") {
   throw new Error(
-    "DIRECTUS_URL and DIRECTUS_ACCESS_TOKEN must be set in ../.env",
+    "IMPORT=content replaces Payload's content: set REPLACE_CONTENT=yes",
   );
 }
+/** Writes made here must not ask the site to refresh, row by row. */
+const context = { skipRefresh: true };
 
 async function directus<T>(path: string): Promise<T> {
   const response = await fetch(`${DIRECTUS_URL}${path}`, {
@@ -189,6 +218,7 @@ const CONTENT: CollectionSlug[] = [
 async function emptyLocal(payload: Payload) {
   for (const collection of [...CONTENT, "media", "payload-folders"] as const) {
     await payload.delete({
+      context,
       collection,
       where: { id: { exists: true } },
       overrideAccess: true,
@@ -203,6 +233,7 @@ async function importFiles(payload: Payload): Promise<Files> {
   const folderIds = new Map<string, number>();
   for (const folder of folders) {
     const created = await payload.create({
+      context,
       collection: "payload-folders",
       data: { name: folder.name, folderType: ["media"] },
     });
@@ -228,8 +259,10 @@ async function importFiles(payload: Payload): Promise<Files> {
     const tags = strings(file.tags);
     const title = str(file.title);
     const created = await payload.create({
+      context,
       collection: "media",
       data: {
+        directusId: id,
         alt:
           str(file.description) ?? (title?.includes("/") ? undefined : title),
         contrast: (["white", "black", "monochrome"] as const).find((tone) =>
@@ -254,17 +287,17 @@ async function importFiles(payload: Payload): Promise<Files> {
     const dark = file.dark_variant ? ids.get(file.dark_variant) : undefined;
     if (own && dark) {
       await payload.update({
+        context,
         collection: "media",
         id: own,
         data: { darkVariant: dark },
       });
     }
   }
-  return { ids, logos };
+  return { ids, logos, alts: new Map() };
 }
 
-async function main() {
-  const payload = await getPayload({ config });
+async function importContent(payload: Payload) {
   const bodyField = payload.collections.posts.config.flattenedFields.find(
     (field) => field.name === "body",
   );
@@ -289,6 +322,7 @@ async function main() {
 
   const homepage = await directus<DirectusHomepage>("/items/homepage");
   await payload.updateGlobal({
+    context,
     slug: "homepage",
     data: {
       title: homepage.title,
@@ -302,6 +336,7 @@ async function main() {
 
   for (const post of await items<DirectusPost>("posts", "published_at")) {
     await payload.create({
+      context,
       collection: "posts",
       data: {
         title: post.title,
@@ -309,6 +344,9 @@ async function main() {
         description: post.description ?? "",
         body: mdRequired(post.body, `post ${post.id}`),
         publishedAt: post.published_at,
+        // The site shows "updated" from this, so keep Directus' own dates.
+        createdAt: post.date_created ?? post.published_at,
+        updatedAt: post.date_updated ?? post.published_at,
         unlisted: post.status === "unlisted",
         katex: bool(post.katex),
         tags: strings(post.tags),
@@ -320,6 +358,7 @@ async function main() {
 
   for (const page of await items<DirectusPage>("pages", "id")) {
     await payload.create({
+      context,
       collection: "pages",
       data: {
         slug: page.id,
@@ -338,6 +377,7 @@ async function main() {
   const cvRows = await items<DirectusCvEntry>("cv_entries", "start_date");
   for (const entry of cvRows) {
     const created = await payload.create({
+      context,
       collection: "cv-entries",
       data: {
         kind:
@@ -399,6 +439,7 @@ async function main() {
     const related = strings(entry.related).flatMap((id) => cvIds.get(id) ?? []);
     if (related.length > 0) {
       await payload.update({
+        context,
         collection: "cv-entries",
         id: cvIds.get(entry.id) ?? 0,
         data: { related },
@@ -408,6 +449,7 @@ async function main() {
 
   for (const skill of await items<DirectusCvSkill>("cv_skills")) {
     await payload.create({
+      context,
       collection: "cv-skills",
       data: {
         slug: skill.id,
@@ -421,6 +463,7 @@ async function main() {
   const useRows = await items<DirectusUse>("uses");
   for (const use of useRows) {
     const created = await payload.create({
+      context,
       collection: "uses",
       data: {
         name: use.name,
@@ -440,6 +483,7 @@ async function main() {
     const parent = use.parent ? useIds.get(use.parent) : undefined;
     if (parent) {
       await payload.update({
+        context,
         collection: "uses",
         id: useIds.get(use.id) ?? 0,
         data: { parent },
@@ -449,6 +493,7 @@ async function main() {
 
   for (const fave of await items<DirectusFave>("faves")) {
     await payload.create({
+      context,
       collection: "faves",
       data: {
         kind:
@@ -484,6 +529,7 @@ async function main() {
 
   for (const social of await items<DirectusSocial>("socials")) {
     await payload.create({
+      context,
       collection: "socials",
       data: {
         label: social.label,
@@ -496,11 +542,114 @@ async function main() {
     });
   }
 
+  // Alt text written in the Markdown moves onto the media item, where
+  // Payload keeps it, unless the file already had one.
+  for (const [id, alt] of files.alts) {
+    const doc = await payload.findByID({ collection: "media", id, depth: 0 });
+    if (!doc.alt) {
+      await payload.update({ collection: "media", id, context, data: { alt } });
+    }
+  }
+
   for (const collection of CONTENT) {
     const { totalDocs } = await payload.count({ collection });
     console.log(`${collection}: ${totalDocs}`);
   }
   console.log(`media: ${files.ids.size}`);
+}
+
+type Row = JsonObject;
+const PAGE = 2000;
+
+/**
+ * Copies each synced table's rows that Payload lacks, by id. Directus
+ * columns the collection does not declare are left out and reported.
+ */
+async function importSynced(payload: Payload) {
+  for (const collection of SYNCED) {
+    const slug = collection.slug;
+    if (!isSyncedSlug(slug)) continue;
+    const fields = new Map(
+      payload.collections[slug].config.flattenedFields.map((field) => [
+        field.name,
+        field.type,
+      ]),
+    );
+    const existing = await payload.find({
+      collection: slug,
+      pagination: false,
+      depth: 0,
+      select: { id: true },
+    });
+    const have = new Set(existing.docs.map((doc) => String(doc.id)));
+    const dropped = new Map<string, number>();
+    let created = 0;
+    let seen = 0;
+    for (let page = 1; ; page++) {
+      const rows = await directus<Row[]>(
+        `/items/${slug}?limit=${PAGE}&page=${page}&sort=id`,
+      );
+      seen += rows.length;
+      const missing = rows.filter((row) => !have.has(String(row.id)));
+      for (const row of missing) {
+        const data: Row = {};
+        for (const [key, value] of Object.entries(row)) {
+          const type = fields.get(key);
+          if (type === undefined) {
+            if (value !== null) dropped.set(key, (dropped.get(key) ?? 0) + 1);
+          } else {
+            data[key] =
+              type === "checkbox" ? value === true || value === 1 : value;
+          }
+        }
+        await payload.create({
+          collection: slug,
+          context,
+          // SAFETY: the keys are the collection's own fields (checked
+          // above) with the values Directus stored for them.
+          data: data as never,
+        });
+        created += 1;
+      }
+      if (rows.length < PAGE) break;
+    }
+    const lost = [...dropped].map(([key, count]) => `${key} (${count})`);
+    console.log(
+      `${slug}: ${seen} in Directus, ${created} copied` +
+        (lost.length ? `; not copied: ${lost.join(", ")}` : ""),
+    );
+  }
+}
+
+type SyncedSlug =
+  | "data_sources"
+  | "sync_runs"
+  | "music_scrobbles"
+  | "music_recordings"
+  | "workouts"
+  | "routines"
+  | "exercise_templates"
+  | "health_days"
+  | "sleep_sessions"
+  | "contributions"
+  | "github_repos"
+  | "github_commits"
+  | "watch_history"
+  | "tmdb_titles"
+  | "weather_days"
+  | "heart_rate"
+  | "thoughts";
+const SYNCED_SLUGS = new Set<string>(
+  SYNCED.map((collection) => collection.slug),
+);
+function isSyncedSlug(slug: string): slug is SyncedSlug {
+  return SYNCED_SLUGS.has(slug);
+}
+
+async function main() {
+  const payload = await getPayload({ config });
+  if (PARTS.has("content")) await importContent(payload);
+  if (PARTS.has("synced")) await importSynced(payload);
   process.exit(0);
 }
 

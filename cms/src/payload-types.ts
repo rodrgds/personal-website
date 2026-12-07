@@ -76,6 +76,23 @@ export interface Config {
     socials: Social;
     media: Media;
     users: User;
+    data_sources: DataSource;
+    sync_runs: SyncRun;
+    music_scrobbles: MusicScrobble;
+    music_recordings: MusicRecording;
+    workouts: Workout;
+    routines: Routine;
+    exercise_templates: ExerciseTemplate;
+    health_days: HealthDay;
+    sleep_sessions: SleepSession;
+    contributions: Contribution;
+    github_repos: GithubRepo;
+    github_commits: GithubCommit;
+    watch_history: WatchHistory;
+    tmdb_titles: TmdbTitle;
+    weather_days: WeatherDay;
+    heart_rate: HeartRate;
+    thoughts: Thought;
     'payload-kv': PayloadKv;
     'payload-folders': FolderInterface;
     'payload-locked-documents': PayloadLockedDocument;
@@ -100,6 +117,23 @@ export interface Config {
     socials: SocialsSelect<false> | SocialsSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
     users: UsersSelect<false> | UsersSelect<true>;
+    data_sources: DataSourcesSelect<false> | DataSourcesSelect<true>;
+    sync_runs: SyncRunsSelect<false> | SyncRunsSelect<true>;
+    music_scrobbles: MusicScrobblesSelect<false> | MusicScrobblesSelect<true>;
+    music_recordings: MusicRecordingsSelect<false> | MusicRecordingsSelect<true>;
+    workouts: WorkoutsSelect<false> | WorkoutsSelect<true>;
+    routines: RoutinesSelect<false> | RoutinesSelect<true>;
+    exercise_templates: ExerciseTemplatesSelect<false> | ExerciseTemplatesSelect<true>;
+    health_days: HealthDaysSelect<false> | HealthDaysSelect<true>;
+    sleep_sessions: SleepSessionsSelect<false> | SleepSessionsSelect<true>;
+    contributions: ContributionsSelect<false> | ContributionsSelect<true>;
+    github_repos: GithubReposSelect<false> | GithubReposSelect<true>;
+    github_commits: GithubCommitsSelect<false> | GithubCommitsSelect<true>;
+    watch_history: WatchHistorySelect<false> | WatchHistorySelect<true>;
+    tmdb_titles: TmdbTitlesSelect<false> | TmdbTitlesSelect<true>;
+    weather_days: WeatherDaysSelect<false> | WeatherDaysSelect<true>;
+    heart_rate: HeartRateSelect<false> | HeartRateSelect<true>;
+    thoughts: ThoughtsSelect<false> | ThoughtsSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-folders': PayloadFoldersSelect<false> | PayloadFoldersSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
@@ -204,6 +238,10 @@ export interface Post {
 export interface Media {
   id: number;
   alt?: string | null;
+  /**
+   * Its id in Directus: old /media/<id> links still work.
+   */
+  directusId?: string | null;
   /**
    * Logos only: how the site keeps it readable.
    */
@@ -574,6 +612,10 @@ export interface User {
   id: number;
   updatedAt: string;
   createdAt: string;
+  enableAPIKey?: boolean | null;
+  apiKey?: string | null;
+  apiKeyIndex?: string | null;
+  hasAPIKey?: boolean | null;
   email: string;
   resetPasswordToken?: string | null;
   resetPasswordExpiration?: string | null;
@@ -591,6 +633,395 @@ export interface User {
     | null;
   password?: string | null;
   collection: 'users';
+}
+/**
+ * Import cursors and health of each sync.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "data_sources".
+ */
+export interface DataSource {
+  id: string;
+  label?: string | null;
+  cursor?: string | null;
+  state?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  status?: string | null;
+  last_synced_at?: string | null;
+  last_success_at?: string | null;
+  last_error?: string | null;
+  records_synced?: number | null;
+}
+/**
+ * One record for each import attempt.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "sync_runs".
+ */
+export interface SyncRun {
+  id: string;
+  source?: string | null;
+  mode?: string | null;
+  status?: string | null;
+  started_at?: string | null;
+  finished_at?: string | null;
+  records_seen?: number | null;
+  records_written?: number | null;
+  cursor_before?: string | null;
+  cursor_after?: string | null;
+  error?: string | null;
+}
+/**
+ * Every listen from ListenBrainz.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "music_scrobbles".
+ */
+export interface MusicScrobble {
+  id: string;
+  source_id?: string | null;
+  played_at?: string | null;
+  uts?: number | null;
+  artist?: string | null;
+  artist_mbid?: string | null;
+  track?: string | null;
+  track_mbid?: string | null;
+  album?: string | null;
+  album_mbid?: string | null;
+  url?: string | null;
+  image_url?: string | null;
+  recording_mbid?: string | null;
+}
+/**
+ * MusicBrainz details of each song played.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "music_recordings".
+ */
+export interface MusicRecording {
+  id: string;
+  title?: string | null;
+  artist?: string | null;
+  length_seconds?: number | null;
+  release_date?: string | null;
+  genres?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  genre?: string | null;
+  genre_family?: string | null;
+  artist_area?: string | null;
+  artist_type?: string | null;
+  global_listeners?: number | null;
+  global_listens?: number | null;
+  fetched_at?: string | null;
+}
+/**
+ * Hevy workouts, with tombstones.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "workouts".
+ */
+export interface Workout {
+  id: string;
+  title?: string | null;
+  routine_id?: string | null;
+  description?: string | null;
+  start_time?: string | null;
+  end_time?: string | null;
+  created_at?: string | null;
+  updated_at?: string | null;
+  deleted_at?: string | null;
+  duration_minutes?: number | null;
+  payload?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+}
+/**
+ * Hevy routines and their folders.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "routines".
+ */
+export interface Routine {
+  id: string;
+  title?: string | null;
+  folder_id?: number | null;
+  folder_title?: string | null;
+  updated_at?: string | null;
+  payload?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+}
+/**
+ * Hevy exercises and their muscle groups.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "exercise_templates".
+ */
+export interface ExerciseTemplate {
+  id: string;
+  title?: string | null;
+  primary_muscle_group?: string | null;
+  secondary_muscle_groups?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  is_custom?: boolean | null;
+}
+/**
+ * Daily phone health totals (Health Connect).
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "health_days".
+ */
+export interface HealthDay {
+  id: string;
+  date?: string | null;
+  timezone?: string | null;
+  observed_at?: string | null;
+  steps?: number | null;
+  sleep_minutes?: number | null;
+  active_minutes?: number | null;
+  resting_hr?: number | null;
+  avg_hr?: number | null;
+  min_hr?: number | null;
+  max_hr?: number | null;
+  hrv_ms?: number | null;
+  spo2_pct?: number | null;
+  respiratory_rate?: number | null;
+  distance_m?: number | null;
+  active_calories?: number | null;
+  total_calories?: number | null;
+  weight_kg?: number | null;
+  body_fat_pct?: number | null;
+  vo2_max?: number | null;
+  source?: string | null;
+}
+/**
+ * Sleep sessions, by the day they ended.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "sleep_sessions".
+ */
+export interface SleepSession {
+  id: string;
+  date?: string | null;
+  session_start_time?: string | null;
+  session_end_time?: string | null;
+  duration_seconds?: number | null;
+  deep_seconds?: number | null;
+  rem_seconds?: number | null;
+  light_seconds?: number | null;
+  awake_seconds?: number | null;
+  data_origin?: string | null;
+  observed_at?: string | null;
+  source?: string | null;
+}
+/**
+ * Daily GitHub contributions and LeetCode submissions.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "contributions".
+ */
+export interface Contribution {
+  id: string;
+  source?: string | null;
+  date?: string | null;
+  count?: number | null;
+}
+/**
+ * Public GitHub repositories, with languages.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "github_repos".
+ */
+export interface GithubRepo {
+  id: string;
+  name?: string | null;
+  description?: string | null;
+  primary_language?: string | null;
+  languages?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  stars?: number | null;
+  forks?: number | null;
+  is_fork?: boolean | null;
+  is_archived?: boolean | null;
+  created_at?: string | null;
+  pushed_at?: string | null;
+  url?: string | null;
+}
+/**
+ * Commits on public non-fork repositories.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "github_commits".
+ */
+export interface GithubCommit {
+  id: string;
+  repo?: string | null;
+  sha?: string | null;
+  committed_at?: string | null;
+  message?: string | null;
+  additions?: number | null;
+  deletions?: number | null;
+  changed_files?: number | null;
+  language?: string | null;
+}
+/**
+ * Every film and episode on the WeTrakr profile.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "watch_history".
+ */
+export interface WatchHistory {
+  id: string;
+  kind?: string | null;
+  title?: string | null;
+  show_title?: string | null;
+  season?: number | null;
+  episode?: number | null;
+  year?: number | null;
+  watched_at?: string | null;
+  watched_at_unknown?: boolean | null;
+  is_backfill?: boolean | null;
+  plays?: number | null;
+  tmdb_id?: number | null;
+  title_id?: string | null;
+  runtime_minutes?: number | null;
+  poster_url?: string | null;
+  rating?: number | null;
+}
+/**
+ * TMDB details of each film and show watched.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "tmdb_titles".
+ */
+export interface TmdbTitle {
+  id: string;
+  kind?: string | null;
+  title?: string | null;
+  release_year?: number | null;
+  genres?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  genre?: string | null;
+  countries?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  language?: string | null;
+  runtime_minutes?: number | null;
+  fetched_at?: string | null;
+}
+/**
+ * Daily weather in Porto (Open-Meteo).
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "weather_days".
+ */
+export interface WeatherDay {
+  id: string;
+  date?: string | null;
+  temp_max_c?: number | null;
+  temp_min_c?: number | null;
+  temp_mean_c?: number | null;
+  rain_mm?: number | null;
+  rain_hours?: number | null;
+  sunshine_hours?: number | null;
+  daylight_hours?: number | null;
+  wind_max_kmh?: number | null;
+  weather_code?: number | null;
+  sunrise?: string | null;
+  sunset?: string | null;
+}
+/**
+ * Heart rate in 15-minute buckets.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "heart_rate".
+ */
+export interface HeartRate {
+  id: string;
+  time?: string | null;
+  bpm?: number | null;
+  min_bpm?: number | null;
+  max_bpm?: number | null;
+  samples?: number | null;
+}
+/**
+ * Short posts, read from Bluesky.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "thoughts".
+ */
+export interface Thought {
+  id: string;
+  platform?: string | null;
+  text?: string | null;
+  published_at?: string | null;
+  url?: string | null;
+  reply_to?: string | null;
+  images?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  likes?: number | null;
+  reposts?: number | null;
+  replies?: number | null;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -651,6 +1082,74 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'users';
         value: number | User;
+      } | null)
+    | ({
+        relationTo: 'data_sources';
+        value: string | DataSource;
+      } | null)
+    | ({
+        relationTo: 'sync_runs';
+        value: string | SyncRun;
+      } | null)
+    | ({
+        relationTo: 'music_scrobbles';
+        value: string | MusicScrobble;
+      } | null)
+    | ({
+        relationTo: 'music_recordings';
+        value: string | MusicRecording;
+      } | null)
+    | ({
+        relationTo: 'workouts';
+        value: string | Workout;
+      } | null)
+    | ({
+        relationTo: 'routines';
+        value: string | Routine;
+      } | null)
+    | ({
+        relationTo: 'exercise_templates';
+        value: string | ExerciseTemplate;
+      } | null)
+    | ({
+        relationTo: 'health_days';
+        value: string | HealthDay;
+      } | null)
+    | ({
+        relationTo: 'sleep_sessions';
+        value: string | SleepSession;
+      } | null)
+    | ({
+        relationTo: 'contributions';
+        value: string | Contribution;
+      } | null)
+    | ({
+        relationTo: 'github_repos';
+        value: string | GithubRepo;
+      } | null)
+    | ({
+        relationTo: 'github_commits';
+        value: string | GithubCommit;
+      } | null)
+    | ({
+        relationTo: 'watch_history';
+        value: string | WatchHistory;
+      } | null)
+    | ({
+        relationTo: 'tmdb_titles';
+        value: string | TmdbTitle;
+      } | null)
+    | ({
+        relationTo: 'weather_days';
+        value: string | WeatherDay;
+      } | null)
+    | ({
+        relationTo: 'heart_rate';
+        value: string | HeartRate;
+      } | null)
+    | ({
+        relationTo: 'thoughts';
+        value: string | Thought;
       } | null)
     | ({
         relationTo: 'payload-folders';
@@ -870,6 +1369,7 @@ export interface SocialsSelect<T extends boolean = true> {
  */
 export interface MediaSelect<T extends boolean = true> {
   alt?: T;
+  directusId?: T;
   contrast?: T;
   darkVariant?: T;
   folder?: T;
@@ -916,6 +1416,10 @@ export interface MediaSelect<T extends boolean = true> {
 export interface UsersSelect<T extends boolean = true> {
   updatedAt?: T;
   createdAt?: T;
+  enableAPIKey?: T;
+  apiKey?: T;
+  apiKeyIndex?: T;
+  hasAPIKey?: T;
   email?: T;
   resetPasswordToken?: T;
   resetPasswordExpiration?: T;
@@ -931,6 +1435,289 @@ export interface UsersSelect<T extends boolean = true> {
         createdAt?: T;
         expiresAt?: T;
       };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "data_sources_select".
+ */
+export interface DataSourcesSelect<T extends boolean = true> {
+  id?: T;
+  label?: T;
+  cursor?: T;
+  state?: T;
+  status?: T;
+  last_synced_at?: T;
+  last_success_at?: T;
+  last_error?: T;
+  records_synced?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "sync_runs_select".
+ */
+export interface SyncRunsSelect<T extends boolean = true> {
+  id?: T;
+  source?: T;
+  mode?: T;
+  status?: T;
+  started_at?: T;
+  finished_at?: T;
+  records_seen?: T;
+  records_written?: T;
+  cursor_before?: T;
+  cursor_after?: T;
+  error?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "music_scrobbles_select".
+ */
+export interface MusicScrobblesSelect<T extends boolean = true> {
+  id?: T;
+  source_id?: T;
+  played_at?: T;
+  uts?: T;
+  artist?: T;
+  artist_mbid?: T;
+  track?: T;
+  track_mbid?: T;
+  album?: T;
+  album_mbid?: T;
+  url?: T;
+  image_url?: T;
+  recording_mbid?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "music_recordings_select".
+ */
+export interface MusicRecordingsSelect<T extends boolean = true> {
+  id?: T;
+  title?: T;
+  artist?: T;
+  length_seconds?: T;
+  release_date?: T;
+  genres?: T;
+  genre?: T;
+  genre_family?: T;
+  artist_area?: T;
+  artist_type?: T;
+  global_listeners?: T;
+  global_listens?: T;
+  fetched_at?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "workouts_select".
+ */
+export interface WorkoutsSelect<T extends boolean = true> {
+  id?: T;
+  title?: T;
+  routine_id?: T;
+  description?: T;
+  start_time?: T;
+  end_time?: T;
+  created_at?: T;
+  updated_at?: T;
+  deleted_at?: T;
+  duration_minutes?: T;
+  payload?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "routines_select".
+ */
+export interface RoutinesSelect<T extends boolean = true> {
+  id?: T;
+  title?: T;
+  folder_id?: T;
+  folder_title?: T;
+  updated_at?: T;
+  payload?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "exercise_templates_select".
+ */
+export interface ExerciseTemplatesSelect<T extends boolean = true> {
+  id?: T;
+  title?: T;
+  primary_muscle_group?: T;
+  secondary_muscle_groups?: T;
+  is_custom?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "health_days_select".
+ */
+export interface HealthDaysSelect<T extends boolean = true> {
+  id?: T;
+  date?: T;
+  timezone?: T;
+  observed_at?: T;
+  steps?: T;
+  sleep_minutes?: T;
+  active_minutes?: T;
+  resting_hr?: T;
+  avg_hr?: T;
+  min_hr?: T;
+  max_hr?: T;
+  hrv_ms?: T;
+  spo2_pct?: T;
+  respiratory_rate?: T;
+  distance_m?: T;
+  active_calories?: T;
+  total_calories?: T;
+  weight_kg?: T;
+  body_fat_pct?: T;
+  vo2_max?: T;
+  source?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "sleep_sessions_select".
+ */
+export interface SleepSessionsSelect<T extends boolean = true> {
+  id?: T;
+  date?: T;
+  session_start_time?: T;
+  session_end_time?: T;
+  duration_seconds?: T;
+  deep_seconds?: T;
+  rem_seconds?: T;
+  light_seconds?: T;
+  awake_seconds?: T;
+  data_origin?: T;
+  observed_at?: T;
+  source?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "contributions_select".
+ */
+export interface ContributionsSelect<T extends boolean = true> {
+  id?: T;
+  source?: T;
+  date?: T;
+  count?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "github_repos_select".
+ */
+export interface GithubReposSelect<T extends boolean = true> {
+  id?: T;
+  name?: T;
+  description?: T;
+  primary_language?: T;
+  languages?: T;
+  stars?: T;
+  forks?: T;
+  is_fork?: T;
+  is_archived?: T;
+  created_at?: T;
+  pushed_at?: T;
+  url?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "github_commits_select".
+ */
+export interface GithubCommitsSelect<T extends boolean = true> {
+  id?: T;
+  repo?: T;
+  sha?: T;
+  committed_at?: T;
+  message?: T;
+  additions?: T;
+  deletions?: T;
+  changed_files?: T;
+  language?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "watch_history_select".
+ */
+export interface WatchHistorySelect<T extends boolean = true> {
+  id?: T;
+  kind?: T;
+  title?: T;
+  show_title?: T;
+  season?: T;
+  episode?: T;
+  year?: T;
+  watched_at?: T;
+  watched_at_unknown?: T;
+  is_backfill?: T;
+  plays?: T;
+  tmdb_id?: T;
+  title_id?: T;
+  runtime_minutes?: T;
+  poster_url?: T;
+  rating?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "tmdb_titles_select".
+ */
+export interface TmdbTitlesSelect<T extends boolean = true> {
+  id?: T;
+  kind?: T;
+  title?: T;
+  release_year?: T;
+  genres?: T;
+  genre?: T;
+  countries?: T;
+  language?: T;
+  runtime_minutes?: T;
+  fetched_at?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "weather_days_select".
+ */
+export interface WeatherDaysSelect<T extends boolean = true> {
+  id?: T;
+  date?: T;
+  temp_max_c?: T;
+  temp_min_c?: T;
+  temp_mean_c?: T;
+  rain_mm?: T;
+  rain_hours?: T;
+  sunshine_hours?: T;
+  daylight_hours?: T;
+  wind_max_kmh?: T;
+  weather_code?: T;
+  sunrise?: T;
+  sunset?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "heart_rate_select".
+ */
+export interface HeartRateSelect<T extends boolean = true> {
+  id?: T;
+  time?: T;
+  bpm?: T;
+  min_bpm?: T;
+  max_bpm?: T;
+  samples?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "thoughts_select".
+ */
+export interface ThoughtsSelect<T extends boolean = true> {
+  id?: T;
+  platform?: T;
+  text?: T;
+  published_at?: T;
+  url?: T;
+  reply_to?: T;
+  images?: T;
+  likes?: T;
+  reposts?: T;
+  replies?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema

@@ -26,6 +26,8 @@ import { CODE_LANGUAGES } from "../src/blocks";
 export interface Files {
   ids: Map<string, number>;
   logos: Set<string>;
+  /** Alt text the Markdown gave each picture; it goes on the media item. */
+  alts: Map<number, string>;
 }
 
 type EditorConfig = ReturnType<typeof editorConfigFactory.fromField>;
@@ -192,9 +194,18 @@ class Converter {
     );
     rest = rest.replace(
       IMAGE,
-      (whole, _alt, id: string, title: string | undefined, at: number) => {
+      (
+        whole,
+        alt: string,
+        id: string,
+        title: string | undefined,
+        at: number,
+      ) => {
         const image = this.files.ids.get(id);
         if (!image || this.files.logos.has(id)) return whole;
+        if (alt.trim() && !this.files.alts.has(image)) {
+          this.files.alts.set(image, alt.trim());
+        }
         found.push([
           at,
           { id: randomUUID(), kind: "picture", image, ...titleParts(title) },

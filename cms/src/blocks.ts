@@ -13,6 +13,7 @@ export const CODE_LANGUAGES = {
   ts: "TypeScript",
   js: "JavaScript",
   sh: "Shell",
+  bash: "Bash",
   nix: "Nix",
   sql: "SQL",
   json: "JSON",
