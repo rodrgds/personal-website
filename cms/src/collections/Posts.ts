@@ -1,13 +1,15 @@
 import type { CollectionConfig } from "payload";
 
-import { slug, tags, upload } from "../fields";
+import { CHECK_CELL, slug, tags, upload } from "../fields";
 
 export const Posts: CollectionConfig = {
   slug: "posts",
   admin: {
-    group: "Content",
+    group: "Writing",
     useAsTitle: "title",
-    defaultColumns: ["title", "publishedAt", "_status", "updatedAt"],
+    defaultColumns: ["title", "publishedAt", "_status", "unlisted", "tags"],
+    listSearchableFields: ["title", "slug", "description"],
+    pagination: { defaultLimit: 25 },
     description: "Writings at /posts/<slug>. Only published posts show.",
   },
   defaultSort: "-publishedAt",
@@ -33,7 +35,7 @@ export const Posts: CollectionConfig = {
       defaultValue: () => new Date(),
       admin: {
         position: "sidebar",
-        date: { pickerAppearance: "dayOnly", displayFormat: "dd/MM/yyyy" },
+        date: { pickerAppearance: "dayOnly", displayFormat: "d MMM yyyy" },
         description: "The page shows the last save too, when it is later.",
       },
     },
@@ -42,6 +44,7 @@ export const Posts: CollectionConfig = {
       type: "checkbox",
       defaultValue: false,
       admin: {
+        components: CHECK_CELL,
         position: "sidebar",
         description: "Published but left out of lists; opens by link.",
       },
@@ -50,7 +53,11 @@ export const Posts: CollectionConfig = {
       name: "katex",
       type: "checkbox",
       defaultValue: false,
-      admin: { position: "sidebar", description: "Turn on for $math$." },
+      admin: {
+        components: CHECK_CELL,
+        position: "sidebar",
+        description: "Turn on for $math$.",
+      },
     },
     upload("coverImage", undefined, "sidebar"),
   ],

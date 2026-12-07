@@ -48,11 +48,14 @@ export const tags = (name = "tags"): Field => ({
   admin: { position: "sidebar" },
 });
 
+/** List cell for a checkbox: a mark when on, nothing when off. */
+export const CHECK_CELL = { Cell: "/components/CheckCell" };
+
 export const hidden = (description?: string): Field => ({
   name: "hidden",
   type: "checkbox",
   defaultValue: false,
-  admin: { position: "sidebar", description },
+  admin: { position: "sidebar", description, components: CHECK_CELL },
 });
 
 export const upload = (
@@ -63,5 +66,9 @@ export const upload = (
   name,
   type: "upload",
   relationTo: "media",
-  admin: { description, position },
+  admin: {
+    description,
+    position,
+    components: { Cell: "/components/ThumbCell" },
+  },
 });

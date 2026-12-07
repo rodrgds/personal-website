@@ -1,6 +1,7 @@
 import type { CollectionConfig, Field } from "payload";
 
 import {
+  CHECK_CELL,
   hidden,
   lines,
   onlyFor,
@@ -24,9 +25,20 @@ export const CvEntries: CollectionConfig = {
   slug: "cv-entries",
   labels: { singular: "CV entry", plural: "CV entries" },
   admin: {
-    group: "Content",
+    group: "CV",
     useAsTitle: "name",
-    defaultColumns: ["logo", "name", "kind", "startDate", "featured"],
+    defaultColumns: [
+      "logo",
+      "name",
+      "kind",
+      "role",
+      "startDate",
+      "endDate",
+      "featured",
+      "hidden",
+    ],
+    groupBy: true,
+    pagination: { defaultLimit: 50 },
     listSearchableFields: ["name", "slug", "org", "role"],
     description: "Every CV entry. /cv, /cv/<slug> and the PDF read from here.",
   },
@@ -121,7 +133,7 @@ export const CvEntries: CollectionConfig = {
         type: "date",
         required: true,
         admin: {
-          date: { pickerAppearance: "monthOnly", displayFormat: "MM/yyyy" },
+          date: { pickerAppearance: "monthOnly", displayFormat: "MMM yyyy" },
           description: "The date itself for certificates and awards.",
         },
       },
@@ -129,7 +141,7 @@ export const CvEntries: CollectionConfig = {
         name: "endDate",
         type: "date",
         admin: {
-          date: { pickerAppearance: "monthOnly", displayFormat: "MM/yyyy" },
+          date: { pickerAppearance: "monthOnly", displayFormat: "MMM yyyy" },
           description: "Empty while it is still going.",
           condition: (data) => data?.kind !== "honor",
         },
@@ -174,6 +186,7 @@ export const CvEntries: CollectionConfig = {
       type: "checkbox",
       defaultValue: false,
       admin: {
+        components: CHECK_CELL,
         position: "sidebar",
         description: '/cv shows these first; the rest wait behind "show all".',
       },

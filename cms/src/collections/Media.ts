@@ -6,7 +6,9 @@ export const Media: CollectionConfig = {
   folders: true,
   admin: {
     group: "Files",
-    defaultColumns: ["filename", "alt", "contrast", "updatedAt"],
+    defaultColumns: ["filename", "alt", "folder", "contrast"],
+    listSearchableFields: ["filename", "alt"],
+    pagination: { defaultLimit: 50 },
   },
   access: { read: () => true },
   upload: {

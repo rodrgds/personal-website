@@ -1,12 +1,12 @@
 import type { CollectionConfig } from "payload";
 
-import { row, slug, upload } from "../fields";
+import { CHECK_CELL, row, slug, upload } from "../fields";
 
 export const Socials: CollectionConfig = {
   slug: "socials",
   orderable: true,
   admin: {
-    group: "Content",
+    group: "Lists",
     useAsTitle: "label",
     defaultColumns: ["logo", "label", "handle", "primary"],
     description: "Accounts. Primary ones show on the home page.",
@@ -21,7 +21,10 @@ export const Socials: CollectionConfig = {
       name: "primary",
       type: "checkbox",
       defaultValue: false,
-      admin: { description: 'Shown in the footer; the rest go under "more".' },
+      admin: {
+        components: CHECK_CELL,
+        description: 'Shown in the footer; the rest go under "more".',
+      },
     }),
   ],
 };

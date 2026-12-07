@@ -6,9 +6,20 @@ export const Faves: CollectionConfig = {
   slug: "faves",
   orderable: true,
   admin: {
-    group: "Content",
+    group: "Lists",
     useAsTitle: "title",
-    defaultColumns: ["image", "title", "kind", "rating"],
+    defaultColumns: [
+      "image",
+      "title",
+      "kind",
+      "creator",
+      "year",
+      "rating",
+      "hidden",
+    ],
+    listSearchableFields: ["title", "creator", "slug"],
+    groupBy: true,
+    pagination: { defaultLimit: 50 },
     description:
       "Favourite films, shows, podcasts, books, blogs, articles, videos.",
   },

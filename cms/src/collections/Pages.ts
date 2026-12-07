@@ -5,8 +5,9 @@ import { row, slug, upload } from "../fields";
 export const Pages: CollectionConfig = {
   slug: "pages",
   admin: {
-    group: "Content",
+    group: "Writing",
     useAsTitle: "title",
+    defaultColumns: ["title", "slug", "_status", "updatedAt"],
     description: "Prose pages such as /about.",
   },
   versions: { drafts: { autosave: { interval: 2000 } }, maxPerDoc: 50 },

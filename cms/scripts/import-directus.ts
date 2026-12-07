@@ -6,18 +6,15 @@
  *
  *   bun run import:directus
  */
-import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { parseEnv } from "node:util";
 
-import {
-  convertMarkdownToLexical,
-  editorConfigFactory,
-} from "@payloadcms/richtext-lexical";
+import { editorConfigFactory } from "@payloadcms/richtext-lexical";
 import type { CollectionSlug, Payload } from "payload";
 import { getPayload } from "payload";
 
 import config from "../src/payload.config";
+import { type Files, markdownToLexical } from "./markdown";
 
 // The Directus rows this reads, as its API returns them (booleans as 0/1).
 type Text = string | null;
@@ -199,12 +196,6 @@ async function emptyLocal(payload: Payload) {
   }
 }
 
-/** Directus file id to Payload media id, and which files are logos. */
-interface Files {
-  ids: Map<string, number>;
-  logos: Set<string>;
-}
-
 async function importFiles(payload: Payload): Promise<Files> {
   const folders = await directus<DirectusFolder[]>(
     "/folders?fields=id,name&limit=-1",
@@ -272,103 +263,6 @@ async function importFiles(payload: Payload): Promise<Files> {
   return { ids, logos };
 }
 
-// Markdown to Lexical. Logos written as `![](/media/<id>)` inside a line
-// become inline Logo blocks; other images become upload blocks on their own.
-const MEDIA_IMAGE = /!\[([^\]]*)\]\(\/media\/([0-9a-f-]{36})[^)]*\)/g;
-const LOGO_TOKEN = /⟦logo:(\d+)⟧/;
-const CODE_LANGUAGES = new Set([
-  "ts",
-  "js",
-  "sh",
-  "nix",
-  "sql",
-  "json",
-  "css",
-  "html",
-  "py",
-  "rust",
-  "plaintext",
-]);
-
-interface LexicalNode {
-  type: string;
-  version: number;
-  text?: string;
-  children?: LexicalNode[];
-  fields?: object;
-}
-interface CodeFields {
-  blockType: "Code";
-  language?: string;
-}
-
-function isCodeBlock(
-  node: LexicalNode,
-): node is LexicalNode & { fields: CodeFields } {
-  return (
-    node.type === "block" &&
-    node.fields !== undefined &&
-    "blockType" in node.fields &&
-    node.fields.blockType === "Code"
-  );
-}
-
-function splitLogos(node: LexicalNode): LexicalNode[] {
-  if (isCodeBlock(node)) {
-    const language = node.fields.language ?? "";
-    node.fields.language = CODE_LANGUAGES.has(language)
-      ? language
-      : "plaintext";
-  }
-  if (node.children) node.children = node.children.flatMap(splitLogos);
-  if (node.type !== "text" || !node.text || !LOGO_TOKEN.test(node.text)) {
-    return [node];
-  }
-  return node.text
-    .split(new RegExp(LOGO_TOKEN.source, "g"))
-    .flatMap((part, index): LexicalNode[] => {
-      if (index % 2 === 1) {
-        return [
-          {
-            type: "inlineBlock",
-            version: 1,
-            fields: {
-              id: randomUUID(),
-              blockName: "",
-              blockType: "logo",
-              file: Number(part),
-            },
-          },
-        ];
-      }
-      return part ? [{ ...node, text: part }] : [];
-    });
-}
-
-function richText(
-  markdown: Text,
-  files: Files,
-  editorConfig: ReturnType<typeof editorConfigFactory.fromField>,
-) {
-  const source = str(markdown);
-  if (!source) return undefined;
-  const prepared = source.replace(MEDIA_IMAGE, (whole, _alt, id: string) => {
-    const media = files.ids.get(id);
-    if (!media) return whole;
-    return files.logos.has(id)
-      ? `⟦logo:${media}⟧`
-      : `\n\n![media:${media}]()\n\n`;
-  });
-  const state = convertMarkdownToLexical({ editorConfig, markdown: prepared });
-  const children: LexicalNode[] = state.root.children;
-  // SAFETY: splitLogos only adds inlineBlock nodes of the `logo` block, which
-  // the editor config (BlocksFeature) declares, and keeps every other node.
-  state.root.children = children.flatMap(
-    splitLogos,
-  ) as typeof state.root.children;
-  return state;
-}
-
 async function main() {
   const payload = await getPayload({ config });
   const bodyField = payload.collections.posts.config.flattenedFields.find(
@@ -383,7 +277,10 @@ async function main() {
   console.log("files");
   const files = await importFiles(payload);
   const media = (value: Text) => (value ? files.ids.get(value) : undefined);
-  const md = (value: Text) => richText(value, files, editorConfig);
+  const md = (value: Text) => {
+    const source = str(value);
+    return source ? markdownToLexical(source, files, editorConfig) : undefined;
+  };
   const mdRequired = (value: Text, where: string) => {
     const state = md(value);
     if (!state) throw new Error(`${where} has no body`);

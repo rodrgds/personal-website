@@ -7,8 +7,9 @@ export const CvSkills: CollectionConfig = {
   labels: { singular: "CV skill line", plural: "CV skills" },
   orderable: true,
   admin: {
-    group: "Content",
+    group: "CV",
     useAsTitle: "label",
+    defaultColumns: ["label", "items"],
     description: "The Skills lines at the end of the CV PDF, in this order.",
   },
   fields: [

@@ -4,15 +4,25 @@ import { fileURLToPath } from "node:url";
 import { sqliteAdapter } from "@payloadcms/db-sqlite";
 import {
   BlocksFeature,
-  CodeBlock,
   EXPERIMENTAL_TableFeature,
   FixedToolbarFeature,
+  LinkFeature,
   lexicalEditor,
   UploadFeature,
 } from "@payloadcms/richtext-lexical";
 import { buildConfig } from "payload";
 import sharp from "sharp";
 
+import {
+  Code,
+  Details,
+  FontSample,
+  Gallery,
+  Kbd,
+  Logo,
+  MathBlock,
+  size,
+} from "./blocks";
 import { CvEntries } from "./collections/CvEntries";
 import { CvSkills } from "./collections/CvSkills";
 import { Faves } from "./collections/Faves";
@@ -38,6 +48,36 @@ export default buildConfig({
     components: {
       graphics: { Logo: "/components/Logo", Icon: "/components/Icon" },
     },
+    // The dashboard leads with shortcuts and what changed; the collection
+    // cards (Payload's default) stay below for everything else.
+    dashboard: {
+      widgets: [
+        {
+          slug: "quick",
+          label: "Write",
+          Component: "/components/dashboard/QuickActions",
+          minWidth: "small",
+        },
+        {
+          slug: "status",
+          label: "At a glance",
+          Component: "/components/dashboard/Status",
+          minWidth: "small",
+        },
+        {
+          slug: "recent",
+          label: "Recently edited",
+          Component: "/components/dashboard/Recent",
+          minWidth: "medium",
+        },
+      ],
+      defaultLayout: [
+        { widgetSlug: "quick", width: "medium" },
+        { widgetSlug: "status", width: "medium" },
+        { widgetSlug: "recent", width: "full" },
+        { widgetSlug: "collections", width: "full" },
+      ],
+    },
   },
   collections: [
     Posts,
@@ -51,71 +91,39 @@ export default buildConfig({
     {
       slug: "users",
       auth: true,
-      admin: { group: "Settings", useAsTitle: "email" },
+      admin: {
+        group: "Settings",
+        useAsTitle: "email",
+        defaultColumns: ["email", "updatedAt"],
+      },
       fields: [],
     },
   ],
   globals: [Homepage],
   editor: lexicalEditor({
     features: ({ defaultFeatures }) => [
-      ...defaultFeatures,
+      // Links can point at a post, page or CV entry, and follow it when its
+      // slug changes.
+      ...defaultFeatures.filter((feature) => feature.key !== "link"),
+      LinkFeature({ enabledCollections: ["posts", "pages", "cv-entries"] }),
       FixedToolbarFeature(),
       EXPERIMENTAL_TableFeature(),
       UploadFeature({
         collections: {
-          media: { fields: [{ name: "caption", type: "text" }] },
+          media: {
+            fields: [{ name: "caption", type: "text" }, size],
+          },
         },
       }),
       BlocksFeature({
-        blocks: [
-          CodeBlock({
-            defaultLanguage: "ts",
-            languages: {
-              ts: "TypeScript",
-              js: "JavaScript",
-              sh: "Shell",
-              nix: "Nix",
-              sql: "SQL",
-              json: "JSON",
-              css: "CSS",
-              html: "HTML",
-              py: "Python",
-              rust: "Rust",
-              plaintext: "Plain text",
-            },
-          }),
-          {
-            slug: "math",
-            labels: { singular: "Math", plural: "Math" },
-            fields: [
-              {
-                name: "latex",
-                type: "code",
-                required: true,
-                admin: { language: "latex" },
-              },
-            ],
-          },
-        ],
-        inlineBlocks: [
-          {
-            slug: "logo",
-            labels: { singular: "Logo", plural: "Logos" },
-            admin: { components: { Label: "/components/LogoLabel" } },
-            fields: [
-              {
-                name: "file",
-                type: "upload",
-                relationTo: "media",
-                required: true,
-              },
-            ],
-          },
-        ],
+        blocks: [Code, Gallery, Details, FontSample, MathBlock],
+        inlineBlocks: [Logo, Kbd],
       }),
     ],
   }),
-  folders: {},
+  // Folders sort Media only; the Media list has its own folder view, so the
+  // nav needs no separate "Browse by Folder" link.
+  folders: { browseByFolder: false },
   secret: process.env.PAYLOAD_SECRET ?? "",
   typescript: { outputFile: path.resolve(dirname, "payload-types.ts") },
   db: sqliteAdapter({

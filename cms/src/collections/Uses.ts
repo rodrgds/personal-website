@@ -1,6 +1,6 @@
 import type { CollectionConfig } from "payload";
 
-import { hidden, row, slug, upload } from "../fields";
+import { CHECK_CELL, hidden, row, slug, upload } from "../fields";
 
 const topLevelOnly = (data: Partial<{ parent: unknown }>) => !data?.parent;
 
@@ -9,9 +9,13 @@ export const Uses: CollectionConfig = {
   labels: { singular: "Use", plural: "Uses" },
   orderable: true,
   admin: {
-    group: "Content",
+    group: "Lists",
     useAsTitle: "name",
-    defaultColumns: ["logo", "name", "parent", "section"],
+    defaultColumns: ["logo", "name", "parent", "description", "hidden"],
+    listSearchableFields: ["name", "slug", "description"],
+    groupBy: true,
+    pagination: { defaultLimit: 50 },
+    components: { beforeListTable: ["/components/UsesTree"] },
     description: "The /uses tree. parent nests a row under another.",
   },
   fields: [
@@ -57,7 +61,7 @@ export const Uses: CollectionConfig = {
       name: "referral",
       type: "checkbox",
       defaultValue: false,
-      admin: { position: "sidebar" },
+      admin: { components: CHECK_CELL, position: "sidebar" },
     },
     hidden(),
   ],

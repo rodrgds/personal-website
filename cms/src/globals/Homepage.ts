@@ -5,7 +5,7 @@ import { row, upload } from "../fields";
 export const Homepage: GlobalConfig = {
   slug: "homepage",
   admin: {
-    group: "Content",
+    group: "Writing",
     description: "The home page: name, photo and the short list under it.",
   },
   versions: { drafts: true, max: 20 },
