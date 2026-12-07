@@ -4,6 +4,7 @@ import * as migration_20261207_210925_consistent_content from './20261207_210925
 import * as migration_20261207_210929_drop_katex from './20261207_210929_drop_katex';
 import * as migration_20261207_213818_font_samples from './20261207_213818_font_samples';
 import * as migration_20261207_214842_font_samples_as_html from './20261207_214842_font_samples_as_html';
+import * as migration_20261207_215505_restore_fonts_update from './20261207_215505_restore_fonts_update';
 
 export const migrations = [
   {
@@ -34,6 +35,11 @@ export const migrations = [
   {
     up: migration_20261207_214842_font_samples_as_html.up,
     down: migration_20261207_214842_font_samples_as_html.down,
-    name: '20261207_214842_font_samples_as_html'
+    name: '20261207_214842_font_samples_as_html',
+  },
+  {
+    up: migration_20261207_215505_restore_fonts_update.up,
+    down: migration_20261207_215505_restore_fonts_update.down,
+    name: '20261207_215505_restore_fonts_update'
   },
 ];
