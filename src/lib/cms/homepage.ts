@@ -13,7 +13,6 @@ export interface HomepageContent {
   /** The photo at 1x, 2x and 3x of its 160px, as WebP. */
   imageSrcset?: string;
   bioHtml: string;
-  writingsHeading: string;
   /** The long bio under "read more"; empty when there is none. */
   aboutHtml: string;
 }
@@ -42,7 +41,6 @@ async function readHomepage(draft: boolean): Promise<HomepageContent> {
           .join(", ")
       : undefined,
     bioHtml: bio.html,
-    writingsHeading: record.writingsHeading?.trim() || "Writings",
     aboutHtml: about.html,
   };
 }

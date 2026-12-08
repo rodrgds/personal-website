@@ -6,6 +6,7 @@ import * as migration_20261207_213818_font_samples from './20261207_213818_font_
 import * as migration_20261207_214842_font_samples_as_html from './20261207_214842_font_samples_as_html';
 import * as migration_20261207_215505_restore_fonts_update from './20261207_215505_restore_fonts_update';
 import * as migration_20261207_221559_drop_homepage_image_alt from './20261207_221559_drop_homepage_image_alt';
+import * as migration_20261208_131149_drop_homepage_writings_heading from './20261208_131149_drop_homepage_writings_heading';
 
 export const migrations = [
   {
@@ -46,6 +47,11 @@ export const migrations = [
   {
     up: migration_20261207_221559_drop_homepage_image_alt.up,
     down: migration_20261207_221559_drop_homepage_image_alt.down,
-    name: '20261207_221559_drop_homepage_image_alt'
+    name: '20261207_221559_drop_homepage_image_alt',
+  },
+  {
+    up: migration_20261208_131149_drop_homepage_writings_heading.up,
+    down: migration_20261208_131149_drop_homepage_writings_heading.down,
+    name: '20261208_131149_drop_homepage_writings_heading'
   },
 ];

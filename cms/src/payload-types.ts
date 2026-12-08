@@ -1795,7 +1795,6 @@ export interface Homepage {
     };
     [k: string]: unknown;
   } | null;
-  writingsHeading?: string | null;
   _status?: ('draft' | 'published') | null;
   updatedAt?: string | null;
   createdAt?: string | null;
@@ -1809,7 +1808,6 @@ export interface HomepageSelect<T extends boolean = true> {
   image?: T;
   bio?: T;
   about?: T;
-  writingsHeading?: T;
   _status?: T;
   updatedAt?: T;
   createdAt?: T;

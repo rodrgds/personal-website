@@ -35,6 +35,5 @@ export const Homepage: GlobalConfig = {
           'The long bio: "read more" opens it under the short one (also rgo.pt/about and url.rgo.pt/about).',
       },
     },
-    { name: "writingsHeading", type: "text", defaultValue: "Writings" },
   ],
 };
