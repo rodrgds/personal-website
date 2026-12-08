@@ -1,12 +1,14 @@
 // Link previews: hover or focus a link and a plain box under it shows the
 // page's picture, title and description. Pages on this site are read from
 // their own meta tags; other sites come through /api/link-preview. Links in
-// the header, on this page (#...), or inside [data-no-peek] get none.
+// the header, on this page (#...), inside [data-no-peek] or with a hover
+// scene (data-scene, scenes.ts) get none.
 // Styles live in BaseHead.astro (.link-peek).
 //
 // Previews load before they are asked for: once the pointer comes near a
 // link on screen, a few at a time, with the hovered link first and its
 // picture fetched as soon as its address is known.
+import { placeNear } from "./float";
 import { isJsonObject, isJsonString, parseJson } from "./json";
 
 interface Preview {
@@ -33,7 +35,7 @@ let timer = 0;
 let closedAt = Number.NEGATIVE_INFINITY;
 
 function target(anchor: HTMLAnchorElement): URL | null {
-  if (anchor.closest("header, [data-no-peek]")) return null;
+  if (anchor.closest("header, [data-no-peek], [data-scene]")) return null;
   let url: URL;
   try {
     url = new URL(anchor.href);
@@ -173,22 +175,7 @@ function load(url: URL, urgent = false): Promise<Preview | null> {
 }
 
 function place(anchor: HTMLAnchorElement): void {
-  if (!box) return;
-  const link = anchor.getBoundingClientRect();
-  const gap = 6;
-  const left = Math.min(
-    Math.max(8, link.left),
-    window.innerWidth - box.offsetWidth - 8,
-  );
-  const below = link.bottom + gap;
-  const top =
-    below + box.offsetHeight > window.innerHeight - 8 &&
-    link.top - gap - box.offsetHeight > 8
-      ? link.top - gap - box.offsetHeight
-      : below;
-  box.style.left = `${Math.max(8, left)}px`;
-  box.style.top = `${top}px`;
-  box.style.transformOrigin = `${link.left - Math.max(8, left)}px ${top < link.top ? "100%" : "0"}`;
+  if (box) placeNear(anchor, box);
 }
 
 function render(anchor: HTMLAnchorElement, preview: Preview): void {

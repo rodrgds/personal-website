@@ -255,6 +255,13 @@ commit `cms/src/migrations/`. Production runs pending migrations on start
   cannot draw; it is safe only because content writes are admin-only, so
   keep them that way. One-offs such as the fonts post's sections set in
   their own font are Custom HTML around ordinary rich text, not new blocks.
+- Hover scenes are small animations a rich text link plays instead of its
+  preview card (the home bio's cv link: a PDF dragged into a "worthy
+  candidates" folder). The editor picks one per link under "Hover animation"
+  in the link drawer, and the link renders with `data-scene`. A new scene is
+  a name in `cms/src/scenes.ts`, a builder in `src/lib/scenes/<name>.ts`
+  (CSS beside it, end state shown under reduced motion) and its line in
+  `SCENES` in `src/lib/scenes.ts`; `float.ts` places it like a preview.
 - Logos are media in the `Logos` folder (`logo` fields on `cv-entries`,
   `uses` and `socials`; `MediaLogo.astro` renders them, inline Logo blocks in
   rich text). The media item's contrast sets how it adapts: `white`

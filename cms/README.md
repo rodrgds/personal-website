@@ -45,7 +45,8 @@ Editor blocks live in `src/blocks.ts`: Code, Gallery (rows that wrap, or
 one scrolling row), Collapsible
 (`<details>`), Custom HTML (put in the page as written, scripts included:
 demos, widgets, embeds) and Math, plus inline Logo, Key and Age (the live
-age the home bio shows). The site renders each in `src/lib/cms/richtext.ts`; a new block
+age the home bio shows). A link can play a hover animation instead of its preview
+("Hover animation" in the link drawer; scenes are listed in `src/scenes.ts`). The site renders each in `src/lib/cms/richtext.ts`; a new block
 needs a case there. The dashboard
 (`src/components/dashboard/`) has shortcuts, the posts with drafts first,
 counts and hidden rows, each sync source's health, and recent edits; the Uses list opens with the whole tree above the

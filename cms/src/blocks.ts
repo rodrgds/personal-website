@@ -1,9 +1,12 @@
 import {
   BlocksFeature,
   CodeBlock,
+  LinkFeature,
   lexicalEditor,
 } from "@payloadcms/richtext-lexical";
 import type { Block, SelectField } from "payload";
+
+import { HOVER_SCENES } from "./scenes";
 
 // Blocks for the rich text editor. The site draws each one
 // (src/lib/cms/richtext.ts); a new block needs a case there.
@@ -81,12 +84,35 @@ export const Kbd: Block = {
 
 export const INLINE_BLOCKS = [Logo, Kbd, Age];
 
+/** Links in every editor: they can point at a post or CV entry (and follow
+ * it when its slug changes), and play a hover scene (src/scenes.ts). */
+export const linkFeature = () =>
+  LinkFeature({
+    enabledCollections: ["posts", "cv-entries"],
+    fields: ({ defaultFields }) => [
+      ...defaultFields,
+      {
+        name: "scene",
+        label: "Hover animation",
+        type: "select",
+        options: Object.entries(HOVER_SCENES).map(([value, label]) => ({
+          label,
+          value,
+        })),
+        admin: {
+          description: "Plays instead of the link preview when hovered.",
+        },
+      },
+    ],
+  });
+
 /** The editor inside a collapsible: text, lists, links, code, galleries
  * and the inline blocks, without nesting collapsibles again. */
 const nestedEditor = () =>
   lexicalEditor({
     features: ({ defaultFeatures }) => [
-      ...defaultFeatures,
+      ...defaultFeatures.filter((feature) => feature.key !== "link"),
+      linkFeature(),
       BlocksFeature({
         blocks: [Code, Gallery, Html],
         inlineBlocks: INLINE_BLOCKS,

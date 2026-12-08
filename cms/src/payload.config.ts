@@ -6,14 +6,13 @@ import {
   BlocksFeature,
   EXPERIMENTAL_TableFeature,
   FixedToolbarFeature,
-  LinkFeature,
   lexicalEditor,
   UploadFeature,
 } from "@payloadcms/richtext-lexical";
 import { buildConfig } from "payload";
 import sharp from "sharp";
 
-import { BLOCKS, INLINE_BLOCKS, size } from "./blocks";
+import { BLOCKS, INLINE_BLOCKS, linkFeature, size } from "./blocks";
 import { CvEntries } from "./collections/CvEntries";
 import { CvSkills } from "./collections/CvSkills";
 import { Faves } from "./collections/Faves";
@@ -104,10 +103,8 @@ export default buildConfig({
   globals: [Homepage],
   editor: lexicalEditor({
     features: ({ defaultFeatures }) => [
-      // Links can point at a post or CV entry, and follow it when its slug
-      // changes.
       ...defaultFeatures.filter((feature) => feature.key !== "link"),
-      LinkFeature({ enabledCollections: ["posts", "cv-entries"] }),
+      linkFeature(),
       FixedToolbarFeature(),
       EXPERIMENTAL_TableFeature(),
       UploadFeature({

@@ -1,3 +1,4 @@
+import { isHoverScene } from "../../../cms/src/scenes";
 import { pathOf } from "../../../cms/src/site";
 import {
   isJsonNumber,
@@ -422,9 +423,14 @@ class Renderer {
 
   private link(node: LexicalNode): string {
     const text = this.inline(node.children);
-    const url = href(node.fields ?? NO_FIELDS);
+    const fields = node.fields ?? NO_FIELDS;
+    const url = href(fields);
+    // A hover scene picked in the CMS plays when the link is hovered
+    // (src/lib/scenes.ts).
+    const name = str(fields.scene);
+    const scene = isHoverScene(name) ? ` data-scene="${name}"` : "";
     return url && SAFE_URL.test(url)
-      ? `<a href="${escapeHtml(url)}">${text}</a>`
+      ? `<a href="${escapeHtml(url)}"${scene}>${text}</a>`
       : text;
   }
 }
