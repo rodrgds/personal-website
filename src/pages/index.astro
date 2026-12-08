@@ -59,7 +59,7 @@ const edit: [string, string][] = [["home and about", editPath("homepage")]];
             alt={homepage.title}
           />
         )}
-        <div class="bio" data-edit={editPath("homepage")}>
+        <div class="bio">
           <Fragment set:html={homepage.bioHtml} />
         </div>
         {homepage.aboutHtml && <button
