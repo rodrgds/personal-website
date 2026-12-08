@@ -94,17 +94,36 @@ const nestedEditor = () =>
     ],
   });
 
-/** A row of pictures and YouTube videos with an optional label, as the
- * site's Markdown galleries draw them. */
+/** Pictures and YouTube videos with an optional label: rows that wrap, as
+ * the site's Markdown galleries drew them, or a single row that scrolls
+ * sideways. */
 export const Gallery: Block = {
   slug: "gallery",
   labels: { singular: "Gallery", plural: "Galleries" },
   admin: { disableBlockName: true },
   fields: [
     {
-      name: "label",
-      type: "text",
-      admin: { placeholder: "Optional line above the pictures" },
+      type: "row",
+      fields: [
+        {
+          name: "label",
+          type: "text",
+          admin: {
+            width: "60%",
+            placeholder: "Optional line above the pictures",
+          },
+        },
+        {
+          name: "layout",
+          type: "radio",
+          defaultValue: "wrap",
+          options: [
+            { label: "Wrap", value: "wrap" },
+            { label: "Scrolling row", value: "row" },
+          ],
+          admin: { width: "40%", layout: "horizontal" },
+        },
+      ],
     },
     {
       name: "items",

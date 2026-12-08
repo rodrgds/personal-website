@@ -101,6 +101,7 @@ const pageUrl = new URL(
 <script>
   import "../../lib/external-links";
   import "../../lib/lightbox";
+  import "../../lib/gallery-row";
   import "../../lib/peek";
   import "../../lib/notes";
   import "../../lib/admin";
@@ -433,6 +434,113 @@ const pageUrl = new URL(
   .gallery a.video:active::after {
     scale: 0.94;
   }
+  /* A single-row gallery: one line of thumbnails that scrolls sideways,
+     without a scrollbar (it looks different on every system). The side
+     with more pictures fades out, and with a mouse an arrow shows there
+     on hover (src/lib/gallery-row.ts sets data-before and data-after). */
+  @property --gallery-before {
+    syntax: "<length>";
+    inherits: false;
+    initial-value: 0px;
+  }
+  @property --gallery-after {
+    syntax: "<length>";
+    inherits: false;
+    initial-value: 0px;
+  }
+  .gallery--row {
+    display: block;
+    --fade: 3rem;
+  }
+  .gallery--row .gallery-label {
+    margin: 0 0 0.35rem;
+  }
+  .gallery-strip {
+    position: relative;
+  }
+  .gallery-track {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.6rem;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+    /* Room for a thumbnail growing under the pointer. */
+    padding: 4px 3px;
+    margin: -4px -3px;
+    /* Snap to the pictures, not into that room. */
+    scroll-padding-inline: 3px;
+    mask-image: linear-gradient(
+      to right,
+      transparent 0,
+      #000 var(--gallery-before),
+      #000 calc(100% - var(--gallery-after)),
+      transparent 100%
+    );
+    transition:
+      --gallery-before 200ms ease,
+      --gallery-after 200ms ease;
+  }
+  .gallery-track::-webkit-scrollbar {
+    display: none;
+  }
+  .gallery-track > figure {
+    flex: none;
+    scroll-snap-align: start;
+  }
+  .gallery--row[data-before="true"] .gallery-track {
+    --gallery-before: var(--fade);
+  }
+  .gallery--row[data-after="true"] .gallery-track {
+    --gallery-after: var(--fade);
+  }
+  .gallery-scroll {
+    display: none;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .gallery-scroll {
+      position: absolute;
+      z-index: 1;
+      top: calc(var(--thumb) / 2);
+      display: grid;
+      place-items: center;
+      width: 2rem;
+      height: 2rem;
+      padding: 0;
+      border: 0;
+      border-radius: 50%;
+      color: var(--fg);
+      background: color-mix(in srgb, var(--bg) 90%, transparent);
+      box-shadow: 0 0 0 1px var(--rule);
+      cursor: pointer;
+      translate: 0 -50%;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 160ms ease;
+    }
+    .gallery-scroll svg.lucide.inline {
+      margin: 0;
+      width: 1rem;
+      height: 1rem;
+    }
+    .gallery-scroll--previous {
+      left: 0.25rem;
+    }
+    .gallery-scroll--next {
+      right: 0.25rem;
+    }
+    .gallery--row[data-before="true"]
+      .gallery-strip:is(:hover, :focus-within)
+      .gallery-scroll--previous,
+    .gallery--row[data-after="true"]
+      .gallery-strip:is(:hover, :focus-within)
+      .gallery-scroll--next {
+      opacity: 1;
+      pointer-events: auto;
+    }
+  }
+
   /* With several pictures, the others step back under the pointer, like
      the home's post list and the /cv rows, so each reads as clickable. */
   .gallery figure {

@@ -171,11 +171,15 @@ function video(url: string, caption: string, poster?: string): string {
   );
 }
 
-function gallery(label: string, items: string[]): string {
+/** Thumbnails that wrap, or with `row` a single row that scrolls sideways
+ * (src/lib/gallery-row.ts adds its fades and arrows). */
+function gallery(label: string, items: string[], row = false): string {
   const heading = label
     ? `<p class="gallery-label">${escapeHtml(label.replace(/:\s*$/, ""))}</p>`
     : "";
-  return `<div class="gallery">${heading}${items.join("")}</div>`;
+  return row
+    ? `<div class="gallery gallery--row">${heading}<div class="gallery-strip"><div class="gallery-track">${items.join("")}</div></div></div>`
+    : `<div class="gallery">${heading}${items.join("")}</div>`;
 }
 
 const FORMATS: [flag: number, tag: string][] = [
@@ -259,9 +263,9 @@ class Renderer {
     }
   }
 
-  private gallery(label: string, items: string[]): string {
+  private gallery(label: string, items: string[], row = false): string {
     this.galleries += 1;
-    return gallery(label, items);
+    return gallery(label, items, row);
   }
 
   private list(node: LexicalNode): string {
@@ -333,7 +337,9 @@ class Renderer {
           : picture(item.image, sizeOf(item.size), str(item.caption)),
       )
       .filter(Boolean);
-    return items.length ? this.gallery(str(fields.label).trim(), items) : "";
+    return items.length
+      ? this.gallery(str(fields.label).trim(), items, fields.layout === "row")
+      : "";
   }
 
   private table(node: LexicalNode): string {
@@ -438,9 +444,9 @@ function href(fields: JsonObject): string {
   return str(fields.url).trim();
 }
 
-/** The opening of the first gallery, up to its label if it has one. */
+/** The opening of the first gallery, up to its first item. */
 const FIRST_GALLERY =
-  /<div class="gallery">(?:<p class="gallery-label">.*?<\/p>)?/;
+  /<div class="gallery(?: gallery--row)?">(?:<p class="gallery-label">.*?<\/p>)?(?:<div class="gallery-strip"><div class="gallery-track">)?/;
 
 /** A rich text field as HTML. */
 export async function renderRichText(
