@@ -6,7 +6,9 @@ import { isAdmin, isAdminField, ROLES } from "../access";
  * API key, which can read everything but only write the synced data. */
 export const Users: CollectionConfig = {
   slug: "users",
-  auth: { useAPIKey: true },
+  // Signed in for 30 days (Payload's default is 2 hours); the admin renews
+  // the token while it is open.
+  auth: { useAPIKey: true, tokenExpiration: 60 * 60 * 24 * 30 },
   access: {
     admin: ({ req }) => req.user?.role === "admin",
     read: isAdmin,
