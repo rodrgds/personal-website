@@ -564,10 +564,19 @@ $narrow: logo, image, coverImage, hidden, featured, primary, unlisted, referral;
   .collapsible__content {
     padding: 0.75rem;
   }
-  .render-fields > .field-type {
-    margin: 0 0 0.75rem;
+  // Only the space between fields: a row spaces its own side by side
+  // with inline margins, which must stay.
+  .render-fields:not(.row__fields) > .field-type {
+    margin-block: 0 0.75rem;
   }
-  .render-fields > .field-type:last-child {
+  .render-fields:not(.row__fields) > .field-type:last-child {
+    margin-bottom: 0;
+  }
+  .row__fields > .field-type {
+    margin-block: 0;
+  }
+  // The row's own margin (above) is the space under it.
+  .row__fields:has(> *:nth-child(1)) {
     margin-bottom: 0;
   }
   .array-field {
