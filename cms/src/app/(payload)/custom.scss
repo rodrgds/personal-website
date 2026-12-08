@@ -556,3 +556,24 @@ $narrow: logo, image, coverImage, hidden, featured, primary, unlisted, referral;
     white-space: nowrap;
   }
 }
+
+// Blocks in the editor stay compact: Payload spaces their fields like a
+// whole document's (40px around an array, 20px padding, a gap under the
+// last field), which left more air than content.
+.LexicalEditorTheme__block__row {
+  .collapsible__content {
+    padding: 0.75rem;
+  }
+  .render-fields > .field-type {
+    margin: 0 0 0.75rem;
+  }
+  .render-fields > .field-type:last-child {
+    margin-bottom: 0;
+  }
+  .array-field {
+    gap: 0.5rem;
+  }
+  .array-field__title {
+    font-size: 1rem;
+  }
+}

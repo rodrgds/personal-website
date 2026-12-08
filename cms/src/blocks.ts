@@ -104,7 +104,7 @@ export const Gallery: Block = {
     {
       name: "label",
       type: "text",
-      admin: { description: "Optional line above the pictures." },
+      admin: { placeholder: "Optional line above the pictures" },
     },
     {
       name: "items",
