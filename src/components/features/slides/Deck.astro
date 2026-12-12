@@ -417,15 +417,20 @@ const tools = [
               <ArrowRight size={16} />
             </button>
           </div>
+          <div class="speaker-following" data-speaker-following hidden>
+            <div
+              class="speaker-frame speaker-frame--next"
+              data-speaker-next
+            ></div>
+            <div>
+              <p class="speaker-label" data-speaker-next-label></p>
+              <p data-speaker-next-title></p>
+            </div>
+          </div>
         </section>
         <section class="speaker-side">
-          <p class="speaker-label" data-speaker-next-label></p>
-          <div
-            class="speaker-frame speaker-frame--next"
-            data-speaker-next
-          ></div>
           <div class="speaker-notes-bar">
-            <span class="speaker-label" data-speaker-cue>Guião</span>
+            <span class="speaker-label">Guião</span>
             <span
               ><button
                 type="button"

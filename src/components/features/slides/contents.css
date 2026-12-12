@@ -184,12 +184,24 @@
   font-size: 1em;
   border-bottom: 1px solid var(--border);
 }
-.speaker-notes small {
-  display: block;
-  border-top: 1px solid var(--border);
-  padding-top: 16px;
-  font-size: 0.7em;
+.speaker-notes {
+  position: relative;
+}
+.speaker-notes [data-passage] {
   color: var(--fg-muted);
+}
+.speaker-notes [data-passage]::before {
+  display: block;
+  content: attr(data-label);
+  margin-bottom: 5px;
+  font: 500 15px/1.3 var(--font-sans);
+}
+.speaker-notes [data-passage][aria-current] {
+  color: var(--fg-strong);
+}
+.speaker-notes [data-passage][aria-current]::before {
+  content: attr(data-label) "  ·  Agora";
+  color: var(--accent);
 }
 .speaker-bar button {
   font: inherit;

@@ -255,17 +255,16 @@ const chapters: [string, Lesson[]][] = [
     font-weight: 400;
   }
   .deck[data-slug="redes"] .speaker-notes {
-    line-height: 1.42;
+    font-size: var(--notes-size, clamp(19px, min(1.55vw, 2.6vh), 26px));
+    line-height: 1.36;
     padding-bottom: 0;
     text-wrap: pretty;
   }
   .deck[data-slug="redes"] .speaker-notes p {
-    margin-bottom: 0.55em;
+    margin-bottom: 0.75em;
   }
-  .deck[data-slug="redes"] .speaker-notes small {
-    padding-top: 10px;
-    font-family: var(--font-sans);
-    font-size: 16px;
+  .deck[data-slug="redes"] .speaker-notes p:last-child {
+    margin-bottom: 0;
   }
   .deck[data-slug="redes"] .speaker-bar strong {
     font-size: 21px;
@@ -313,8 +312,13 @@ const chapters: [string, Lesson[]][] = [
   @media (min-width: 1000px) {
     .deck[data-slug="redes"] .deck-speaker {
       grid-template-columns:
-        clamp(38vw, (100dvh - 270px) * 16 / 9, 54vw)
+        clamp(38vw, (100dvh - 364px) * 16 / 9, 50vw)
         minmax(0, 1fr);
+    }
+  }
+  @media (max-width: 1380px), (max-height: 736px) {
+    .deck[data-slug="redes"] .speaker-tools button {
+      width: 31px;
     }
   }
 </style>

@@ -35,17 +35,10 @@ const NOTES_SIZE_KEY = "slides:notes-size";
 /** A static, scaled copy of a slide at a given step. */
 function mountPreview(
   frame: HTMLElement,
-  slide: HTMLElement | undefined,
+  slide: HTMLElement,
   step: number,
 ): void {
   frame.replaceChildren();
-  if (!slide) {
-    const end = document.createElement("p");
-    end.className = "speaker-end";
-    end.textContent = "Fim";
-    frame.append(end);
-    return;
-  }
   const clone = slide.cloneNode(true);
   if (!(clone instanceof HTMLElement)) return;
   clone.removeAttribute("id");
@@ -185,15 +178,16 @@ export function initSpeaker({ root, slides, channel }: DeckContext): void {
     speaker.querySelector<HTMLElement>(`[data-speaker-${name}]`);
   const current = get("current");
   const upcoming = get("next");
+  const following = get("following");
   const upcomingLabel = get("next-label");
+  const upcomingTitle = get("next-title");
   const notes = get("notes");
-  const cue = get("cue");
   const stepsBar = get("steps");
   const title = get("title");
   const position = get("position");
   const timer = get("timer");
   const clock = get("clock");
-  if (!current || !upcoming || !notes) return;
+  if (!current || !upcoming || !following || !notes) return;
 
   let index = 0;
   let step = 0;
@@ -257,6 +251,16 @@ export function initSpeaker({ root, slides, channel }: DeckContext): void {
   let startedAt = 0;
   let running = false;
 
+  // Keep the entire cue in view, leaving a little of the preceding text
+  // visible when there is room. Scrolling the script never advances the deck.
+  const followPassage = () => {
+    const active = notes.querySelector<HTMLElement>('[aria-current="true"]');
+    if (!active) return;
+    const room = notes.clientHeight - active.offsetHeight;
+    const context = Math.max(0, Math.min(notes.clientHeight * 0.18, room - 4));
+    notes.scrollTop = active.offsetTop - context;
+  };
+
   const show = (target: number, targetStep: number, broadcast: boolean) => {
     index = Math.min(slides.length - 1, Math.max(0, target));
     const slide = slides[index];
@@ -269,26 +273,33 @@ export function initSpeaker({ root, slides, channel }: DeckContext): void {
     history.replaceState(null, "", `#${index + 1}${step ? `.${step}` : ""}`);
     if (index || step) savePosition(root, location.hash);
     const source = slide.querySelector("[data-notes]");
-    const passage = source?.querySelector(`[data-passage="${step}"]`);
-    upcoming.hidden = !!passage;
-    if (upcomingLabel) upcomingLabel.hidden = !!passage;
-    if (cue)
-      cue.textContent = passage
-        ? step
-          ? `Agora · passo ${step}`
-          : "Agora · início"
-        : "Guião";
-    if (passage) {
-      notes.replaceChildren(passage.cloneNode(true));
-      notes.querySelector("strong")?.remove();
-      const after = document.createElement("small");
-      after.textContent = moreSteps
-        ? "→ Revelar o passo seguinte"
-        : slides[index + 1]
-          ? `→ ${slides[index + 1].dataset.title}`
-          : "Fim do curso";
-      notes.append(after);
-      notes.scrollTop = 0;
+    const nextSlide = slides[index + 1];
+    following.hidden = moreSteps || !nextSlide;
+    if (following.hidden) {
+      upcoming.replaceChildren();
+    } else {
+      mountPreview(upcoming, nextSlide, 0);
+      if (upcomingLabel) upcomingLabel.textContent = `A seguir · ${index + 2}`;
+      if (upcomingTitle)
+        upcomingTitle.textContent = nextSlide.dataset.title ?? "";
+    }
+
+    if (source?.querySelector("[data-passage]")) {
+      if (notes.dataset.slideIndex !== String(index)) {
+        notes.dataset.slideIndex = String(index);
+        notes.innerHTML = source.innerHTML;
+        notes
+          .querySelectorAll<HTMLElement>("[data-passage]")
+          .forEach((p, n) => {
+            p.querySelector("strong")?.remove();
+            p.dataset.label = n ? `Passo ${n}` : "Início";
+          });
+      }
+      notes.querySelector("[aria-current]")?.removeAttribute("aria-current");
+      notes
+        .querySelector(`[data-passage="${step}"]`)
+        ?.setAttribute("aria-current", "true");
+      followPassage();
       stepsBar?.replaceChildren(
         ...Array.from({ length: lastStep(slide) + 1 }, (_, n) => {
           const button = document.createElement("button");
@@ -303,16 +314,8 @@ export function initSpeaker({ root, slides, channel }: DeckContext): void {
         }),
       );
     } else {
+      delete notes.dataset.slideIndex;
       stepsBar?.replaceChildren();
-      mountPreview(
-        upcoming,
-        moreSteps ? slide : slides[index + 1],
-        moreSteps ? step + 1 : 0,
-      );
-      if (upcomingLabel)
-        upcomingLabel.textContent = moreSteps
-          ? `A seguir · passo ${step + 1}`
-          : "A seguir";
       notes.innerHTML = source?.innerHTML ?? "<p>Sem notas.</p>";
       const clicks = [...notes.querySelectorAll<HTMLElement>("strong")].filter(
         (element) => element.textContent?.trim() === "[→]",
@@ -381,23 +384,29 @@ export function initSpeaker({ root, slides, channel }: DeckContext): void {
     }
   }, 250);
 
-  let notesSize = 26;
+  const setNotesSize = (size: number) => {
+    const px = Math.min(48, Math.max(16, size));
+    speaker.style.setProperty("--notes-size", `${px}px`);
+    followPassage();
+    return px;
+  };
   try {
-    notesSize =
-      Number(window.localStorage.getItem(NOTES_SIZE_KEY)) || notesSize;
+    const saved = Number(window.localStorage.getItem(NOTES_SIZE_KEY));
+    if (saved) setNotesSize(saved);
   } catch {
     // Keep the default size.
   }
-  const setNotesSize = (size: number) => {
-    notesSize = Math.min(48, Math.max(16, size));
-    speaker.style.setProperty("--notes-size", `${notesSize}px`);
+  const adjustNotesSize = (delta: number) => {
+    const currentSize = Math.round(
+      parseFloat(getComputedStyle(notes).fontSize),
+    );
+    const size = setNotesSize(currentSize + delta);
     try {
-      window.localStorage.setItem(NOTES_SIZE_KEY, String(notesSize));
+      window.localStorage.setItem(NOTES_SIZE_KEY, String(size));
     } catch {
       // Size still applies to this view.
     }
   };
-  setNotesSize(notesSize);
 
   const actions = new Map<string, () => void>(
     Object.entries({
@@ -406,8 +415,8 @@ export function initSpeaker({ root, slides, channel }: DeckContext): void {
       timer: toggleTimer,
       reset: resetTimer,
       theme: toggleTheme,
-      smaller: () => setNotesSize(notesSize - 2),
-      larger: () => setNotesSize(notesSize + 2),
+      smaller: () => adjustNotesSize(-2),
+      larger: () => adjustNotesSize(2),
     }),
   );
   speaker.addEventListener("click", (event) => {
@@ -548,10 +557,10 @@ export function initSpeaker({ root, slides, channel }: DeckContext): void {
         break;
       case "+":
       case "=":
-        setNotesSize(notesSize + 2);
+        adjustNotesSize(2);
         break;
       case "-":
-        setNotesSize(notesSize - 2);
+        adjustNotesSize(-2);
         break;
       default:
         return;
@@ -562,9 +571,11 @@ export function initSpeaker({ root, slides, channel }: DeckContext): void {
   const observer = new ResizeObserver(() => {
     rescale(current);
     rescale(upcoming);
+    followPassage();
   });
   observer.observe(current);
   observer.observe(upcoming);
+  observer.observe(notes);
 
   channel?.addEventListener("message", (event) => {
     const message = deckMessage.safeParse(event.data);
