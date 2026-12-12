@@ -1,9 +1,20 @@
 import { photo } from "./principio";
-import { s, q, row, eq, table, fig, box, txt, line, arrow, at } from "./kit";
+import {
+  opcoes,
+  s,
+  q,
+  row,
+  eq,
+  table,
+  fig,
+  box,
+  txt,
+  line,
+  arrow,
+  at,
+} from "./kit";
 
 // Original practice paper. Each question must also work on its own in print.
-const options = (a: string, b: string, c: string) =>
-  row("A · " + a + "<br>B · " + b + "<br>C · " + c);
 
 export default [
   s(
@@ -25,14 +36,13 @@ export default [
       row(
         "Uma modulação de fase transporta 96 kbit/s a 24 ksímbolos/s. Todos os símbolos codificam o mesmo número de bits.",
       ),
-      options("4 fases", "16 fases", "8 fases"),
+      opcoes(["4 fases", "16 fases", "8 fases"], "B", 2),
       row("96 / 24 = 4 bits por símbolo", 1),
-      eq("B · 2⁴ = 16 fases", 2),
     ],
     [
       "Que número de fases distintas precisamos de conseguir transmitir? Lê as duas unidades antes de olhares para as respostas. Queremos um alfabeto de sinais e sabemos quantas letras desse alfabeto enviamos por segundo. Decide e escreve a conta que te levou até lá.",
       "Em cada segundo passam vinte e quatro mil símbolos e noventa e seis mil bits. Os milhares cancelam. Cada símbolo tem de levar quatro bits. A opção A é tentadora porque é o primeiro número que sai da conta.",
-      "Mas quatro fases só distinguiam quatro combinações, ou seja, dois bits. Para distinguir todas as palavras de quatro bits, desde quatro zeros até quatro uns, precisamos de dezasseis possibilidades. Marcamos B.",
+      "Mas quatro fases só distinguiam quatro combinações, ou seja, dois bits. Para distinguir todas as palavras de quatro bits, desde quatro zeros até quatro uns, precisamos de dois elevado a quatro, dezasseis possibilidades. Marcamos B.",
     ],
   ),
   q(
@@ -41,9 +51,8 @@ export default [
       row(
         "Há erros independentes com probabilidade p por bit. Uma trama tem L bits. Qual é a probabilidade de pelo menos um erro?",
       ),
-      options("L × p × (1 − p)ᴸ⁻¹", "(1 − p)ᴸ", "1 − (1 − p)ᴸ"),
+      opcoes(["L × p × (1 − p)ᴸ⁻¹", "(1 − p)ᴸ", "1 − (1 − p)ᴸ"], "C", 2),
       row("Todos certos ⇔ L sucessos seguidos.", 1),
-      eq("C · FER = 1 − (1 − p)ᴸ", 2),
     ],
     [
       "Quero a probabilidade de a trama chegar com algum bit errado. Escolhe a expressão que serve para qualquer comprimento, mesmo quando vários bits podem falhar na mesma trama.",
@@ -57,9 +66,8 @@ export default [
       row(
         "Entre bandeiras chegaram os octetos 41 7D 5D 7D 5E. O escape 7D indica que se aplica XOR 20 ao octeto seguinte. Tudo em hexadecimal.",
       ),
-      options("41 7D 7E", "41 5D 5E", "41 7E 7D"),
+      opcoes(["41 7D 7E", "41 5D 5E", "41 7E 7D"], "A", 2),
       row("41   |   7D 5D → 7D   |   7D 5E → 7E", 1),
-      eq("A · Três octetos de dados", 2),
     ],
     [
       "Estamos do lado de quem recebe. Já retirei as duas bandeiras exteriores e mostro só o campo de dados tal como atravessou a ligação. Pega num lápis e separa os grupos que o recetor vai tratar de uma só vez.",
@@ -74,9 +82,12 @@ export default [
         "Go-Back-N, números de 0 a 7. As únicas tramas pendentes são as indicadas. Que retransmissões se seguem?",
       ),
       eq("!I(6).!I(7).!I(0).?REJ(7)"),
-      options("I(7) e depois I(0)", "I(6), I(7) e I(0)", "Apenas I(7)"),
+      opcoes(
+        ["I(7) e depois I(0)", "I(6), I(7) e I(0)", "Apenas I(7)"],
+        "A",
+        2,
+      ),
       row("REJ(7) confirma até 6 e pede para retomar em 7.", 1),
-      eq("A · !I(7).!I(0)", 2),
     ],
     [
       "Lê o registo do ponto de vista do emissor. O ponto de exclamação indica envio e o ponto de interrogação indica receção. Faz uma fila com os números pela ordem em que saíram. Que parte dessa fila é que ainda tem de ser enviada outra vez?",
@@ -90,8 +101,8 @@ export default [
       row(
         "Triplica a taxa média de chegadas a uma fila estável. O comprimento médio L dos pacotes e a capacidade C mantêm-se. O tempo médio de serviço…",
       ),
-      options("triplica.", "passa a um terço.", "mantém-se."),
-      eq("C · Tempo de serviço = L / C", 1),
+      opcoes(["triplica.", "passa a um terço.", "mantém-se."], "C", 1),
+      row("Tempo médio de serviço = L / C", 1),
       row("O tempo em espera pode aumentar.", 2),
     ],
     [
@@ -110,9 +121,8 @@ export default [
         ["Porta", "1", "2", "3", "4"],
         ["VLAN", "10", "10", "20", "10"],
       ]),
-      options("1, 2 e 4", "1 e 4", "1, 3 e 4"),
+      opcoes(["1, 2 e 4", "1 e 4", "1, 3 e 4"], "B", 2),
       row("Aprende o MAC de origem na porta 2, na VLAN 10.", 1),
-      eq("B · Só sai pelas portas 1 e 4", 2),
     ],
     [
       "O switch tem quatro portas de acesso. Não conhece o destino na tabela de endereços. Que portas vão transmitir uma cópia da trama? Escreve a tua escolha e prepara uma razão para excluir cada uma das outras portas.",
@@ -126,13 +136,16 @@ export default [
       row(
         "10.1.4.8/24 envia para 10.1.5.9. Só há rota local e por omissão via 10.1.4.1. Sem entradas ARP, o que faz primeiro?",
       ),
-      options(
-        "Pergunta por 10.1.5.9 em broadcast.",
-        "Pergunta por 10.1.4.1 em unicast.",
-        "Pergunta por 10.1.4.1 em broadcast.",
+      opcoes(
+        [
+          "Pergunta por 10.1.5.9 em broadcast.",
+          "Pergunta por 10.1.4.1 em unicast.",
+          "Pergunta por 10.1.4.1 em broadcast.",
+        ],
+        "C",
+        1,
       ),
-      eq("C · Quem tem 10.1.4.1?", 1),
-      row("Depois, o datagrama mantém o destino 10.1.5.9.", 2),
+      row("O datagrama mantém o destino 10.1.5.9.", 2),
     ],
     [
       "Segue o envio a partir de dez ponto um ponto quatro ponto oito. As opções variam em duas coisas. Que endereço interessa descobrir e a quem chega a pergunta? Escreve as duas partes da decisão.",
@@ -146,14 +159,13 @@ export default [
       row(
         "TCP com 5 kB em voo. Chega um ACK que confirma mais 2 kB. Após a atualização, rwnd = 12 kB e cwnd = 8 kB. Sem perdas nem outros limites, quantos dados novos podem sair?",
       ),
-      options("3 kB", "9 kB", "5 kB"),
-      row("Em voo após o ACK · 5 − 2 = 3 kB", 1),
-      eq("C · mín(12, 8) − 3 = 5 kB novos", 2),
+      opcoes(["3 kB", "9 kB", "5 kB"], "C", 2),
+      row("Em voo · 5 − 2 = 3 kB. Limite · mín(12, 8) = 8 kB.", 1),
     ],
     [
       "Tens uma fotografia do emissor e uma confirmação que acabou de chegar. Calcula o maior envio possível imediatamente depois de ela ser processada. Assume que a aplicação tem dados suficientes.",
-      "Dos cinco quilobytes pendentes, dois já ficaram confirmados. Restam três em voo. Este é o valor da primeira opção, mas representa o que ainda está por confirmar.",
-      "A mais apertada das janelas permite oito quilobytes em voo. Como lá estão três, posso enviar mais cinco. É a opção C. Os nove da opção B só respeitariam a janela do recetor.",
+      "Dos cinco quilobytes pendentes, dois já ficaram confirmados. Restam três em voo. É o valor da primeira opção, mas representa o que ainda está por confirmar. Agora calcula o limite. As duas janelas têm de ser respeitadas, por isso uso o mínimo entre doze e oito.",
+      "Posso ter oito quilobytes em voo. Como lá estão três, subtraio três a oito e posso enviar mais cinco. É a opção C. Os nove da opção B só respeitariam a janela do recetor.",
     ],
   ),
   q(
@@ -162,13 +174,16 @@ export default [
       row(
         "Num protocolo de estado das ligações, como obtém cada router os caminhos de menor custo na sua área?",
       ),
-      options(
-        "Calcula-os a partir do mapa das ligações.",
-        "Soma aos custos locais as distâncias anunciadas.",
-        "Recebe a árvore calculada pela raiz da área.",
+      opcoes(
+        [
+          "Calcula-os a partir do mapa das ligações.",
+          "Soma aos custos locais as distâncias anunciadas.",
+          "Recebe a árvore calculada pela raiz da área.",
+        ],
+        "A",
+        1,
       ),
-      eq("A · Cada router usa a sua própria raiz.", 1),
-      row("A árvore de A pode ser diferente da árvore de B.", 2),
+      row("O mapa é comum. Cada router usa a sua própria raiz.", 2),
     ],
     [
       "A topologia já estabilizou e os anúncios chegaram. Aqui interessa distinguir três maneiras de organizar o cálculo. Em que informação se baseia um router e quem fica encarregado de descobrir os caminhos?",
@@ -182,9 +197,8 @@ export default [
       row(
         "HTML e três imagens pequenas no mesmo servidor. TCP novo, HTTP/1.1 persistente, sem pipelining. Ignora DNS, TLS e tempos de transmissão.",
       ),
-      options("3 RTT", "5 RTT", "8 RTT"),
+      opcoes(["3 RTT", "5 RTT", "8 RTT"], "B", 2),
       row("1 para abrir + 1 para o HTML + 3 para as imagens", 1),
-      eq("B · 5 RTT até à última imagem", 2),
     ],
     [
       "Assume um tempo de ida e volta constante e processamento desprezável. Só descobrimos as imagens depois de ler o documento inicial. Desenha uma linha para a ligação e marca cada altura em que temos de ficar à espera da outra ponta.",

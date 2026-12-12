@@ -1,4 +1,5 @@
 import {
+  opcoes,
   escolha,
   pausa,
   s,
@@ -621,10 +622,15 @@ export default [
   q(
     "Qual é a mensagem de Link State?",
     [
-      row("A · «Tenho uma ligação a C com custo 2.»"),
-      row("B · «O meu melhor custo até à rede da Inês é 9.»"),
-      row("C · «Para chegares à Inês, passa por mim e por D.»"),
-      eq("A descreve uma ligação do próprio router.", 1),
+      opcoes(
+        [
+          "«Tenho uma ligação a C com custo 2.»",
+          "«O meu melhor custo até à rede da Inês é 9.»",
+          "«Para chegares à Inês, passa por mim e por D.»",
+        ],
+        "A",
+        1,
+      ),
       row("O mapa vem dos anúncios. A tabela é calculada localmente.", 2),
     ],
     [

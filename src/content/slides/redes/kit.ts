@@ -9,8 +9,26 @@ export function q(...args: Parameters<typeof s>) {
 export function pausa(...args: Parameters<typeof s>) {
   return { ...q(...args), pause: true };
 }
-// The first click explains the method. Keep the answer key out of the
-// choices so that the question looks the same for every correct letter.
+type Alternatives = [string, string, string] | [string, string, string, string];
+
+// Keep the options in place. The slide's SVG overlays draw the answer at
+// the same step as the corresponding paragraph of the speaker's script.
+export function opcoes(
+  options: Alternatives,
+  answer: "A" | "B" | "C" | "D",
+  step: number,
+) {
+  const items = options.map((option, i) => {
+    const letter = "ABCD"[i];
+    const mark = (type: string, color: string) =>
+      letter === answer
+        ? ` data-mark="${type}" data-mark-color="${color}" data-mark-at="${step}"`
+        : "";
+    return `<li><span class="rc-letter"${mark("circle", "orange")}>${letter}</span> <span${mark("highlight", "yellow")}>${option}</span></li>`;
+  });
+  return `<ol class="rc-options">${items.join("")}</ol>`;
+}
+
 export function escolha(
   title: string,
   prompt: string,
@@ -21,12 +39,7 @@ export function escolha(
 ) {
   return pausa(
     title,
-    [
-      row(prompt),
-      `<ol class="rc-options" type="A">${options.map((o) => `<li>${o}</li>`).join("")}</ol>`,
-      row(working, 1),
-      eq(`${answer} · ${options["ABCD".indexOf(answer)]}`, 2),
-    ],
+    [row(prompt), opcoes(options, answer, 2), row(working, 1)],
     notes,
   );
 }

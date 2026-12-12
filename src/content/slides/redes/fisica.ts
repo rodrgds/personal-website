@@ -1,4 +1,5 @@
 import {
+  opcoes,
   escolha,
   pausa,
   s,
@@ -329,17 +330,18 @@ export default [
   q(
     "Quantos níveis são precisos?",
     [
-      row("Passa-baixo ideal de 4 kHz. Queremos 24 kbit/s."),
-      row("Escolhe o mínimo entre 3, 4, 8 e 16 níveis."),
+      row(
+        "Num canal passa-baixo ideal de 4 kHz, qual é o número mínimo de níveis para transmitir a 24 kbit/s?",
+      ),
+      opcoes(["3 níveis", "4 níveis", "8 níveis", "16 níveis"], "C", 3),
       eq("2 × 4 000 = 8 000 símbolos/s", 1),
       eq("24 000 / 8 000 = 3 bit/símbolo", 2),
-      eq("M = 2³ = 8 níveis", 3),
     ],
     [
       "Queremos o menor alfabeto que chega ao objetivo, sem redundância. Tenta resolver antes de ouvires a conta. Se escolheste três, guarda esse número porque ele aparece mesmo na resolução.",
       "Como quero o menor número de níveis, uso todas as posições de símbolo disponíveis. Pelo limite de Nyquist tenho oito mil posições em cada segundo.",
       "Divido os vinte e quatro mil bits a transportar pelas oito mil posições. Preciso de três bits em cada uma. Atenção à unidade do resultado. Três é o comprimento da etiqueta.",
-      "Para distinguir todas as etiquetas desde zero zero zero até um um um, preciso de oito níveis. Quatro só dariam dezasseis quilobits por segundo. Dezasseis níveis também serviam, mas pediram o mínimo.",
+      "Cada um dos três bits tem duas possibilidades. Dois ao cubo dá oito etiquetas, desde zero zero zero até um um um. Preciso de oito níveis, a opção C. Quatro só dariam dezasseis quilobits por segundo. Dezasseis níveis também serviam, mas pediram o mínimo.",
     ],
   ),
 

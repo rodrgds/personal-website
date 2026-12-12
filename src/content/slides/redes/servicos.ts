@@ -1,4 +1,5 @@
 import {
+  opcoes,
   escolha,
   s,
   q,
@@ -252,10 +253,16 @@ export default [
     "O que têm em comum?",
     [
       row("HTTP/1.1, FTP e SMTP nas versões que acabámos de usar."),
-      row(
-        "A · Abrem sempre duas ligações.<br>B · Os comandos podem ser lidos como texto.<br>C · Cada pedido é um datagrama UDP.",
+      opcoes(
+        [
+          "Abrem sempre duas ligações.",
+          "Os comandos podem ser lidos como texto.",
+          "Cada pedido é um datagrama UDP.",
+        ],
+        "B",
+        1,
       ),
-      eq("B · GET, RETR e MAIL FROM", 1),
+      row("HTTP/1.1 usa GET, FTP usa RETR e SMTP usa MAIL FROM.", 1),
       row("O conteúdo de uma transferência pode ser binário.", 2),
     ],
     [

@@ -1,4 +1,5 @@
 import {
+  opcoes,
   escolha,
   s,
   q,
@@ -444,8 +445,7 @@ export default [
       row(
         "Um router encaminha um pacote. Que serviço usa para o enviar ao vizinho?",
       ),
-      row("A · Aplicação  　 B · Transporte  　 C · Ligação de dados"),
-      eq("C · Ligação de dados", 1),
+      opcoes(["Aplicação", "Transporte", "Ligação de dados"], "C", 1),
       row("A rede escolhe o salto. A trama atravessa a ligação.", 1),
       row("E a entrega ao processo certo? É do transporte.", 2),
     ],

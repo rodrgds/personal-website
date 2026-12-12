@@ -1,4 +1,5 @@
 import {
+  opcoes,
   escolha,
   pausa,
   s,
@@ -154,10 +155,15 @@ export default [
       row(
         "Queremos o IPv4 de loja.exemplo.pt. Não há dados guardados no resolvedor.",
       ),
-      row(
-        "A · A raiz procura a loja por nós.<br>B · A raiz indica servidores de pt.<br>C · A raiz devolve a página da loja.",
+      opcoes(
+        [
+          "A raiz procura a loja por nós.",
+          "A raiz indica servidores de pt.",
+          "A raiz devolve a página da loja.",
+        ],
+        "B",
+        1,
       ),
-      eq("B · Segue a delegação de pt.", 1),
       row("Quem faz a consulta seguinte é o resolvedor.", 2),
     ],
     [

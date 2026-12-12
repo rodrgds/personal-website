@@ -258,10 +258,16 @@ function initCanvas({ root, slug, slides, channel }: DeckContext): void {
       step = nextStep;
       applyStep(slide, step, forward && animate);
       if (place !== "slide") void fitCurrent();
-      markTimer = window.setTimeout(
-        () => updateMarks(slide, step, animate),
-        animate ? 260 : 0,
-      );
+      // Remove answers immediately on rewind. Only wait if the new
+      // annotations need to be measured after a fragment slides into place.
+      if (forward && animate && slide.querySelector('[data-fx="up"]')) {
+        markTimer = window.setTimeout(
+          () => updateMarks(slide, step, true),
+          260,
+        );
+      } else {
+        updateMarks(slide, step, forward && animate);
+      }
     }
     const passage = slide.querySelector(`[data-passage="${step}"]`);
     if (study && position && passage) {

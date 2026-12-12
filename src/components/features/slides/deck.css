@@ -1036,10 +1036,6 @@ span.step-focus[data-focused] {
 
 /* ------------------------------------------------------------ marks */
 
-.mark-drawing {
-  --c: var(--c-red);
-}
-
 .mark-drawing path {
   fill: none;
   stroke: var(--c);
