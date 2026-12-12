@@ -471,9 +471,11 @@ part from `src/content/slides/<slug>/`. Author with the components exported by
   diagrams.
 - After editing slides, check every slide at its last step for overflow,
   clipped code and wrapped titles, then look at rendered screenshots.
-- `<Notes>` holds the full spoken script. Mark each click with `**[→]**`; the
-  count must equal the slide's steps, because the speaker view highlights
-  the next marker.
+- `<Notes>` holds the full spoken script. Mark each click with `**[→]**`.
+  The speaker view follows the current step, starting before the first click.
+  In `redes/`, write one spoken paragraph per state in the chapter modules.
+  `Curso.astro` supplies the markers. Keep the exercise prompt self-contained
+  at step zero so that learners can try it before revealing the solution.
 - Drawings stay in the viewer's browser (`localStorage`); nothing is saved
   server-side.
 - Network decks (`rcom-lab2`) use `<Topo>` (a network in slide pixels whose

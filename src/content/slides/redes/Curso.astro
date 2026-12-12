@@ -1,0 +1,310 @@
+---
+import Chapter from "../../../components/features/slides/Chapter.astro";
+import Part from "../../../components/features/slides/Part.astro";
+import Slide from "../../../components/features/slides/Slide.astro";
+import Notes from "../../../components/features/slides/Notes.astro";
+import principio from "./principio";
+import tempo from "./tempo";
+import fisica from "./fisica";
+import ligacao from "./ligacao";
+import arq from "./arq";
+import filas from "./filas";
+import meio from "./meio";
+import ethernet from "./ethernet";
+import enderecos from "./enderecos";
+import ip from "./ip";
+import transporte from "./transporte";
+import congestao from "./congestao";
+import caminhos from "./caminhos";
+import vetores from "./vetores";
+import web from "./web";
+import servicos from "./servicos";
+import prova from "./prova";
+import type { Lesson } from "./kit";
+
+const chapters: [string, Lesson[]][] = [
+  ["A viagem de uma mensagem", principio],
+  ["Débito e atraso", tempo],
+  ["Sinais e canais", fisica],
+  ["Tramas e erros", ligacao],
+  ["Confirmações e janelas", arq],
+  ["Filas de espera", filas],
+  ["Acesso ao meio e Wi-Fi", meio],
+  ["Ethernet e redes locais", ethernet],
+  ["Endereços e sub-redes", enderecos],
+  ["O percurso de um datagrama", ip],
+  ["Transporte, UDP e TCP", transporte],
+  ["Fluxo e congestionamento", congestao],
+  ["Caminhos mínimos", caminhos],
+  ["Vetores de distância e árvores", vetores],
+  ["DNS e Web", web],
+  ["Correio eletrónico e FTP", servicos],
+  ["Prova de treino", prova],
+];
+---
+
+<Part title="Redes de Computadores">
+  {chapters.map(([chapter, lessons]) => <Chapter title={chapter}>
+    {lessons.map(({ title, blocks, notes, exercise, pause }) => <Slide
+      title={title}
+      class={title === "Redes de Computadores" ? "rc rc-cover" : "rc"}
+      exercise={exercise}
+      pause={pause}
+    >
+      <h2>{title}</h2>
+      {pause && <span class="rc-pause" data-show="0-0"
+        >Pausa para responder</span
+      >}
+      <div class="rc-board" set:html={blocks.join("")} />
+      <Notes>
+        {notes.map((passage, step) => <p data-passage={step}>
+          {step > 0 && <strong>[→]</strong>} {passage}
+        </p>)}
+      </Notes>
+    </Slide>)}
+  </Chapter>)}
+</Part>
+
+<style is:global>
+  @font-face {
+    font-family: "Geist Serif";
+    src: url("/fonts/geist-serif-regular.woff2") format("woff2");
+    font-weight: 400;
+    font-display: swap;
+  }
+  .deck[data-slug="redes"] {
+    --book: "Geist Serif", Georgia, serif;
+  }
+  .rc {
+    font-family: "Geist Serif", Georgia, serif;
+    color: var(--fg-strong);
+    --rc-ink: var(--fg-strong);
+    --rc-muted: var(--fg-muted);
+    --rc-paper: var(--slide-bg);
+    font-variant-numeric: tabular-nums;
+  }
+  [data-deck-theme="dark"] .rc {
+    --rc-blue: #82b5df;
+    --rc-green: #b5c775;
+    --rc-orange: #f59b62;
+    --rc-red: #f18a86;
+    --rc-muted: #a8a69e;
+  }
+  .rc .slide-body {
+    gap: 48px;
+    padding: 82px 120px 94px;
+  }
+  .rc .slide-body > h2 {
+    line-height: 1.05;
+    font-size: 86px;
+    letter-spacing: -0.03em;
+    font-weight: 400;
+    width: fit-content;
+    position: relative;
+  }
+  .rc[data-exercise] h2::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    bottom: -0.19em;
+    width: min(100%, 3.2em);
+    height: 0.14em;
+    border-top: 6px solid var(--rc-orange, var(--c-orange));
+    border-radius: 50%;
+    transform: rotate(-1.5deg);
+  }
+  .rc.rc-cover .slide-body {
+    text-align: center;
+    gap: 32px;
+  }
+  .rc.rc-cover .slide-body h2 {
+    width: 100%;
+    font-size: 122px;
+    letter-spacing: -0.04em;
+  }
+  .rc.rc-cover .rc-board {
+    gap: 30px;
+  }
+  astro-dev-toolbar {
+    display: none !important;
+  }
+  .rc-board {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    flex: 1;
+    gap: 34px;
+    min-height: 0;
+  }
+  .rc-board > * {
+    flex: none;
+  }
+  .rc .rc-pause {
+    position: absolute;
+    top: 107px;
+    right: 120px;
+    font: 450 38px/1.1 var(--font-sans);
+    color: var(--fg-muted);
+  }
+  .rc-pause::before {
+    content: "";
+    display: inline-block;
+    width: 10px;
+    height: 29px;
+    margin-right: 18px;
+    border-inline: 8px solid var(--rc-orange, var(--c-orange));
+  }
+  .rc .rc-options {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px 56px;
+    font-size: 54px;
+    line-height: 1.28;
+    list-style: upper-alpha outside;
+    margin: 0;
+    padding: 0;
+  }
+  .rc-options li {
+    margin: 0 0 0 1.4em;
+    padding-left: 0.12em;
+  }
+  .rc-options li::marker {
+    color: var(--rc-blue, var(--c-blue));
+    font-family: var(--font-sans);
+    font-size: 0.86em;
+  }
+  .rc-row,
+  .rc-eq {
+    font-size: 54px;
+    line-height: 1.28;
+    letter-spacing: -0.012em;
+    text-wrap: pretty;
+  }
+  .rc-eq {
+    font-weight: 400;
+    font-size: 66px;
+    color: var(--rc-orange, var(--c-orange));
+  }
+  .rc-eq:has(~ .rc-eq) {
+    color: var(--fg-strong);
+  }
+  .rc b {
+    font-weight: 650;
+    color: var(--fg-strong);
+  }
+  .rc :is(sup, sub) {
+    font-size: 0.64em;
+    line-height: 0;
+  }
+  .rc-table {
+    border-collapse: collapse;
+    font-size: 46px;
+    line-height: 1.22;
+    text-align: left;
+  }
+  .rc-table :is(td, th) {
+    padding: 10px 24px 10px 0;
+    border-bottom: 2px solid var(--border);
+  }
+  .rc-table th {
+    font-weight: 400;
+    color: var(--fg-muted);
+    border-color: var(--border-strong);
+  }
+  .rc-table :is(td, th):last-child {
+    padding-right: 0;
+  }
+  .rc-fig {
+    font-family: var(--font-sans);
+    font-weight: 480;
+    letter-spacing: -0.012em;
+  }
+  .rc [data-show] {
+    transition:
+      opacity 0.2s ease-out,
+      visibility 0.2s;
+  }
+  .rc [data-show][data-off] {
+    transition: none;
+  }
+  .rc-fig rect[fill-opacity] {
+    fill-opacity: 0.07;
+  }
+  .rc-fig text {
+    white-space: pre;
+  }
+  .deck[data-slug="redes"]
+    :is(
+      .deck-script,
+      .speaker-notes,
+      .speaker-bar strong,
+      .deck-study,
+      .deck-index
+    ) {
+    font-family: var(--book);
+    font-weight: 400;
+  }
+  .deck[data-slug="redes"] .speaker-notes {
+    line-height: 1.42;
+    padding-bottom: 0;
+    text-wrap: pretty;
+  }
+  .deck[data-slug="redes"] .speaker-notes p {
+    margin-bottom: 0.55em;
+  }
+  .deck[data-slug="redes"] .speaker-notes small {
+    padding-top: 10px;
+    font-family: var(--font-sans);
+    font-size: 16px;
+  }
+  .deck[data-slug="redes"] .speaker-bar strong {
+    font-size: 21px;
+  }
+  .deck[data-slug="redes"] .speaker-bar {
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 10px;
+  }
+  .deck[data-slug="redes"] .deck-speaker {
+    background: var(--slide-bg);
+    gap: 22px 32px;
+    padding: 18px 30px 28px;
+  }
+  .deck[data-slug="redes"]
+    :is(
+      .speaker-frame,
+      .speaker-controls button,
+      .speaker-tools,
+      .speaker-bar button,
+      .speaker-notes-bar button,
+      .speaker-steps button
+    ) {
+    border-radius: 0;
+    background-color: transparent;
+  }
+  .deck[data-slug="redes"] .speaker-steps button[aria-current="true"] {
+    border-color: transparent;
+    border-bottom: 3px solid var(--accent);
+    color: var(--accent);
+  }
+  .deck[data-slug="redes"] .speaker-tools {
+    border: 0;
+    justify-content: center;
+  }
+  .deck[data-slug="redes"] .speaker-notes-bar button {
+    border: none;
+  }
+  .deck[data-slug="redes"] .speaker-label {
+    font-weight: 500;
+    letter-spacing: 0;
+    text-transform: none;
+    font-size: 16px;
+    color: var(--fg);
+  }
+  @media (min-width: 1000px) {
+    .deck[data-slug="redes"] .deck-speaker {
+      grid-template-columns:
+        clamp(38vw, (100dvh - 270px) * 16 / 9, 54vw)
+        minmax(0, 1fr);
+    }
+  }
+</style>
