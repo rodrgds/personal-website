@@ -2004,7 +2004,7 @@ span.step-focus[data-focused] {
   color: var(--fg-muted);
 }
 
-.speaker-notes [data-click="next"] {
+.speaker-notes [data-click="current"] {
   background: var(--accent);
   color: var(--slide-bg);
 }

@@ -11,6 +11,7 @@ import {
   type DeckMessage,
 } from "./shared";
 import { initScript, initSpeaker } from "./speaker";
+import { initContents, savePosition, savedPosition } from "./contents";
 import { applyStep, lastStep, prepareSlide } from "./steps";
 import { initWidgets } from "./widgets";
 
@@ -65,9 +66,12 @@ export function initDeck(): void {
   });
 
   const params = new URLSearchParams(window.location.search);
+  // A second tab opened from the study guide must never move a recording.
+  const recording = params.has("gravar");
+  root.toggleAttribute("data-recording", recording);
   const channel =
     "BroadcastChannel" in window
-      ? new BroadcastChannel(`slides:${slug}`)
+      ? new BroadcastChannel(`slides:${slug}${recording ? ":gravar" : ""}`)
       : null;
   const context: DeckContext = { root, slug, slides, channel };
   if (params.has("speaker")) {
@@ -78,6 +82,7 @@ export function initDeck(): void {
     initScript(context);
   } else {
     root.dataset.mode = "canvas";
+    if (recording) root.setAttribute("data-ui-hidden", "");
     initCanvas(context);
   }
 }
@@ -93,6 +98,12 @@ function initCanvas({ root, slug, slides, channel }: DeckContext): void {
   const overlay = query<SVGSVGElement>("[data-overlay]");
   const board = query<HTMLElement>("[data-board-frame]");
   const toolbar = query<HTMLElement>("[data-toolbar]");
+  const study = query<HTMLElement>("[data-study-passage]");
+  const position = query<HTMLElement>("[data-study-position]");
+  root.toggleAttribute(
+    "data-course",
+    !!slides[0]?.querySelector("[data-passage]"),
+  );
   const help = query<HTMLElement>("[data-help]");
   if (
     !viewport ||
@@ -237,9 +248,12 @@ function initCanvas({ root, slug, slides, channel }: DeckContext): void {
       initialized = true;
       step = nextStep;
       applyStep(slide, step, animate);
-      void fitCurrent(!animate).then(() => {
-        if (index === nextIndex) updateMarks(slide, step, animate);
-      });
+      // Avoid showing solved slides on the way to a new exercise.
+      void fitCurrent(!animate || !!slide.querySelector("[data-passage]")).then(
+        () => {
+          if (index === nextIndex) updateMarks(slide, step, animate);
+        },
+      );
     } else {
       step = nextStep;
       applyStep(slide, step, forward && animate);
@@ -249,7 +263,15 @@ function initCanvas({ root, slug, slides, channel }: DeckContext): void {
         animate ? 260 : 0,
       );
     }
-    history.replaceState(null, "", `#${index + 1}${step ? `.${step}` : ""}`);
+    const passage = slide.querySelector(`[data-passage="${step}"]`);
+    if (study && position && passage) {
+      position.textContent = `${slide.dataset.chapter} · ${step + 1}/${lastStep(slide) + 1}`;
+      study.textContent = passage.textContent.replace("[→]", "").trim();
+      study.parentElement?.scrollTo(0, 0);
+    }
+    const hash = `#${index + 1}${step ? `.${step}` : ""}`;
+    history.replaceState(null, "", hash);
+    if (index || step) savePosition(root, hash);
     syncToolbar();
     sendInk();
     if (broadcast)
@@ -259,6 +281,13 @@ function initCanvas({ root, slug, slides, channel }: DeckContext): void {
         step,
       } satisfies DeckMessage);
   };
+
+  initContents(
+    root,
+    slides,
+    () => index,
+    (target, reveal) => go(target, reveal, false),
+  );
 
   const next = (skipSteps = false) => {
     if (!skipSteps && step < lastStep(slides[index])) go(index, step + 1);
@@ -293,8 +322,10 @@ function initCanvas({ root, slug, slides, channel }: DeckContext): void {
   };
 
   const openSpeaker = () => {
-    const url = `${window.location.pathname}?speaker${window.location.hash}`;
-    window.open(url, `slides-speaker-${slug}`, "popup,width=1280,height=820");
+    const url = new URL(window.location.href);
+    url.searchParams.set("speaker", "");
+    const name = `slides-speaker-${slug}${root.hasAttribute("data-recording") ? "-gravar" : ""}`;
+    window.open(url.href, name, "popup,width=1280,height=820");
   };
 
   const toggleHelp = (open?: boolean) => {
@@ -371,6 +402,7 @@ function initCanvas({ root, slug, slides, channel }: DeckContext): void {
   );
 
   window.addEventListener("keydown", (event) => {
+    if (event.defaultPrevented) return;
     if (isTyping(event.target)) {
       if (event.key === "Escape" && event.target instanceof HTMLElement)
         event.target.blur();
@@ -581,6 +613,11 @@ function initCanvas({ root, slug, slides, channel }: DeckContext): void {
       const target = event.target instanceof Element ? event.target : null;
       if (target?.closest("textarea, [data-scrollable]")) return;
       event.preventDefault();
+      if (
+        root.hasAttribute("data-recording") &&
+        root.hasAttribute("data-ui-hidden")
+      )
+        return;
       const unit = event.deltaMode === 1 ? 16 : 1;
       if (event.ctrlKey || event.metaKey) {
         camera.zoomAt(
@@ -698,8 +735,11 @@ function initCanvas({ root, slug, slides, channel }: DeckContext): void {
   });
 
   ink.setTool("interact");
-  const start = parseHash(slides);
   void document.fonts.ready.then(() => {
+    const start =
+      !location.hash && root.hasAttribute("data-recording")
+        ? (savedPosition(root) ?? parseHash(slides))
+        : parseHash(slides);
     go(start.index, start.step, false);
     root.removeAttribute("data-loading");
   });

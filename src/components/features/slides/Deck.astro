@@ -6,6 +6,7 @@ import {
   Eraser,
   Highlighter,
   LayoutGrid,
+  List,
   MousePointer2,
   MoveUpRight,
   Pen,
@@ -21,6 +22,7 @@ import {
   X,
 } from "lucide-astro";
 import "./deck.css";
+import "./contents.css";
 
 export interface Props {
   slug: string;
@@ -33,55 +35,62 @@ export interface Props {
 const { slug, title, description, lang, video } = Astro.props;
 const canonical = new URL(`/slides/${slug}`, Astro.site ?? Astro.url);
 const shortcuts = [
-  ["→ · space · PageDown", "next"],
-  ["← · PageUp", "back"],
-  ["Shift + → / ←", "skip steps"],
-  ["M", "map of every slide"],
-  ["F · Esc", "back to the current slide"],
-  ["W", "whiteboard"],
-  ["space + drag · middle drag · wheel", "move the view"],
-  ["Middle click", "go to that slide (any tool)"],
-  ["Ctrl/⌘ + wheel · pinch", "zoom"],
-  ["V", "move and interact"],
-  ["P · H", "pen · highlighter"],
-  ["A · R · O · T", "arrow · rectangle · ellipse · text"],
-  ["E · L", "eraser · laser"],
-  ["1–8 · [ ]", "colour · thickness"],
-  ["⌘Z · ⇧⌘Z", "undo · redo"],
-  ["C · Shift + C", "clear slide · clear all"],
-  ["S", "speaker view (new window)"],
-  ["Speaker view", "same tools on its slide; T there is the timer"],
-  ["D · U", "theme · hide the interface"],
+  ["→ · espaço · PageDown", "avançar um passo"],
+  ["← · PageUp", "voltar um passo"],
+  ["Shift + → / ←", "mudar de slide"],
+  ["I · /", "índice, exercícios e pesquisa"],
+  ["J · Shift + J", "exercício seguinte ou anterior"],
+  ["S", "abrir o guião sincronizado noutra janela"],
+  ["G no guião", "ensaiar em privado · Esc para regressar"],
+  ["T no guião", "iniciar ou pausar o cronómetro"],
+  ["D · U", "mudar de tema · ocultar os controlos"],
+  ["M · W", "mapa dos slides · quadro branco"],
+  ["F · Esc", "voltar ao slide atual"],
+  ["Espaço + arrastar · roda", "deslocar a vista"],
+  ["Botão do meio", "ir para o slide sob o cursor"],
+  ["Ctrl/⌘ + roda", "ampliar ou reduzir"],
+  ["V", "mover e interagir"],
+  ["P · H", "caneta · marcador"],
+  ["A · R · O · T", "seta · retângulo · elipse · texto"],
+  ["E · L", "borracha · ponteiro"],
+  ["1–8 · [ ]", "cor · espessura"],
+  ["⌘Z · ⇧⌘Z", "anular · refazer"],
+  ["C · Shift + C", "limpar este slide · limpar tudo"],
 ];
 const colors = [
-  ["ink", "Ink"],
-  ["red", "Red"],
-  ["orange", "Orange"],
-  ["yellow", "Yellow"],
-  ["green", "Green"],
-  ["cyan", "Cyan"],
+  ["ink", "Tinta"],
+  ["red", "Vermelho"],
+  ["orange", "Laranja"],
+  ["yellow", "Amarelo"],
+  ["green", "Verde"],
+  ["cyan", "Ciano"],
+  ["blue", "Azul"],
+  ["purple", "Roxo"],
 ] as const;
 const tools = [
-  ["interact", "Move and interact", "V", MousePointer2],
-  ["pen", "Pen", "P", Pen],
-  ["highlighter", "Highlighter", "H", Highlighter],
-  ["arrow", "Arrow", "A", MoveUpRight],
-  ["rect", "Rectangle", "R", Square],
-  ["text", "Text", "T", Type],
-  ["eraser", "Eraser", "E", Eraser],
+  ["interact", "Mover e interagir", "V", MousePointer2],
+  ["pen", "Caneta", "P", Pen],
+  ["highlighter", "Marcador", "H", Highlighter],
+  ["arrow", "Seta", "A", MoveUpRight],
+  ["rect", "Retângulo", "R", Square],
+  ["text", "Texto", "T", Type],
+  ["eraser", "Borracha", "E", Eraser],
   ["laser", "Laser", "L", Wand],
 ] as const;
 ---
 
 <!doctype html>
-<html lang={lang} data-deck-theme="dark">
+<html lang={lang} data-deck-theme={slug === "redes" ? "light" : "dark"}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
-    <link rel="icon" type="image/png" sizes="64x64" href="/favicon.png" />
+    <link
+      rel="icon"
+      href={import.meta.env.DEV ? "/favicon.webp" : "/favicon.png"}
+    />
     <meta property="og:type" content="website" />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
@@ -100,15 +109,17 @@ const tools = [
       type="font/woff2"
       crossorigin
     />
-    <script
-      is:inline
-      defer
-      src="https://cool.rgo.pt/script.js"
-      data-website-id="f8aa3433-d34d-4b3a-9eaa-4b828d2a5338"
-    ></script>
+    {import.meta.env.PROD && (
+      <script
+        is:inline
+        defer
+        src="https://cool.rgo.pt/script.js"
+        data-website-id="f8aa3433-d34d-4b3a-9eaa-4b828d2a5338"
+      ></script>
+    )}
     <script is:inline>
       (() => {
-        let theme = "dark";
+        let theme = document.documentElement.dataset.deckTheme;
         try {
           const stored = window.localStorage.getItem("slides:theme");
           if (stored === "light" || stored === "dark") theme = stored;
@@ -132,8 +143,8 @@ const tools = [
         <div class="deck-world" data-world>
           <div class="deck-map" data-map>
             <slot />
-            <section class="deck-part deck-board" aria-label="Whiteboard">
-              <h2 class="deck-part-title">Board</h2>
+            <section class="deck-part deck-board" aria-label="Quadro branco">
+              <h2 class="deck-part-title">Quadro</h2>
               <div class="deck-part-row">
                 <div class="board-frame" data-board-frame></div>
                 <div class="board-frame"></div>
@@ -146,13 +157,27 @@ const tools = [
         <svg class="deck-overlay" data-overlay aria-hidden="true"></svg>
       </div>
 
-      <div class="deck-toolbar" data-toolbar role="toolbar" aria-label="Tools">
+      <section
+        class="deck-study"
+        data-scrollable
+        aria-label="Explicação deste passo"
+      >
+        <small data-study-position></small>
+        <p data-study-passage></p>
+      </section>
+
+      <div
+        class="deck-toolbar"
+        data-toolbar
+        role="toolbar"
+        aria-label="Ferramentas"
+      >
         <div class="tb-group">
           <button
             type="button"
             data-action="prev"
-            title={`Previous (←)`}
-            aria-label="Previous"
+            title={`Anterior (←)`}
+            aria-label="Anterior"
           >
             <ChevronLeft size={18} />
           </button>
@@ -160,10 +185,18 @@ const tools = [
           <button
             type="button"
             data-action="next"
-            title={`Next (→)`}
-            aria-label="Next"
+            title={`Seguinte (→)`}
+            aria-label="Seguinte"
           >
             <ChevronRight size={18} />
+          </button>
+          <button
+            type="button"
+            title="Índice (I)"
+            aria-label="Índice"
+            data-index-open
+          >
+            <List size={20} />
           </button>
         </div>
         <div class="tb-group tb-draw">
@@ -191,8 +224,8 @@ const tools = [
           <button
             type="button"
             data-action="overview"
-            title={`Map (M)`}
-            aria-label="Slide map"
+            title={`Mapa (M)`}
+            aria-label="Mapa dos slides"
           >
             <LayoutGrid size={18} />
           </button>
@@ -200,21 +233,55 @@ const tools = [
             type="button"
             data-action="speaker"
             class="tb-presenter"
-            title={`Speaker view (S)`}
-            aria-label="Speaker view"
+            title={`Janela do apresentador (S)`}
+            aria-label="Janela do apresentador"
           >
             <Presentation size={18} />
           </button>
           <button
             type="button"
             data-action="help"
-            title={`Shortcuts (?)`}
-            aria-label="Keyboard shortcuts"
+            title={`Atalhos (?)`}
+            aria-label="Atalhos de teclado"
           >
             <CircleHelp size={18} />
           </button>
         </div>
       </div>
+
+      <dialog class="deck-index" data-index-dialog aria-label="Índice">
+        <form method="dialog">
+          <strong>Índice</strong>
+          <a href="?script" target="_blank" rel="noopener">Guião completo</a>
+          <button type="submit" aria-label="Fechar"><X size={20} /></button>
+        </form>
+        <input
+          type="search"
+          data-find-slide
+          aria-label="Procurar"
+          placeholder="Tema ou número do slide"
+          autofocus
+        />
+        <div class="index-filters">
+          <select aria-label="Capítulo" data-find-chapter>
+            <option value="">Todos os capítulos</option>
+          </select>
+          <select aria-label="Tipo de slide" data-slide-type>
+            <option value="">Todos os slides</option>
+            <option value="exercise">Exercícios</option>
+            <option value="pause">Pausas para responder</option>
+          </select>
+        </div>
+        <div class="index-actions">
+          <button type="button" data-mark-position>Marcar para rever</button>
+          <label><input type="checkbox" data-marked-only /> Só marcados</label>
+        </div>
+        <div data-index-results data-scrollable></div>
+        <div class="index-links">
+          <button type="button" data-resume hidden></button>
+          <a data-record target="_blank" rel="noopener">Modo de gravação</a>
+        </div>
+      </dialog>
 
       <div class="deck-help" data-help hidden>
         <div
@@ -224,8 +291,8 @@ const tools = [
           aria-labelledby="deck-help-title"
         >
           <header>
-            <h2 id="deck-help-title">Shortcuts</h2>
-            <button type="button" data-help-close aria-label="Close">
+            <h2 id="deck-help-title">Atalhos</h2>
+            <button type="button" data-help-close aria-label="Fechar">
               <X size={16} />
             </button>
           </header>
@@ -238,12 +305,11 @@ const tools = [
             ))}
           </dl>
           <p>
-            Drawings stay in this browser.
+            Os desenhos ficam guardados neste navegador.
             {video && (
               <>
                 {" "}
-                <a href={video} target="_blank" rel="noreferrer"
-                  >Watch the video</a
+                <a href={video} target="_blank" rel="noreferrer">Ver o vídeo</a
                 >.
               </>
             )}{" "}
@@ -255,6 +321,9 @@ const tools = [
 
       <div class="deck-speaker" data-speaker hidden>
         <header class="speaker-bar">
+          <button type="button" data-index-open title="Índice (I)">
+            Índice
+          </button>
           <strong data-speaker-title></strong>
           <span data-speaker-position></span>
           <span class="speaker-clock" data-speaker-clock></span>
@@ -265,7 +334,7 @@ const tools = [
             class="speaker-tools"
             data-speaker-tools
             role="toolbar"
-            aria-label="Draw on the screen"
+            aria-label="Desenhar no ecrã"
           >
             <div class="tb-group">
               {tools
@@ -294,24 +363,24 @@ const tools = [
               <button
                 type="button"
                 data-ink-action="undo"
-                title="Undo (⌘Z)"
-                aria-label="Undo"
+                title="Anular (⌘Z)"
+                aria-label="Anular"
               >
                 <Undo2 size={18} />
               </button>
               <button
                 type="button"
                 data-ink-action="redo"
-                title="Redo (⇧⌘Z)"
-                aria-label="Redo"
+                title="Refazer (⇧⌘Z)"
+                aria-label="Refazer"
               >
                 <Redo2 size={18} />
               </button>
               <button
                 type="button"
                 data-ink-action="clear-slide"
-                title="Clear this slide (C)"
-                aria-label="Clear this slide"
+                title="Limpar este slide (C)"
+                aria-label="Limpar este slide"
               >
                 <Trash2 size={18} />
               </button>
@@ -321,7 +390,7 @@ const tools = [
             <button
               type="button"
               data-speaker-action="prev"
-              aria-label="Previous"
+              aria-label="Anterior"
             >
               <ArrowLeft size={16} />
             </button>
@@ -329,18 +398,22 @@ const tools = [
               type="button"
               class="speaker-timer"
               data-speaker-action="timer"
-              title="Start or pause (T)"
+              title="Iniciar ou pausar (T)"
             >
               <span data-speaker-timer>00:00</span>
             </button>
             <button
               type="button"
               data-speaker-action="reset"
-              title="Reset the timer"
+              title="Repor o cronómetro"
             >
-              reset
+              repor
             </button>
-            <button type="button" data-speaker-action="next" aria-label="Next">
+            <button
+              type="button"
+              data-speaker-action="next"
+              aria-label="Seguinte"
+            >
               <ArrowRight size={16} />
             </button>
           </div>
@@ -352,38 +425,65 @@ const tools = [
             data-speaker-next
           ></div>
           <div class="speaker-notes-bar">
-            <span class="speaker-label">Notes</span>
+            <span class="speaker-label" data-speaker-cue>Guião</span>
             <span
               ><button
                 type="button"
+                data-practise
+                hidden
+                title="Ensaiar em privado (G)"
+              >
+                Ensaiar
+              </button
+              ><button
+                type="button"
                 data-speaker-action="smaller"
-                aria-label="Smaller text"
+                aria-label="Diminuir o texto"
               >
                 A−
               </button
               ><button
                 type="button"
                 data-speaker-action="larger"
-                aria-label="Larger text"
+                aria-label="Aumentar o texto"
               >
                 A+
               </button
               ><button
                 type="button"
                 data-speaker-action="theme"
-                aria-label="Change theme"
+                aria-label="Mudar de tema"
               >
-                theme
+                tema
               </button></span
             >
           </div>
           <div class="speaker-notes" data-speaker-notes data-scrollable></div>
+          <div class="speaker-steps" data-speaker-steps></div>
         </section>
+        <dialog data-rehearsal class="rehearsal" aria-label="Ensaio privado">
+          <header>
+            <strong>Ensaio privado</strong>
+            <span data-live-position></span>
+            <button type="button" data-return>
+              Voltar à apresentação · Esc
+            </button>
+          </header>
+          <section>
+            <div class="speaker-frame" data-sample></div>
+            <nav aria-label="Navegar no ensaio">
+              <button type="button" data-earlier>← Anterior</button>
+              <span data-sample-position></span>
+              <button type="button" data-later>Seguinte →</button>
+            </nav>
+          </section>
+          <div class="rehearsal-text" data-scrollable></div>
+        </dialog>
       </div>
 
       <div class="deck-script" data-script hidden>
         <header>
-          <p class="script-kicker">Script</p>
+          <p class="script-kicker">Guião</p>
           <h1>{title}</h1>
           <p>{description}</p>
           <p class="script-stats" data-script-stats></p>
