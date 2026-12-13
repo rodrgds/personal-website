@@ -96,6 +96,9 @@ let
 
       cp "$project_root/package.json" "$install_root/package.json"
       cp "$project_root/bun.lock" "$install_root/bun.lock"
+      # Workspace manifests: the lockfile names them, so Bun needs them too.
+      mkdir -p "$install_root/obsidian-plugin"
+      cp "$project_root/obsidian-plugin/package.json" "$install_root/obsidian-plugin/package.json"
 
       cd "$install_root"
       env -i \
@@ -107,6 +110,10 @@ let
 
       rm -rf "$project_root/node_modules"
       mv "$install_root/node_modules" "$project_root/node_modules"
+      rm -rf "$project_root/obsidian-plugin/node_modules"
+      if [ -d "$install_root/obsidian-plugin/node_modules" ]; then
+        mv "$install_root/obsidian-plugin/node_modules" "$project_root/obsidian-plugin/node_modules"
+      fi
     '';
   };
 in

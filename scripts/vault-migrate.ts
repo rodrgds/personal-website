@@ -132,7 +132,9 @@ function note(data: JsonObject, body = ""): string {
     ),
   );
   const yaml = stringify(fields, { lineWidth: 0 });
-  return `---\n${yaml}---\n${body ? `\n${body.trimEnd()}\n` : ""}`;
+  // No blank line after the frontmatter: Obsidian would show it as an
+  // empty first line.
+  return `---\n${yaml}---\n${body ? `${body.trimEnd()}\n` : ""}`;
 }
 
 const files = new Map<string, string>();
