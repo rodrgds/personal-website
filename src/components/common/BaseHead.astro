@@ -2,6 +2,7 @@
 // The one web font, cut to Latin (scripts/subset-font.sh); hashed into
 // /_astro/, which is cached for a year.
 import serifFont from "../../fonts/geist-serif-latin.woff2?url";
+import { isVault } from "../../lib/vault/store";
 
 export interface Props {
   title: string;
@@ -16,6 +17,9 @@ export interface Props {
 }
 
 const { title, description, image = "", icon, edit = [] } = Astro.props;
+// With the vault source, content is edited in Obsidian: Payload's admin
+// links would open records the site no longer reads.
+const vault = isVault();
 // Absolute URLs use the public site: behind the proxy Astro.url is the
 // Node server's own address (localhost), which link previews would then
 // load, and browsers ask before a public page reaches a local one.
@@ -34,7 +38,10 @@ const pageUrl = new URL(
 <link rel="preload" href={serifFont} as="font" type="font/woff2" crossorigin />
 
 <title>{title}</title>
-{edit.length > 0 && <meta name="edit" content={JSON.stringify(edit)} />}
+{vault && <meta name="cms-edit" content="off" />}
+{!vault && edit.length > 0 && (
+  <meta name="edit" content={JSON.stringify(edit)} />
+)}
 <meta name="description" content={description} />
 <meta property="og:type" content="website" />
 <meta property="og:url" content={pageUrl} />

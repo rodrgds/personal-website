@@ -86,7 +86,9 @@ function fillBar(bar: HTMLElement, base: string): void {
 
 // The stored value only switches admin mode on; the links always go to the
 // current CMS address, so a value kept from the Directus days still works.
-if (stored() && window.self === window.top) {
+const editedElsewhere =
+  document.querySelector('meta[name="cms-edit"][content="off"]') !== null;
+if (stored() && !editedElsewhere && window.self === window.top) {
   const base = CMS_ADMIN_URL;
   document.documentElement.classList.add("admin");
   addButtons(base);
