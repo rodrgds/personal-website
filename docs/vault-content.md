@@ -1,0 +1,296 @@
+# Vault content format
+
+The site can read its hand-written content (posts, CV, faves, uses,
+socials, the home page) from Markdown notes exported from an Obsidian vault
+instead of Payload. This page is the contract between three parts:
+
+- the **vault** (Obsidian, synced with LiveSync), where Rodrigo writes;
+- the **exporter** (a NAS job), which copies publishable notes into a
+  snapshot directory on the VPS;
+- the **site**, which reads that snapshot on each request
+  (`CONTENT_SOURCE=vault`, `CONTENT_DIR=<snapshot root>`).
+
+Synced data (scrobbles, health, commits, workouts, weather, watch history,
+Bluesky thoughts) stays in Payload and is not part of this format.
+
+The parser for everything below lives in one module,
+`src/lib/vault/conventions.ts`, which depends only on the unified/micromark
+packages, so an Obsidian plugin can import it as is. Frontmatter schemas
+are in `src/lib/vault/schemas.ts`.
+
+## Layout
+
+```text
+<snapshot root>/            CONTENT_DIR points here
+  site/
+    posts/<name>.md         one note per post
+    cv/<name>.md            one note per CV entry
+    cv-skills/<name>.md     one note per skills line on the CV PDF
+    faves/<name>.md         one note per fave
+    uses/<name>.md          one note per /uses item
+    socials/<name>.md       one note per social account
+    pages/home.md           the home page: title, photo, short bio
+    pages/about.md          the long bio under "read more"
+    assets/<file>           every picture, logo and cover
+    assets/media.json       metadata for every file in assets/
+```
+
+A note's folder is the first folder under `site/`; deeper subfolders are
+allowed (`site/cv/projects/ark.md` is a CV entry). Paths with a segment
+starting with `.` are ignored. The migration names notes after their slug,
+but the name is free: links use the note name, URLs use `slug`.
+
+Note names must be unique across `posts/` and `cv/` (wikilinks resolve by
+name). File names must be unique within `assets/`.
+
+## The publish rule
+
+A note is published only if **both** hold:
+
+1. it is under `site/` in one of the folders above, and
+2. its frontmatter has `publish: true` (the YAML boolean; `"true"`, `yes`
+   or a missing key are drafts).
+
+Everything else is a draft and is never served, linked or searched. The
+site fails closed: a note whose frontmatter does not parse, or does not
+match its folder's schema, is skipped whole and logged as
+`[vault] <path>: skipped, <field>: <problem>`. It is never partly rendered.
+A wikilink to a draft or missing note renders as its text, without a link.
+
+The exporter should copy only `site/` and may drop drafts itself; the site
+applies the rule again either way. There are no previews of drafts with the
+vault source.
+
+## Frontmatter
+
+Flat properties with simple types, so Obsidian Bases can show and edit
+them. Types: _text_, _number_, _boolean_, _list_ (of text), _date_
+(`YYYY-MM-DD`), _month_ (`YYYY-MM`) and _link_ (a wikilink
+string, `"[[name]]"`). Unset optional properties may be left out, empty or
+`null`. Unknown properties are ignored.
+
+Every published note has:
+
+| property    | type    | notes                                                    |
+| ----------- | ------- | -------------------------------------------------------- |
+| `publish`   | boolean | must be `true`                                           |
+| `slug`      | text    | the URL segment: letters, digits, `.`, `_`, `-`          |
+| `payloadId` | number  | optional; the Payload id it came from (admin edit links) |
+
+`order` (number) sorts the folders that had a drag order in Payload
+(`cv-skills`, `faves`, `uses`, `socials`): ascending, notes without one
+last. `hidden: true` keeps a published note out of the pages but lets links
+and `parent`/`related` properties still resolve to it.
+
+### posts
+
+| property      | type    | required | notes                                        |
+| ------------- | ------- | -------- | -------------------------------------------- |
+| `title`       | text    | yes      |                                              |
+| `description` | text    |          |                                              |
+| `publishedAt` | date    | yes      | a post dated ahead shows from that day (UTC) |
+| `updatedAt`   | date    |          | shown as "updated" when after `publishedAt`  |
+| `unlisted`    | boolean |          | reachable by URL, left out of lists and RSS  |
+| `tags`        | list    |          |                                              |
+| `cover`       | link    |          | a file in `assets/`                          |
+
+The body is the post. URL: `/posts/<slug>`.
+
+### cv
+
+`kind` (required) is one of `experience`, `project`, `education`,
+`certification`, `honor`; `name` (text) and `startDate` (month) are
+required. Optional text: `short`, `tagline`, `blurb`, `role`, `area`,
+`org`, `orgShort`, `employmentType`, `category`, `status`, `location`,
+`grade`, `gradeNote`, `association`, `url`, `repo`, `demoVideo` (a YouTube
+URL that leads the first gallery). `endDate` (month; unset while ongoing),
+`logo`, `image`, `cover` (links to files), `logoSize` (number), `featured`,
+`hidden` (booleans), `tags`, `bullets`, `activities` (lists), `related`
+(list of links to other CV notes). The body is the entry page. URL:
+`/cv/<slug>`.
+
+### cv-skills
+
+`label` (text, required), `items` (list), `order`. One line of the CV
+PDF's Skills section.
+
+### faves
+
+`kind` (text, required: `movies`, `shows`, `podcasts`, `books`, `blogs`,
+`articles`, `videos`, `cool`), `title` (required), `creator`, `year` (text;
+a bare number is accepted), `rating` (number 0 to 5), `url`, `image` (link),
+`icon` (an emoji), `comment`, `tmdbId` (number), `categories` (list),
+`favoriteEpisodes` (list, below), `hidden`, `order`.
+
+`favoriteEpisodes` items are text: `"<number> | <title>"`, or just
+`"<title>"` when an episode has no number. The separator is space, pipe,
+space; the number is everything before the first one.
+
+### uses
+
+`name` (required), `parent` (link to another uses note: the tree),
+`section`, `subsection` (set on top-level items; children take their
+parent's), `url`, `description`, `logo` (link), `referral` (boolean),
+`hidden`, `order`.
+
+### socials
+
+`label` (required), `handle` (required), `url` (required), `logo` (link),
+`primary` (boolean: shown in the footer), `order`.
+
+### pages
+
+`pages/home.md`: `title` (the name on the home page), `image` (link to
+the photo, also cut into the favicon); its body is the short bio.
+`pages/about.md`: no properties beyond `publish`; its body is the long bio
+(also `/about`). A missing or unpublished page renders empty.
+
+## Media: `site/assets/`
+
+Files keep their `/media/<id>` URL through `assets/media.json`:
+
+```json
+{
+  "version": 1,
+  "files": [
+    {
+      "id": 12,
+      "file": "augustalabs.png",
+      "mimeType": "image/png",
+      "alt": "",
+      "contrast": null,
+      "darkVariant": null,
+      "folder": "Logos",
+      "directusId": "0f6c…",
+      "width": 256,
+      "height": 256
+    }
+  ]
+}
+```
+
+| field             | notes                                                                     |
+| ----------------- | ------------------------------------------------------------------------- |
+| `id`              | positive integer, unique; served at `/media/<id>` (`?width=`, `?format=`) |
+| `file`            | the name in `assets/`, unique, no folders or `[ ] \| # ^`                 |
+| `mimeType`        | as uploaded; SVGs are never resized                                       |
+| `alt`             | alt text for pictures                                                     |
+| `contrast`        | logos only: `white`, `black`, `monochrome` or null                        |
+| `darkVariant`     | the `id` of the logo to show on dark pages                                |
+| `folder`          | `Logos` makes it a logo (tone classes, dark variant); `Faves` covers      |
+| `directusId`      | the old Directus UUID; `/media/<uuid>` answers 301 to `/media/<id>`       |
+| `width`, `height` | optional                                                                  |
+
+Notes refer to files by name (`![[augustalabs.png|logo]]`, `cover:
+"[[photo.jpg]]"`); the site maps the name to its id. A new file needs an
+entry with a new id (the exporter assigns the next free one and keeps
+existing ids stable). An entry that does not match the schema is skipped
+and logged. All of `assets/` is public once listed, whether or not a
+published note uses it.
+
+## Body conventions
+
+Bodies are CommonMark with GFM tables, `~~strikethrough~~` and autolinks,
+plus the conventions below. Each renders to exactly the HTML the Payload
+(Lexical) renderer draws for the matching block, so pages look the same
+from either source (`scripts/vault-parity.ts` checks this).
+
+| write                                                         | renders as                                            |
+| ------------------------------------------------------------- | ----------------------------------------------------- |
+| `**bold**`, `*italic*`, `` `code` ``                          | `<strong>`, `<em>`, `<code>`                          |
+| `~~gone~~`                                                    | `<s>`                                                 |
+| `<u>x</u>`, `<sub>x</sub>`, `<sup>x</sup>`, `<kbd>Ctrl</kbd>` | those tags; the only inline HTML allowed              |
+| `{age}`                                                       | `<span id="age">20</span>`, counted on in the browser |
+| `$x^2$`                                                       | text `$x^2$` for KaTeX in the browser                 |
+| `$$ … $$` or a ` ```math ` block                              | a display formula; the page loads KaTeX               |
+| ` ```lang ` fenced code                                       | `<pre><code class="language-lang">`                   |
+| ` ```html-embed ` block                                       | its content, as raw HTML (scripts run)                |
+
+Any other raw HTML shows as text. Links go only to `http(s):`, `mailto:`,
+site paths (`/…`) and `#fragments`; others render as their text.
+
+### Links to posts and CV entries
+
+`[[ark]]` or `[[ark|the Ark app]]` links to the published post or CV entry
+whose **note name** is `ark`, at its page (`/cv/<slug>`). A Markdown link to
+a note, `[the Ark app](ark.md)`, works the same and allows formatted text.
+`#heading` parts are ignored. Unresolved links render as text and are
+logged.
+
+### Hover scenes
+
+A link title `scene:<name>` plays that hover scene instead of the preview
+card: `[cv](/cv/default.pdf "scene:cv-folder")` renders
+`<a href="/cv/default.pdf" data-scene="cv-folder">`. Names come from
+`cms/src/scenes.ts`; an unknown name is dropped. Other titles are dropped.
+
+### Inline logos
+
+`![[augustalabs.png|logo]]` draws the file as an inline logo
+(`<img class="logo …">`, a `<picture>` with the dark variant from
+`media.json` when it has one). A logo written right before a link, with no
+space, stays on one line with it:
+`![[augustalabs.png|logo]][augusta labs](https://augustalabs.ai)`.
+
+### Pictures and galleries
+
+A paragraph that is one line starting with an embed is a picture on its
+own (a gallery of one); the rest of the line is its caption:
+
+```markdown
+![[diagram.png|large]] The pipeline, end to end
+```
+
+Sizes are `|large` and `|full`; no size is normal. A gallery is a callout:
+
+```markdown
+> [!gallery] Optional label
+> ![[one.png]] caption one
+> ![[two.png|large]]
+> [Demo walkthrough](https://www.youtube.com/watch?v=xxxxxxxxxxx)
+> ![[poster.jpg]] [Talk](https://youtu.be/xxxxxxxxxxx)
+> <https://youtu.be/xxxxxxxxxxx>
+```
+
+Each line is one item: a picture embed with an optional caption, a
+YouTube link (its text is the caption), or a picture embed followed by a
+YouTube link (the picture is the video's poster). `> [!gallery|row]` is a
+single row that scrolls sideways. Lines that are none of these are skipped
+and logged. A trailing `:` on the label is dropped.
+
+### Collapsible sections
+
+A folded callout of any type is a `<details>` block; its title is the
+summary and its content is rendered as usual:
+
+```markdown
+> [!note]- How it works
+> Text, lists, pictures…
+```
+
+Unfolded callouts (`> [!tip]`) render as ordinary block quotes, header
+line included.
+
+### Escaping
+
+`\[[` keeps a literal `[[`, `\{age}` a literal `{age}`, `\$` a literal
+dollar. Inside gallery captions, labels and callout titles, escape
+Markdown punctuation with `\`.
+
+## Running it
+
+```bash
+# one-off migration from a copy of Payload's database and media folder
+bun scripts/vault-migrate.ts --db cms.db --media media --out vault
+
+# parity: every record and rich text document, both sources
+bun scripts/vault-parity.ts --db cms.db --vault vault
+
+# the site from the snapshot
+CONTENT_SOURCE=vault CONTENT_DIR=$PWD/vault dev
+```
+
+The snapshot is cached like the Payload loaders: a copy over a minute old
+is served while a new one is read, and `POST /api/refresh` (Bearer
+`SITE_REFRESH_SECRET`) after an export makes the next request read it.
+If the snapshot cannot be read, the last good copy keeps serving.

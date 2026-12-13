@@ -388,6 +388,23 @@ commit `cms/src/migrations/`. Production runs pending migrations on start
 - The footer shows `socials` marked `primary` (YouTube, LinkedIn, X,
   GitHub); the rest sit under "more".
 
+### Vault content source (in progress)
+
+Hand-written content is moving to Obsidian notes; synced data stays in
+Payload. With `CONTENT_SOURCE=vault` and `CONTENT_DIR` (the snapshot
+directory holding `site/`), the loaders in `src/lib/cms/` read the
+snapshot through `src/lib/vault/` instead of Payload, keeping the same
+exported functions, types and `/media/<id>` URLs; Payload stays the default
+until that flag flips. `docs/vault-content.md` is the format (other agents
+build the exporter and an Obsidian plugin against it): only notes under
+`site/` with `publish: true` and valid frontmatter are served. Body
+conventions are parsed in `src/lib/vault/conventions.ts` only (no Node or
+Astro imports; the HTML builders there are shared with the Lexical
+renderer), so a new rich text block needs its Markdown form there too.
+`scripts/vault-migrate.ts` converts a copy of Payload's database and
+`scripts/vault-parity.ts` must report no differences after any change to
+either renderer.
+
 ## CV and content workflow
 
 CV entries, posts, faves and uses live in Payload (see above). `/cv` is the
