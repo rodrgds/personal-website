@@ -27,9 +27,10 @@ In Live Preview and Reading view, for notes under `site/`:
   lines) are drawn as the site's grid or sideways row, captions, sizes
   and YouTube thumbnails included. A video plays in place. In Live
   Preview a toolbar switches wrap/row and sets the label; each tile can
-  take a caption, cycle its size, move or be removed. Drop pictures on a
-  gallery, or use its add button, to save them in `site/assets/`, list
-  them in `media.json` (next free id) and add them as tiles. Lines the
+  take a caption, cycle its size, move or be removed. Its add button
+  offers an existing image (a searchable picker with thumbnails) or new
+  files; new files, and pictures dropped on a gallery, are named, saved in
+  `site/assets/`, listed in `media.json` (next free id) and added as tiles. Lines the
   site would skip show as red tiles with the reason. "Edit Markdown" (or
   moving the cursor into it) shows the source.
 - **Inline logos** (`![[file.png|logo]]`) at text height, with the
@@ -43,15 +44,52 @@ In Live Preview and Reading view, for notes under `site/`:
 
 Typing `:` and part of a name (after a space or at the start of a line)
 suggests logos from `media.json` with their icons. Pasting or dropping
-pictures into a site note saves them to `site/assets/` the same way.
+pictures into a site note asks for a name first (prefilled from the file
+name, empty for a screenshot; `-2`, `-3` on a clash) so logos stay easy to
+find, then saves them to `site/assets/` the same way. Outside `site/`,
+Obsidian's own handling applies.
 
 Commands: Insert gallery, Insert logo, Wrap selection in kbd, Insert age,
 New post / fave / use / CV entry (a draft in the right folder with
-frontmatter that passes its schema), Toggle publish, Open on site, Check
-site note.
+frontmatter that passes its schema), Toggle publish, Open this note on
+rgo.pt, Check site note. A note with a page on rgo.pt (a post or CV entry
+with a slug, a fave, a use, a page, a CV skills line) also gets a globe
+button in its header that opens the page; for a draft its tooltip says
+the page will not show it until it is published.
 
-The status bar shows whether the open note is published, a draft or not
-served, and a click lists the problems. After a save that leaves a
-`publish: true` note invalid, a notice says the site will skip it.
+One status bar item, a dot and a short label, combines the open note's
+state on the site with Self-hosted LiveSync's (`src/status.ts`,
+`src/livesync.ts`). Green: synced, and published if it is a site note.
+Yellow: changes waiting to upload, a sync running, or a draft. Red: the
+last sync failed, the device is offline, or a published note does not pass
+its schema. The tooltip says what each part means; on a site note a click
+lists the problems. After a save that leaves a `publish: true` note
+invalid, a notice says the site will skip it. Turn off LiveSync's own
+status bar and editor status in its settings so only this one shows.
+
+LiveSync has no public API, so the plugin parses its runtime
+(`app.plugins.plugins["obsidian-livesync"].core._services`, checked
+against 1.0.54) with a zod schema: the replication status from
+`replicator.replicationStatics` (subscribed to, and polled every 2
+seconds) and its queue counters. It cannot ask LiveSync what is left to
+upload, so it counts the notes changed in this session since the last sync
+started. If LiveSync is missing or its shape changes, the item shows the
+site state only.
+
+## Links from the website
+
+The site's admin mode links into the vault with `obsidian://` URLs:
+
+| link                                                                    | does                                                                                                                      |
+| ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `obsidian://rgo-site?vault=2ndbrain&action=open&path=<vault path>`      | opens the note (`path` URL-encoded, e.g. `site%2Fposts%2Ffonts-i-use.md`); a new tab unless this tab is empty or shows it |
+| `obsidian://rgo-site?vault=2ndbrain&action=new&collection=<collection>` | asks for the title (and kind, for `cv` and `faves`) and creates a draft from the templates, then opens it                 |
+
+`collection` is `posts`, `faves`, `uses` or `cv` (the singular works too);
+other collections have no template yet. A path without `.md` gets it.
+Unknown notes, collections or paths with `..` show a notice. Obsidian
+replaces a link's `action` with the handler name (`rgo-site`), so the
+plugin reads the kind of link from `path` or `collection`; keep `action`
+in links anyway (`src/links.ts`).
 
 The plugin has no Node or Electron imports, so it loads on mobile too.

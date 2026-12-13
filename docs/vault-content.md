@@ -33,6 +33,8 @@ are in `src/lib/vault/schemas.ts`.
     pages/about.md          the long bio under "read more"
     assets/<file>           every picture, logo and cover
     assets/media.json       metadata for every file in assets/
+    bases/<name>.base       the Bases dashboards (CV, Faves, Posts, Uses,
+                            Website); never read or exported
 ```
 
 A note's folder is the first folder under `site/`; deeper subfolders are
@@ -105,9 +107,14 @@ required. Optional text: `short`, `tagline`, `blurb`, `role`, `area`,
 `grade`, `gradeNote`, `association`, `url`, `repo`, `demoVideo` (a YouTube
 URL that leads the first gallery). `endDate` (month; unset while ongoing),
 `logo`, `image`, `cover` (links to files), `logoSize` (number), `featured`,
-`hidden` (booleans), `tags`, `bullets`, `activities` (lists), `related`
+`hidden` (booleans), `skills`, `bullets`, `activities` (lists), `related`
 (list of links to other CV notes). The body is the entry page. URL:
 `/cv/<slug>`.
+
+`skills` are shown under the entry's page and counted in the database's
+"Skills I use most". It is a plain list, not `tags`, because Obsidian
+rejects tag values with spaces ("Project Management"). Notes from before
+have `tags`; the site still reads it, after `skills`.
 
 ### cv-skills
 
@@ -119,8 +126,11 @@ PDF's Skills section.
 `kind` (text, required: `movies`, `shows`, `podcasts`, `books`, `blogs`,
 `articles`, `videos`, `cool`), `title` (required), `creator`, `year` (text;
 a bare number is accepted), `rating` (number 0 to 5), `url`, `image` (link),
-`icon` (an emoji), `comment`, `tmdbId` (number), `categories` (list),
-`favoriteEpisodes` (list, below), `hidden`, `order`.
+`icon` (an emoji), `tmdbId` (number), `categories` (list),
+`favoriteEpisodes` (list, below), `hidden`, `order`. The body is the
+comment shown on the card, as Markdown; one paragraph is drawn inline.
+Notes from before have a `comment` property (plain text), still read
+when the body is empty.
 
 `favoriteEpisodes` items are text: `"<number> | <title>"`, or just
 `"<title>"` when an episode has no number. The separator is space, pipe,
@@ -288,9 +298,27 @@ bun scripts/vault-parity.ts --db cms.db --vault vault
 
 # the site from the snapshot
 CONTENT_SOURCE=vault CONTENT_DIR=$PWD/vault dev
+
+# bring a vault to the current format in place (fave comments into bodies,
+# CV tags into skills, dashboards into site/bases/); safe to run again
+bun scripts/vault-restructure.ts ~/2ndbrain --dry-run
 ```
 
 The snapshot is cached like the Payload loaders: a copy over a minute old
 is served while a new one is read, and `POST /api/refresh` (Bearer
 `SITE_REFRESH_SECRET`) after an export makes the next request read it.
 If the snapshot cannot be read, the last good copy keeps serving.
+
+## Admin mode
+
+With the vault source, admin mode (`/admin`, src/lib/admin.ts) links into
+Obsidian through the rgo-site plugin instead of Payload's admin. Links
+open in the app, not a new tab:
+
+- a note: `obsidian://rgo-site?vault=2ndbrain&action=open&path=<path>`,
+  the URL-encoded path from the vault root (`site%2Fposts%2Ffonts-i-use.md`).
+  A list ("edit faves") opens its dashboard, `site/bases/<Name>.base`;
+- a new note: `obsidian://rgo-site?vault=2ndbrain&action=new&collection=<folder>`,
+  the folder under `site/` (`posts`, `cv`, `faves`, `uses`).
+
+The vault name is `OBSIDIAN_VAULT` in src/config.ts.

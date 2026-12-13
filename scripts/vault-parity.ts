@@ -22,6 +22,7 @@ import { stateOf } from "../src/lib/cms/richtext";
 import { isJsonString } from "../src/lib/json";
 import { MediaFileSchema, MediaIndexSchema } from "../src/lib/vault/schemas";
 import { PayloadDb, type Doc } from "./vault/payload-db";
+import { renderedText } from "./vault/plain-markdown";
 
 const { values } = parseArgs({
   options: { db: { type: "string" }, vault: { type: "string" } },
@@ -177,9 +178,18 @@ function compareRecord<T>(label: string, a: T, b: T): void {
     );
 }
 
-function withoutBody<T extends { body?: unknown }>(row: T): Omit<T, "body"> {
-  const { body: _, ...rest } = row;
-  return rest;
+/** A record's fields to compare: without its body (compared as HTML) and
+ * its note path (vault only). A fave comment written as the note's body is
+ * compared as the text it renders to. */
+function withoutBody<T extends { body?: unknown; notePath?: string }>(
+  row: T,
+): Omit<T, "body" | "notePath"> {
+  const { body: _, notePath: __, ...rest } = row;
+  if (!("commentBody" in rest)) return rest;
+  const { commentBody, ...fave } = rest;
+  // SAFETY: only faves have commentBody, a MarkdownBody.
+  const { markdown } = commentBody as { markdown: string };
+  return { ...fave, comment: renderedText(markdown) ?? markdown };
 }
 
 function byId<T extends { id: string }>(rows: T[]): Map<string, T> {

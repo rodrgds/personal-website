@@ -18,7 +18,7 @@ import {
   vaultUses,
 } from "../vault/loaders";
 import { isVault } from "../vault/store";
-import { richTextOf, type RichText } from "./richtext";
+import { richTextOf, type MarkdownBody, type RichText } from "./richtext";
 import { dayOf, relationId } from "./values";
 
 /** Every document of a collection. Rich text needs depth 1, so its links and
@@ -52,6 +52,9 @@ export interface Post {
   id: string;
   /** The Payload document id, for edit links. */
   cmsId: number;
+  /** The vault note it was read from (`site/posts/x.md`), for edit links;
+   * unset with Payload. */
+  notePath?: string;
   status: "draft" | "published" | "unlisted";
   title: string;
   description: string;
@@ -151,6 +154,9 @@ export interface SocialAccount {
   /** The slug. */
   id: string;
   cmsId: number;
+  /** The vault note it was read from (`site/posts/x.md`), for edit links;
+   * unset with Payload. */
+  notePath?: string;
   label: string;
   handle: string;
   url: string;
@@ -184,6 +190,9 @@ export interface UsesItem {
   /** The slug. */
   id: string;
   cmsId: number;
+  /** The vault note it was read from (`site/posts/x.md`), for edit links;
+   * unset with Payload. */
+  notePath?: string;
   name: string;
   /** The slug of the item this sits under; null for a top-level one. */
   parent: string | null;
@@ -229,6 +238,9 @@ export interface Fave {
   /** The slug. */
   id: string;
   cmsId: number;
+  /** The vault note it was read from (`site/posts/x.md`), for edit links;
+   * unset with Payload. */
+  notePath?: string;
   kind: string;
   title: string;
   creator: string | null;
@@ -238,7 +250,11 @@ export interface Fave {
   /** Payload media id of the poster or cover. */
   image: string | null;
   icon: string | null;
+  /** Plain text (the note's Markdown with the vault source). */
   comment: string | null;
+  /** The vault note's body when it holds the comment, rendered as Markdown;
+   * unset when the comment is plain text. */
+  commentBody?: MarkdownBody;
   tmdbId: number | null;
   categories: string[];
   favoriteEpisodes: Array<{ number: string | null; title: string }>;

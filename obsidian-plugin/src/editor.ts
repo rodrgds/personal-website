@@ -30,12 +30,18 @@ import {
   type Gallery,
 } from "./gallery";
 import { ageElement, logoElement, sceneElement, type Vault } from "./render";
+import { reveals } from "./reveal";
 import { galleryWidget, type GalleryHost } from "./widget";
 
 export interface EditorHost {
   vault: Vault;
   save(files: File[]): Promise<string[]>;
   ask(title: string, value: string): Promise<string | undefined>;
+  choose(
+    placeholder: string,
+    choices: readonly string[],
+  ): Promise<string | undefined>;
+  pickImage(): Promise<string | undefined>;
 }
 
 /** A note under site/, shown in Live Preview (not source mode). */
@@ -46,9 +52,7 @@ function isSiteNote(state: EditorState): boolean {
 }
 
 function touches(state: EditorState, from: number, to: number): boolean {
-  return state.selection.ranges.some(
-    (range) => range.from <= to && range.to >= from,
-  );
+  return reveals(state.selection.ranges, from, to);
 }
 
 /** The gallery block that starts on the line at `pos`, as it is now. */
@@ -98,6 +102,8 @@ class GalleryWidget extends WidgetType {
       vault: this.host.vault,
       save: (files) => this.host.save(files),
       ask: (title, value) => this.host.ask(title, value),
+      choose: (placeholder, choices) => this.host.choose(placeholder, choices),
+      pickImage: () => this.host.pickImage(),
       edit: (change) => {
         const block = locate();
         if (!block) return;
@@ -277,5 +283,13 @@ function inlinePlugin(host: EditorHost): Extension {
 /** The Live Preview extensions, ahead of Obsidian's own embeds and
  * callouts so the site's drawing wins in site notes. */
 export function editorExtensions(host: EditorHost): Extension {
-  return Prec.highest([galleryField(host), inlinePlugin(host)]);
+  return Prec.highest([
+    galleryField(host),
+    inlinePlugin(host),
+    // Lets styles.css size Obsidian's own embed of a `|logo` picture if it
+    // ever draws one here.
+    EditorView.editorAttributes.of((view) =>
+      isSiteNote(view.state) ? { class: "rgo-site-note" } : null,
+    ),
+  ]);
 }

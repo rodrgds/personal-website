@@ -49,3 +49,23 @@ export function pageUrl(
       return name === "about" ? `${SITE_URL}/about` : `${SITE_URL}/`;
   }
 }
+
+/** The note's page on rgo.pt, or undefined when it has none there:
+ * socials link to other sites, and a post or CV entry needs a slug. */
+export function sitePageUrl(
+  folder: Folder,
+  name: string,
+  fields: PageFields,
+): string | undefined {
+  if (folder === "socials") return undefined;
+  if ((folder === "posts" || folder === "cv") && !fields.slug) return undefined;
+  return pageUrl(folder, name, fields);
+}
+
+/** The tooltip of the "Open on rgo.pt" button. */
+export function openTooltip(folder: Folder, published: boolean): string {
+  if (published) return "Open on rgo.pt";
+  return folder === "posts" || folder === "cv"
+    ? "Open on rgo.pt (not published yet: the page will 404 until it is)"
+    : "Open on rgo.pt (not published yet: the page will not show it until it is)";
+}

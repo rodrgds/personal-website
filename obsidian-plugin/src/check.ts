@@ -45,6 +45,12 @@ export function isSitePath(vaultPath: string): boolean {
   return sitePath(vaultPath) !== undefined;
 }
 
+/** Whether a vault path is a Markdown note inside site/ (not an asset or
+ * a Bases dashboard in site/bases/). */
+export function isSiteNote(vaultPath: string): boolean {
+  return isSitePath(vaultPath) && vaultPath.endsWith(".md");
+}
+
 export function checkNote(vaultPath: string, source: string): NoteCheck {
   const path = sitePath(vaultPath);
   const folder = path === undefined ? undefined : folderOf(path);

@@ -77,6 +77,8 @@ function markScenes(el: HTMLElement): void {
 export function readingProcessor(vault: Vault) {
   return (el: HTMLElement, ctx: MarkdownPostProcessorContext): void => {
     if (!isSitePath(ctx.sourcePath)) return;
+    // Lets styles.css size any `|logo` embed Obsidian draws after this.
+    el.addClass("rgo-site-note");
     if (replaceGalleries(el, ctx, vault)) return;
     replaceLogos(el, vault);
     const info = ctx.getSectionInfo(el);

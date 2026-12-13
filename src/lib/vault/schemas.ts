@@ -99,6 +99,10 @@ export const CVEntrySchema = z.object({
   cover: link.nullish(),
   featured: flag,
   hidden: flag,
+  /** What the entry used or taught: shown under its page, counted in the
+   * database's "Skills I use most". Obsidian rejects tags with spaces, so
+   * this replaced `tags`, which is still read (after these). */
+  skills: list,
   tags: list,
   bullets: list,
   activities: list,

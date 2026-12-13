@@ -1,12 +1,11 @@
-// Admin mode: links from the page in view to where it is edited in the CMS
-// (Payload's admin). /admin turns it on for this browser by storing the admin
-// address under "admin". Pages name their records in <meta name="edit"> (the
-// `edit` prop of BaseHead.astro) for the bar at the bottom; items carry
-// data-edit (src/lib/edit.ts) and get a pencil, and lists carry
-// data-edit-new="<collection>" and get a "+" for a new one. It only links;
-// editing happens in the CMS.
-import { CMS_ADMIN_URL } from "../config";
-import { newPath } from "./edit";
+// Admin mode: links from the page in view to where it is edited, Payload's
+// admin or, with the vault source, the note in Obsidian (src/lib/edit.ts
+// builds the links on the server). /admin turns it on for this browser by
+// storing the admin address under "admin". Pages name their records in
+// <meta name="edit"> (the `edit` prop of BaseHead.astro) for the bar at the
+// bottom; items carry data-edit and get a pencil, and lists carry
+// data-edit-new and get a "+" for a new one. It only links; editing happens
+// in the CMS or in Obsidian.
 import { icon, type IconName } from "./icons";
 
 const KEY = "admin";
@@ -32,8 +31,11 @@ function link(href: string, label: string): HTMLAnchorElement {
   const anchor = document.createElement("a");
   anchor.href = href;
   anchor.textContent = label;
-  anchor.target = "_blank";
-  anchor.rel = "noopener";
+  // obsidian:// opens the app: a new tab would stay blank.
+  if (/^https?:/.test(href)) {
+    anchor.target = "_blank";
+    anchor.rel = "noopener";
+  }
   return anchor;
 }
 
@@ -50,33 +52,39 @@ function button(
   return anchor;
 }
 
-function addButtons(base: string): void {
+/** Where the links go, for their labels. */
+function editor(href: string): string {
+  return href.startsWith("obsidian:") ? "Obsidian" : "the CMS";
+}
+
+/** Whether a link from newPath() creates a record rather than edits one. */
+function createsNew(href: string): boolean {
+  return href.endsWith("/create") || /[?&]action=new(&|$)/.test(href);
+}
+
+function addButtons(): void {
   for (const element of document.querySelectorAll<HTMLElement>("[data-edit]")) {
     if (element.querySelector(":scope > .admin-edit")) continue;
-    const path = element.dataset.edit;
-    if (!path) continue;
-    element.append(button(`${base}/${path}`, "Edit in the CMS", "pencil"));
+    const href = element.dataset.edit;
+    if (!href) continue;
+    element.append(button(href, `Edit in ${editor(href)}`, "pencil"));
   }
   for (const element of document.querySelectorAll<HTMLElement>(
     "[data-edit-new]",
   )) {
-    const collection = element.dataset.editNew;
-    if (!collection || element.querySelector(":scope > .admin-edit")) continue;
-    element.append(
-      button(`${base}/${newPath(collection)}`, "New in the CMS", "plus"),
-    );
+    const href = element.dataset.editNew;
+    if (!href || element.querySelector(":scope > .admin-edit")) continue;
+    element.append(button(href, `New in ${editor(href)}`, "plus"));
   }
 }
 
 /** The bar's links for the page as it is now (the edit meta changes when
  * a CV entry swaps in place). */
-function fillBar(bar: HTMLElement, base: string): void {
+function fillBar(bar: HTMLElement): void {
   const links: HTMLAnchorElement[] = [];
-  for (const [label, path] of targets()) {
-    const verb = path.endsWith("/create") ? "new" : "edit";
-    links.push(link(`${base}/${path}`, `${verb} ${label}`));
+  for (const [label, href] of targets()) {
+    links.push(link(href, `${createsNew(href) ? "new" : "edit"} ${label}`));
   }
-  links.push(link(`${base}/${newPath("posts")}`, "new post"));
   const off = document.createElement("a");
   off.href = "/admin";
   off.className = "off";
@@ -84,23 +92,20 @@ function fillBar(bar: HTMLElement, base: string): void {
   bar.replaceChildren(...links, off);
 }
 
-// The stored value only switches admin mode on; the links always go to the
-// current CMS address, so a value kept from the Directus days still works.
-const editedElsewhere =
-  document.querySelector('meta[name="cms-edit"][content="off"]') !== null;
-if (stored() && !editedElsewhere && window.self === window.top) {
-  const base = CMS_ADMIN_URL;
+// The stored value only switches admin mode on; the links are the page's
+// own, so a value kept from the Directus days still works.
+if (stored() && window.self === window.top) {
   document.documentElement.classList.add("admin");
-  addButtons(base);
+  addButtons();
   const bar = document.createElement("nav");
   bar.className = "admin-bar";
-  bar.setAttribute("aria-label", "Edit in the CMS");
-  fillBar(bar, base);
+  bar.setAttribute("aria-label", "Edit this page");
+  fillBar(bar);
   document.body.append(bar);
   // CV entries swap in place (src/lib/cv-flip.ts): the new column's items
   // get their pencils and the bar its links.
   document.addEventListener("page:swap", () => {
-    addButtons(base);
-    fillBar(bar, base);
+    addButtons();
+    fillBar(bar);
   });
 }

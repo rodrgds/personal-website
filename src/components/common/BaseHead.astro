@@ -2,7 +2,7 @@
 // The one web font, cut to Latin (scripts/subset-font.sh); hashed into
 // /_astro/, which is cached for a year.
 import serifFont from "../../fonts/geist-serif-latin.woff2?url";
-import { isVault } from "../../lib/vault/store";
+import { newPath } from "../../lib/edit";
 
 export interface Props {
   title: string;
@@ -10,16 +10,15 @@ export interface Props {
   image?: string;
   /** A logo for link previews of a page with no picture, and its classes. */
   icon?: { src: string; classes: string };
-  /** Where this page is edited in the CMS, as [label, path] pairs from
-   * `editPath()` / `newPath()` in src/lib/edit.ts (src/lib/admin.ts shows
-   * them in admin mode). */
+  /** Where this page is edited (Payload's admin, or Obsidian with the vault
+   * source), as [label, link] pairs from `editPath()` / `newPath()` in
+   * src/lib/edit.ts (src/lib/admin.ts shows them in admin mode). */
   edit?: [string, string][];
 }
 
 const { title, description, image = "", icon, edit = [] } = Astro.props;
-// With the vault source, content is edited in Obsidian: Payload's admin
-// links would open records the site no longer reads.
-const vault = isVault();
+// Every page's admin bar also offers a new post.
+const editLinks: [string, string][] = [...edit, ["post", newPath("posts")]];
 // Absolute URLs use the public site: behind the proxy Astro.url is the
 // Node server's own address (localhost), which link previews would then
 // load, and browsers ask before a public page reaches a local one.
@@ -38,10 +37,7 @@ const pageUrl = new URL(
 <link rel="preload" href={serifFont} as="font" type="font/woff2" crossorigin />
 
 <title>{title}</title>
-{vault && <meta name="cms-edit" content="off" />}
-{!vault && edit.length > 0 && (
-  <meta name="edit" content={JSON.stringify(edit)} />
-)}
+<meta name="edit" content={JSON.stringify(editLinks)} />
 <meta name="description" content={description} />
 <meta property="og:type" content="website" />
 <meta property="og:url" content={pageUrl} />

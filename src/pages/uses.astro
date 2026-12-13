@@ -1,5 +1,5 @@
 ---
-import { editPath } from "../lib/edit";
+import { editPath, newPath } from "../lib/edit";
 import BaseHead from "../components/common/BaseHead.astro";
 import Header from "../components/common/Header.astro";
 import Footer from "../components/common/Footer.astro";
@@ -19,6 +19,7 @@ for (const item of items) {
 const nodeOf = (item: UsesItem): UsesNode => ({
   id: item.id,
   cmsId: item.cmsId,
+  notePath: item.notePath,
   name: item.name,
   url: item.url,
   description: item.description,
@@ -69,7 +70,7 @@ const columns = [sections.slice(0, 1), sections.slice(1)];
             class="cascade"
             style={`--s: ${index * 2 + side}`}
           >
-            <h2 data-edit-new="uses">{section}</h2>
+            <h2 data-edit-new={newPath("uses")}>{section}</h2>
             {groups.map((group) => (
               <>
                 {group.subsection && <h3>{group.subsection}</h3>}

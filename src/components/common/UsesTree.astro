@@ -7,6 +7,7 @@ import MediaLogo from "./MediaLogo.astro";
 export interface UsesNode {
   id: string;
   cmsId: number;
+  notePath?: string;
   name: string;
   url: string | null;
   description: string | null;
@@ -37,7 +38,7 @@ const places = nodes.map((_, index) =>
     class="cascade"
     style={`--r: ${places[index]}`}
   >
-    <span class="node" data-edit={editPath("uses", node.cmsId)}>
+    <span class="node" data-edit={editPath("uses", node)}>
       <MediaLogo id={node.logo} loading="eager" />{node.url ? (
         <a href={node.url} data-anchor={anchorOf(node.name)}>{node.name}</a>
       ) : (

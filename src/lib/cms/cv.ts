@@ -39,6 +39,9 @@ export interface CVEntryRow {
   id: string;
   /** The Payload document id, for edit links. */
   cmsId: number;
+  /** The vault note it was read from (`site/posts/x.md`), for edit links;
+   * unset with Payload. */
+  notePath?: string;
   kind: string;
   name: string;
   short: string | null;
@@ -178,6 +181,7 @@ function groupCVRows(rows: CVEntryRow[]): CVEntriesByKind {
         grouped.experience.push({
           id: row.id,
           cmsId: row.cmsId,
+          notePath: row.notePath,
           body,
           data: {
             ...base,
@@ -197,6 +201,7 @@ function groupCVRows(rows: CVEntryRow[]): CVEntriesByKind {
         grouped.projects.push({
           id: row.id,
           cmsId: row.cmsId,
+          notePath: row.notePath,
           body,
           data: {
             ...base,
@@ -220,6 +225,7 @@ function groupCVRows(rows: CVEntryRow[]): CVEntriesByKind {
         grouped.education.push({
           id: row.id,
           cmsId: row.cmsId,
+          notePath: row.notePath,
           body,
           data: {
             ...base,
@@ -240,6 +246,7 @@ function groupCVRows(rows: CVEntryRow[]): CVEntriesByKind {
         grouped.certifications.push({
           id: row.id,
           cmsId: row.cmsId,
+          notePath: row.notePath,
           body,
           data: {
             ...base,
@@ -256,6 +263,7 @@ function groupCVRows(rows: CVEntryRow[]): CVEntriesByKind {
         grouped.honors.push({
           id: row.id,
           cmsId: row.cmsId,
+          notePath: row.notePath,
           body,
           data: {
             ...base,

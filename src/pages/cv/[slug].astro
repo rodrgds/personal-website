@@ -176,7 +176,7 @@ const icon =
       description={description}
       image={image}
       icon={icon}
-      edit={[["entry", editPath("cv-entries", source.cmsId)]]}
+      edit={[["entry", editPath("cv-entries", source)]]}
     />
     {math && <Katex />}
     <script
@@ -208,7 +208,7 @@ const icon =
       <p>
         <a href="/cv"><ArrowLeft class="inline" aria-hidden="true" />CV</a>
       </p>
-      <h1 data-edit={editPath("cv-entries", source.cmsId)}>
+      <h1 data-edit={editPath("cv-entries", source)}>
         <MediaLogo id={entry.visual} />{entry.title}
       </h1>
       <p class="summary">{summary}</p>

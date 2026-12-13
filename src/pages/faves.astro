@@ -4,9 +4,10 @@ import Header from "../components/common/Header.astro";
 import Footer from "../components/common/Footer.astro";
 import { Star } from "lucide-astro";
 import { anchorOf } from "../lib/anchor";
-import { editPath } from "../lib/edit";
+import { editPath, newPath } from "../lib/edit";
 import { imageSrc } from "../lib/cms/media";
-import { getFaves } from "../lib/cms/content";
+import { getFaves, type Fave } from "../lib/cms/content";
+import { renderRichText } from "../lib/cms/richtext";
 
 // The faves from Payload, grouped by kind in this order, each kind in its
 // dragged order.
@@ -24,12 +25,28 @@ const sectionOf = (kind: string): [number, string] => {
   return at < 0 ? [KINDS.length, "Cool stuff"] : [at, KINDS[at]?.[1] ?? ""];
 };
 
-const rows = (await getFaves())
+/** A comment written as a note's body, as HTML: one paragraph is inline in
+ * the card, so it loses its <p>. Null for a plain comment, drawn as text. */
+async function commentHtml(fave: Fave): Promise<string | null> {
+  if (!fave.commentBody) return null;
+  const { html } = await renderRichText(fave.commentBody);
+  const inner = /^<p>([\s\S]*)<\/p>$/.exec(html.trim())?.[1];
+  return inner !== undefined && !inner.includes("<p>") ? inner : html;
+}
+
+const faves = await getFaves();
+const commentsHtml = new Map(
+  await Promise.all(
+    faves.map(async (fave) => [fave.id, await commentHtml(fave)] as const),
+  ),
+);
+const rows = faves
   .map((fave, at) => ({ fave, at, order: sectionOf(fave.kind)[0] }))
   .sort((a, b) => a.order - b.order || a.at - b.at)
   .map(({ fave }) => ({
     id: fave.id,
     cmsId: fave.cmsId,
+    notePath: fave.notePath,
     section: sectionOf(fave.kind)[1],
     title: fave.title,
     byline: [fave.creator, fave.year].filter(Boolean).join(", "),
@@ -39,6 +56,7 @@ const rows = (await getFaves())
     poster: imageSrc(fave.image, 256, "webp"),
     icon: fave.icon,
     comment: fave.comment,
+    commentHtml: commentsHtml.get(fave.id) ?? null,
   }));
 const sections = [...new Set(rows.map((row) => row.section))].map(
   (section) => ({
@@ -68,14 +86,14 @@ const sections = [...new Set(rows.map((row) => row.section))].map(
           class="cascade"
           style={`--s: ${index}`}
         >
-          <h2 data-edit-new="faves">
+          <h2 data-edit-new={newPath("faves")}>
             {section.section} <small>{section.rows.length}</small>
           </h2>
           <ul>
             {section.rows.map((item, row) => <li
               class="cascade"
               style={`--r: ${row + 1}`}
-              data-edit={editPath("faves", item.cmsId)}
+              data-edit={editPath("faves", item)}
             >
               {item.image && (
                 <img
@@ -116,7 +134,11 @@ const sections = [...new Set(rows.map((row) => row.section))].map(
                     <Star class:list={["inline", { on: n <= item.rating }]} />
                   ))}</span
                 >}
-                {item.comment && <span class="note">{item.comment}</span>}
+                {item.commentHtml === null
+                  ? item.comment && <span class="note">{item.comment}</span>
+                  : item.commentHtml && (
+                      <span class="note" set:html={item.commentHtml} />
+                    )}
               </span>
             </li>)}
           </ul>

@@ -9,51 +9,53 @@ import {
   MarkdownView,
   Notice,
   Plugin,
+  setTooltip,
   TFile,
   type EditorPosition,
+  type ObsidianProtocolData,
+  type WorkspaceLeaf,
 } from "obsidian";
 
+import { folderOf } from "../../src/lib/vault/schemas";
 import {
   checkNote,
   explain,
-  isSitePath,
+  isSiteNote,
   sitePath,
   type NoteCheck,
 } from "./check";
+import { saveAssets } from "./assets";
 import { editorExtensions, type EditorHost } from "./editor";
 import { isGalleryHeader } from "./gallery";
-import {
-  addMedia,
-  assetName,
-  ASSETS,
-  MEDIA_JSON,
-  MediaIndex,
-  type NewMedia,
-} from "./media";
+import { parseDeepLink, PROTOCOL_ACTION } from "./links";
+import { SyncWatch } from "./livesync";
+import { ASSETS, MEDIA_JSON, MediaIndex } from "./media";
 import { readingProcessor } from "./reading";
 import { embedCard, tickAges, type Vault } from "./render";
-import { pageUrl, PageFieldsSchema } from "./site";
+import { openTooltip, PageFieldsSchema, sitePageUrl } from "./site";
+import { indicator } from "./status";
 import { CV_KINDS, FAVE_KINDS, newNote, type NoteKind } from "./templates";
-import { askChoice, askText, CheckModal, LogoModal, LogoSuggest } from "./ui";
-
-async function imageSize(
-  file: File,
-): Promise<{ width?: number; height?: number }> {
-  if (file.type === "image/svg+xml") return {};
-  try {
-    const bitmap = await createImageBitmap(file);
-    const size = { width: bitmap.width, height: bitmap.height };
-    bitmap.close();
-    return size;
-  } catch {
-    return {};
-  }
-}
+import {
+  askChoice,
+  askText,
+  CheckModal,
+  LogoModal,
+  LogoSuggest,
+  pickImage,
+} from "./ui";
 
 export default class RgoSitePlugin extends Plugin {
   private media = MediaIndex.parse(undefined);
   private readonly extensions: Extension[] = [];
   private status: HTMLElement | undefined;
+  /** The open note's check; undefined when it is not a site note. */
+  private noteCheck: NoteCheck | undefined;
+  /** What the status item shows now, to skip redrawing the same. */
+  private drawn = "";
+  /** LiveSync's state, read from its plugin instance. */
+  private readonly sync = new SyncWatch(this.app, () => this.drawStatus());
+  /** The "Open on rgo.pt" button of each note view that has one. */
+  private readonly actions = new Map<MarkdownView, HTMLElement>();
   /** The issues last told about, per note, so a notice shows once. */
   private readonly told = new Map<string, string>();
 
@@ -69,6 +71,8 @@ export default class RgoSitePlugin extends Plugin {
     vault: this.vaultView,
     save: (files) => this.saveAssets(files),
     ask: (title, value) => askText(this.app, title, value),
+    choose: (placeholder, choices) => askChoice(this.app, placeholder, choices),
+    pickImage: () => pickImage(this.app, this.vaultView),
   };
 
   async onload(): Promise<void> {
@@ -77,7 +81,7 @@ export default class RgoSitePlugin extends Plugin {
     this.registerEditorExtension(this.extensions);
     this.registerMarkdownPostProcessor(readingProcessor(this.vaultView));
     this.registerMarkdownCodeBlockProcessor("html-embed", (source, el, ctx) => {
-      if (!isSitePath(ctx.sourcePath)) {
+      if (!isSiteNote(ctx.sourcePath)) {
         el.createEl("pre").createEl("code", { text: source });
         return;
       }
@@ -89,7 +93,7 @@ export default class RgoSitePlugin extends Plugin {
     this.registerEvent(
       this.app.vault.on("modify", (file) => {
         if (file.path === MEDIA_JSON) void this.loadMedia(true);
-        else if (file instanceof TFile && isSitePath(file.path))
+        else if (file instanceof TFile && isSiteNote(file.path))
           this.checkLater(file);
       }),
     );
@@ -114,10 +118,53 @@ export default class RgoSitePlugin extends Plugin {
 
     this.status = this.addStatusBarItem();
     this.status.addClass("rgo-status", "mod-clickable");
-    this.status.addEventListener("click", () => void this.showCheck());
-    this.app.workspace.onLayoutReady(() => void this.updateStatus());
+    this.status.addEventListener("click", () => {
+      if (this.noteCheck) void this.showCheck();
+    });
+    this.watchSync();
+    this.app.workspace.onLayoutReady(() => {
+      void this.updateStatus();
+      this.updateActions();
+    });
+    this.registerEvent(
+      this.app.workspace.on("layout-change", () => this.updateActions()),
+    );
+    this.registerEvent(
+      this.app.metadataCache.on("changed", (file) => {
+        if (isSiteNote(file.path)) this.updateActions();
+      }),
+    );
+    this.register(() => {
+      this.actions.forEach((button) => button.remove());
+      this.actions.clear();
+    });
+    this.registerObsidianProtocolHandler(
+      PROTOCOL_ACTION,
+      (params) => void this.onDeepLink(params),
+    );
 
     this.addCommands();
+  }
+
+  // ------------------------------------------------------------------------
+  // Sync
+
+  private watchSync(): void {
+    const touch = (path: string): void => this.sync.touch(path);
+    // After layout ready: the vault sends "create" for every file at start.
+    this.app.workspace.onLayoutReady(() => {
+      const vault = this.app.vault;
+      this.registerEvent(vault.on("modify", (f) => touch(f.path)));
+      this.registerEvent(vault.on("create", (f) => touch(f.path)));
+      this.registerEvent(vault.on("delete", (f) => touch(f.path)));
+      this.registerEvent(vault.on("rename", (f) => touch(f.path)));
+      this.sync.poll();
+    });
+    this.registerDomEvent(window, "online", () => this.drawStatus());
+    this.registerDomEvent(window, "offline", () => this.drawStatus());
+    // Picks LiveSync up once it has loaded, and again if it reloads.
+    this.registerInterval(window.setInterval(() => this.sync.poll(), 2000));
+    this.register(() => this.sync.dispose());
   }
 
   // ------------------------------------------------------------------------
@@ -146,42 +193,11 @@ export default class RgoSitePlugin extends Plugin {
     }
   }
 
-  /** Save pictures into site/assets and list them in media.json; their
-   * new file names. */
+  /** Name pictures, save them into site/assets and list them in
+   * media.json; their new file names. */
   async saveAssets(files: File[]): Promise<string[]> {
-    const vault = this.app.vault;
-    if (!vault.getFolderByPath(ASSETS)) await vault.createFolder(ASSETS);
-    const names: string[] = [];
-    const added: NewMedia[] = [];
-    for (const file of files) {
-      if (!file.type.startsWith("image/")) continue;
-      const name = assetName(
-        file.name,
-        (n) =>
-          names.includes(n) ||
-          vault.getAbstractFileByPath(`${ASSETS}/${n}`) !== null ||
-          this.media.byName.has(n),
-      );
-      await vault.createBinary(`${ASSETS}/${name}`, await file.arrayBuffer());
-      names.push(name);
-      added.push({
-        file: name,
-        mimeType: file.type,
-        ...(await imageSize(file)),
-      });
-    }
-    if (!added.length) return names;
-    const json = vault.getFileByPath(MEDIA_JSON);
-    try {
-      if (json) await vault.process(json, (text) => addMedia(text, added));
-      else await vault.create(MEDIA_JSON, addMedia(undefined, added));
-    } catch (error) {
-      new Notice(
-        `rgo.pt: saved ${names.join(", ")} but could not add it to media.json (${String(error)})`,
-      );
-    }
-    await this.loadMedia(true);
-    new Notice(`rgo.pt: added ${names.join(", ")} to site/assets`);
+    const names = await saveAssets(this.app, this.media, files);
+    if (names.length) await this.loadMedia(true);
     return names;
   }
 
@@ -192,7 +208,7 @@ export default class RgoSitePlugin extends Plugin {
     editor: Editor,
     file: TFile | null,
   ): void {
-    if (event.defaultPrevented || !file || !isSitePath(file.path) || !data)
+    if (event.defaultPrevented || !file || !isSiteNote(file.path) || !data)
       return;
     const files = [...data.files].filter((f) => f.type.startsWith("image/"));
     if (!files.length) return;
@@ -223,10 +239,14 @@ export default class RgoSitePlugin extends Plugin {
       editor.replaceRange(embeds.map((e) => `\n> ${e}`).join(""), end);
       return;
     }
-    const text =
-      names.length === 1
-        ? (embeds[0] ?? "")
-        : ["> [!gallery]", ...embeds.map((e) => `> ${e}`)].join("\n");
+    // One picture goes where the cursor is.
+    if (names.length === 1) {
+      const embed = embeds[0] ?? "";
+      editor.replaceRange(embed, at);
+      editor.setCursor({ line: at.line, ch: at.ch + embed.length });
+      return;
+    }
+    const text = ["> [!gallery]", ...embeds.map((e) => `> ${e}`)].join("\n");
     const blankBefore = line.trim() === "" ? "" : "\n\n";
     editor.replaceRange(
       `${blankBefore}${text}\n`,
@@ -290,33 +310,37 @@ export default class RgoSitePlugin extends Plugin {
 
   private async updateStatus(): Promise<void> {
     const file = this.app.workspace.getActiveFile();
-    if (!file || !isSitePath(file.path)) {
-      this.status?.hide();
-      return;
-    }
-    this.render(await this.check(file));
+    this.render(
+      file && isSiteNote(file.path) ? await this.check(file) : undefined,
+    );
   }
 
-  private render(result: NoteCheck): void {
+  private render(result: NoteCheck | undefined): void {
+    this.noteCheck = result?.state === "outside" ? undefined : result;
+    this.drawStatus();
+  }
+
+  /** One item: a dot (green, yellow, red) and a label for the open note
+   * on the site and for LiveSync; the tooltip says what each part means. */
+  private drawStatus(): void {
     const status = this.status;
     if (!status) return;
-    if (result.state === "outside") {
+    const shown = indicator(this.noteCheck, this.sync.state());
+    const key = shown ? JSON.stringify(shown) : "";
+    if (key === this.drawn) return;
+    this.drawn = key;
+    if (!shown) {
       status.hide();
       return;
     }
     status.show();
     status.empty();
-    status.removeClass("is-published", "is-draft", "is-invalid");
-    status.addClass(`is-${result.state}`);
-    const label =
-      result.state === "published"
-        ? "rgo.pt: published"
-        : result.state === "draft"
-          ? `rgo.pt: draft${result.issues.length ? ` (${result.issues.length} to fix)` : ""}`
-          : `rgo.pt: not served, ${result.issues.length} problem${result.issues.length === 1 ? "" : "s"}`;
+    status.removeClass("is-ok", "is-pending", "is-problem");
+    status.addClass(`is-${shown.tone}`);
+    status.toggleClass("mod-clickable", this.noteCheck !== undefined);
     status.createSpan({ cls: "rgo-status-dot" });
-    status.createSpan({ text: label });
-    status.setAttr("aria-label", explain(result));
+    status.createSpan({ cls: "rgo-status-label", text: shown.label });
+    setTooltip(status, shown.details.join("\n"), { placement: "top" });
   }
 
   private async showCheck(): Promise<void> {
@@ -335,48 +359,138 @@ export default class RgoSitePlugin extends Plugin {
   // ------------------------------------------------------------------------
   // Commands
 
+  /** The note's page on rgo.pt and the button's tooltip; undefined when
+   * the note has no page there. Read from the metadata cache, so it is
+   * quick enough for command checks. */
+  private pageOf(file: TFile): { url: string; tooltip: string } | undefined {
+    const at = sitePath(file.path);
+    const folder = at === undefined ? undefined : folderOf(at);
+    if (!folder) return undefined;
+    const frontmatter: unknown =
+      this.app.metadataCache.getFileCache(file)?.frontmatter ?? {};
+    const fields = PageFieldsSchema.safeParse(frontmatter);
+    const url = sitePageUrl(
+      folder,
+      file.basename,
+      fields.success ? fields.data : {},
+    );
+    const published =
+      frontmatter instanceof Object &&
+      "publish" in frontmatter &&
+      frontmatter.publish === true;
+    return url ? { url, tooltip: openTooltip(folder, published) } : undefined;
+  }
+
   private openOnSite(path: string): void {
     const file = this.app.vault.getFileByPath(path);
-    const at = sitePath(path);
-    if (!file || at === undefined) {
-      new Notice("rgo.pt: this note is not under site/");
+    const page = file ? this.pageOf(file) : undefined;
+    if (!file || !page) {
+      new Notice(
+        "rgo.pt: this note has no page on rgo.pt (a post or CV entry needs a slug)",
+      );
       return;
     }
-    const fields = PageFieldsSchema.safeParse(
-      this.app.metadataCache.getFileCache(file)?.frontmatter ?? {},
-    );
     void this.check(file).then((result) => {
-      if (!result.folder) {
-        new Notice("rgo.pt: this note is not in one of the site's folders");
-        return;
-      }
       if (result.state !== "published")
         new Notice(
-          `rgo.pt: ${file.basename} is ${result.state === "draft" ? "a draft" : "not valid"}, so the page may not show it yet.`,
+          `rgo.pt: ${file.basename} is ${result.state === "draft" ? "not published yet" : "not valid"}, so the page will not show it yet.`,
         );
-      window.open(
-        pageUrl(
-          result.folder,
-          file.basename,
-          fields.success ? fields.data : {},
-        ),
-      );
+      window.open(page.url);
     });
   }
 
-  private async createNote(kind: NoteKind): Promise<void> {
+  /** Give each note view of a site page an "Open on rgo.pt" button. */
+  private updateActions(): void {
+    const views = new Set<MarkdownView>();
+    this.app.workspace.getLeavesOfType("markdown").forEach((leaf) => {
+      if (leaf.view instanceof MarkdownView) views.add(leaf.view);
+    });
+    for (const [view, button] of this.actions) {
+      if (!views.has(view)) {
+        button.remove();
+        this.actions.delete(view);
+      }
+    }
+    for (const view of views) {
+      const page = view.file ? this.pageOf(view.file) : undefined;
+      let button = this.actions.get(view);
+      if (!page) {
+        button?.remove();
+        this.actions.delete(view);
+        continue;
+      }
+      if (!button) {
+        button = view.addAction("globe", page.tooltip, () => {
+          if (view.file) this.openOnSite(view.file.path);
+        });
+        this.actions.set(view, button);
+      }
+      setTooltip(button, page.tooltip);
+    }
+  }
+
+  /** Open `file`: focus a tab that already shows it, else open it here
+   * when this tab is empty or shows it, in a new tab otherwise. */
+  private async openFile(file: TFile): Promise<void> {
+    const workspace = this.app.workspace;
+    let shown: WorkspaceLeaf | undefined;
+    workspace.iterateAllLeaves((leaf) => {
+      if (
+        !shown &&
+        leaf.view instanceof MarkdownView &&
+        leaf.view.file === file
+      )
+        shown = leaf;
+    });
+    if (shown) {
+      await workspace.revealLeaf(shown);
+      workspace.setActiveLeaf(shown, { focus: true });
+      return;
+    }
+    const active = workspace.getActiveFile();
+    const leaf = workspace.getLeaf(active && active !== file ? "tab" : false);
+    await leaf.openFile(file, { active: true });
+  }
+
+  /** `obsidian://rgo-site?...` links from the website (links.ts). */
+  private async onDeepLink(params: ObsidianProtocolData): Promise<void> {
+    try {
+      const link = parseDeepLink(params);
+      if (link.kind === "error") {
+        new Notice(`rgo.pt link: ${link.message}`);
+        return;
+      }
+      if (link.kind === "new") {
+        const file = await this.createNote(link.note);
+        if (file) await this.openFile(file);
+        return;
+      }
+      const file = this.app.vault.getFileByPath(link.path);
+      if (!file) {
+        new Notice(`rgo.pt link: no note at ${link.path}`);
+        return;
+      }
+      await this.openFile(file);
+    } catch (error) {
+      new Notice(`rgo.pt link: could not open it (${String(error)})`);
+    }
+  }
+
+  /** Ask for the details of a new note of `kind` and create it as a draft;
+   * undefined when cancelled. */
+  private async createNote(kind: NoteKind): Promise<TFile | undefined> {
     let variant = "";
     if (kind === "cv")
       variant = (await askChoice(this.app, "Kind of CV entry", CV_KINDS)) ?? "";
     if (kind === "fave")
       variant = (await askChoice(this.app, "Kind of fave", FAVE_KINDS)) ?? "";
-    if ((kind === "cv" || kind === "fave") && !variant) return;
+    if ((kind === "cv" || kind === "fave") && !variant) return undefined;
     const title = await askText(
       this.app,
       kind === "use" || kind === "cv" ? "Name" : "Title",
       "",
     );
-    if (!title?.trim()) return;
+    if (!title?.trim()) return undefined;
     const note = newNote(kind, title.trim(), variant);
     let path = note.path;
     for (let n = 2; this.app.vault.getAbstractFileByPath(path); n += 1) {
@@ -385,13 +499,12 @@ export default class RgoSitePlugin extends Plugin {
     const folder = path.slice(0, path.lastIndexOf("/"));
     if (!this.app.vault.getFolderByPath(folder))
       await this.app.vault.createFolder(folder);
-    const file = await this.app.vault.create(path, note.content);
-    await this.app.workspace.getLeaf(false).openFile(file);
+    return this.app.vault.create(path, note.content);
   }
 
   private addCommands(): void {
     const inSite = (view: MarkdownView | null): boolean =>
-      !!view?.file && isSitePath(view.file.path);
+      !!view?.file && isSiteNote(view.file.path);
 
     this.addCommand({
       id: "insert-gallery",
@@ -447,7 +560,10 @@ export default class RgoSitePlugin extends Plugin {
       this.addCommand({
         id: `new-${kind}`,
         name,
-        callback: () => void this.createNote(kind),
+        callback: () =>
+          void this.createNote(kind).then(
+            (file) => file && this.app.workspace.getLeaf(false).openFile(file),
+          ),
       });
     }
     this.addCommand({
@@ -455,7 +571,7 @@ export default class RgoSitePlugin extends Plugin {
       name: "Toggle publish",
       checkCallback: (checking) => {
         const file = this.app.workspace.getActiveFile();
-        if (!file || !isSitePath(file.path)) return false;
+        if (!file || !isSiteNote(file.path)) return false;
         if (checking) return true;
         void this.app.fileManager
           .processFrontMatter(file, (data) => {
@@ -470,10 +586,10 @@ export default class RgoSitePlugin extends Plugin {
     });
     this.addCommand({
       id: "open-on-site",
-      name: "Open on site",
+      name: "Open this note on rgo.pt",
       checkCallback: (checking) => {
         const file = this.app.workspace.getActiveFile();
-        if (!file || !isSitePath(file.path)) return false;
+        if (!file || !this.pageOf(file)) return false;
         if (!checking) this.openOnSite(file.path);
         return true;
       },
@@ -483,7 +599,7 @@ export default class RgoSitePlugin extends Plugin {
       name: "Check site note",
       checkCallback: (checking) => {
         const file = this.app.workspace.getActiveFile();
-        if (!file || !isSitePath(file.path)) return false;
+        if (!file || !isSiteNote(file.path)) return false;
         if (!checking) void this.showCheck();
         return true;
       },

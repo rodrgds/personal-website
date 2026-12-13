@@ -1,5 +1,6 @@
-// Small dialogs: a text prompt, a choice, the logo picker and the logo
-// suggester that opens on `:` while typing.
+// Small dialogs: a text prompt, a choice, naming a new picture, the
+// picture and logo pickers and the logo suggester that opens on `:` while
+// typing.
 
 import {
   App,
@@ -65,7 +66,7 @@ class ChoiceModal extends SuggestModal<string> {
   private chosen: string | undefined;
   getSuggestions(query: string): string[] {
     return this.choices.filter((choice) =>
-      choice.includes(query.toLowerCase()),
+      choice.toLowerCase().includes(query.toLowerCase()),
     );
   }
   renderSuggestion(choice: string, el: HTMLElement): void {
@@ -90,6 +91,109 @@ export function askChoice(
     modal.setPlaceholder(placeholder);
     modal.open();
   });
+}
+
+/** Ask what to call a new picture, showing it and the file name it will
+ * get (`fileName` of what is typed); undefined when cancelled. */
+export function askAssetName(
+  app: App,
+  file: File,
+  initial: string,
+  fileName: (name: string) => string,
+): Promise<string | undefined> {
+  return new Promise((resolve) => {
+    let answer: string | undefined;
+    let text = initial;
+    const modal = new Modal(app);
+    modal.titleEl.setText("Name the picture");
+    const body = modal.contentEl.createDiv({ cls: "rgo-name-asset" });
+    const url = URL.createObjectURL(file);
+    body.createEl("img", {
+      cls: "rgo-name-asset-preview",
+      attr: { src: url, alt: "" },
+    });
+    const saved = createEl("code");
+    const show = (): void => saved.setText(`site/assets/${fileName(text)}`);
+    const submit = (): void => {
+      answer = text;
+      modal.close();
+    };
+    new Setting(body)
+      .setName("Name")
+      .setDesc(
+        file.name && initial
+          ? `From ${file.name}`
+          : "Pictures and logos are found by this name.",
+      )
+      .addText((input) => {
+        input
+          .setPlaceholder("augusta-labs")
+          .setValue(initial)
+          .onChange((next) => {
+            text = next;
+            show();
+          });
+        input.inputEl.addClass("rgo-prompt-input");
+        input.inputEl.addEventListener("keydown", (event) => {
+          if (event.key === "Enter" && !event.isComposing) {
+            event.preventDefault();
+            submit();
+          }
+        });
+        window.setTimeout(() => input.inputEl.select(), 0);
+      });
+    body
+      .createDiv({ cls: "rgo-name-asset-file", text: "Saved as " })
+      .append(saved);
+    show();
+    new Setting(body).addButton((b) =>
+      b.setButtonText("Save").setCta().onClick(submit),
+    );
+    modal.onClose = () => {
+      URL.revokeObjectURL(url);
+      resolve(answer);
+    };
+    modal.open();
+  });
+}
+
+/** Every picture listed in media.json, to pick one by name. */
+class ImageModal extends SuggestModal<LogoChoice> {
+  private chosen: string | undefined;
+  constructor(
+    app: App,
+    private readonly vault: Vault,
+    private readonly done: (file: string | undefined) => void,
+  ) {
+    super(app);
+    this.setPlaceholder("Picture in site/assets");
+  }
+  getSuggestions(query: string): LogoChoice[] {
+    const images = [...this.vault.media().byName.values()]
+      .filter((file) => file.mimeType.startsWith("image/"))
+      .map((file) => ({ file: file.file, alt: file.alt ?? "" }));
+    return rankLogos(query, images, 50);
+  }
+  renderSuggestion(image: LogoChoice, el: HTMLElement): void {
+    el.addClass("rgo-image-suggestion");
+    el.createEl("img", {
+      attr: { src: this.vault.resource(image.file) ?? "", alt: "" },
+    });
+    el.createSpan({ text: image.file });
+    if (image.alt) el.createSpan({ cls: "rgo-logo-alt", text: image.alt });
+  }
+  onChooseSuggestion(image: LogoChoice): void {
+    this.chosen = image.file;
+  }
+  onClose(): void {
+    // onChooseSuggestion runs after onClose on some versions: wait a tick.
+    window.setTimeout(() => this.done(this.chosen), 0);
+  }
+}
+
+/** Pick a picture already in site/assets; its file name. */
+export function pickImage(app: App, vault: Vault): Promise<string | undefined> {
+  return new Promise((resolve) => new ImageModal(app, vault, resolve).open());
 }
 
 function logoChoices(vault: Vault): LogoChoice[] {

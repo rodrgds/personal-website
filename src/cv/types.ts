@@ -100,6 +100,8 @@ export interface CVCollectionEntry<T> {
   id: string;
   /** The Payload document id, for edit links. */
   cmsId: number;
+  /** The vault note, for edit links; unset with Payload. */
+  notePath?: string;
   data: T;
   /** The rich text body, when the entry has one. */
   body?: RichText;

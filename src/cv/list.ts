@@ -31,6 +31,7 @@ function toRow(row: CVEntryRow): CVRow {
     kind,
     id: row.id,
     cmsId: row.cmsId,
+    notePath: row.notePath,
     title: (row.kind === "experience" ? row.role : row.name) ?? "",
     subtitle: subtitle || null,
     startDate: row.startDate,
@@ -47,6 +48,8 @@ export interface CVRow {
   id: string;
   /** The Payload document id, for edit links. */
   cmsId: number;
+  /** The vault note, for edit links; unset with Payload. */
+  notePath?: string;
   title: string;
   subtitle: string | null;
   /** YYYY-MM. */

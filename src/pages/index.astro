@@ -8,7 +8,7 @@ import { getPosts, postTitleTransition } from "../lib/cms/content";
 import LivePreview from "../components/common/LivePreview.astro";
 import { getHomepageContent } from "../lib/cms/homepage";
 import { previewOf } from "../lib/cms/preview";
-import { editPath } from "../lib/edit";
+import { editPath, newPath } from "../lib/edit";
 
 // Everything here is edited in Payload: the `homepage` global (the long
 // bio is its `about` field) and `posts`.
@@ -81,7 +81,7 @@ const edit: [string, string][] = [["home and about", editPath("homepage")]];
           id="writing-title"
           class="in"
           style={`--i: ${AFTER_BIO + 1}`}
-          data-edit-new="posts"
+          data-edit-new={newPath("posts")}
         >
           Writings
         </h2>
@@ -89,7 +89,7 @@ const edit: [string, string][] = [["home and about", editPath("homepage")]];
           {rows.map((post, index) => <li
             class:list={["in", { "first-of-year": post.firstOfYear }]}
             style={`--i: ${AFTER_BIO + 2 + index}`}
-            data-edit={editPath("posts", post.cmsId)}
+            data-edit={editPath("posts", post)}
             data-edit-gutter
           >
             <a href={`/posts/${post.id}`}>

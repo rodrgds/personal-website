@@ -28,7 +28,7 @@ const { html, math } = await renderRichText(post.body);
     <BaseHead
       title={post.title}
       description={post.description}
-      edit={[["post", editPath("posts", post.cmsId)]]}
+      edit={[["post", editPath("posts", post)]]}
     />
     {math && <Katex />}
   </head>
@@ -38,7 +38,7 @@ const { html, math } = await renderRichText(post.body);
       <article data-zoom>
         <h1
           style={`view-transition-name: ${postTitleTransition(post.id)}`}
-          data-edit={editPath("posts", post.cmsId)}
+          data-edit={editPath("posts", post)}
         >
           {post.title}
         </h1>

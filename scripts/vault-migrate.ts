@@ -23,6 +23,7 @@ import {
   type JsonValue,
 } from "../src/lib/json";
 import { PayloadDb, type Doc } from "./vault/payload-db";
+import { plainTextAsMarkdown } from "./vault/plain-markdown";
 
 const { values } = parseArgs({
   options: {
@@ -204,7 +205,7 @@ for (const doc of cvDocs) {
         cover: mediaLink(doc.cover),
         featured: doc.featured === true ? true : null,
         hidden: doc.hidden === true ? true : null,
-        tags: doc.tags,
+        skills: doc.tags,
         bullets: texts(doc.bullets),
         activities: texts(doc.activities),
         related: (Array.isArray(doc.related)
@@ -237,34 +238,41 @@ for (const doc of skills) {
 const faves = db.docs("faves");
 const faveOrder = position(faves);
 for (const doc of faves) {
+  // The comment is the body, as Markdown that draws the same text; one
+  // that cannot be written so stays a property.
+  const comment = isJsonString(doc.comment) ? doc.comment.trim() : "";
+  const body = comment ? plainTextAsMarkdown(comment) : "";
   put(
     `faves/${doc.slug}.md`,
-    note({
-      publish: true,
-      slug: doc.slug,
-      kind: doc.kind,
-      title: doc.title,
-      creator: doc.creator,
-      year: doc.year,
-      rating: doc.rating,
-      url: doc.url,
-      image: mediaLink(doc.image),
-      icon: doc.icon,
-      comment: doc.comment,
-      tmdbId: doc.tmdbId,
-      categories: doc.categories,
-      favoriteEpisodes: (Array.isArray(doc.favoriteEpisodes)
-        ? doc.favoriteEpisodes.filter(isJsonObject)
-        : []
-      ).map((episode) =>
-        isJsonString(episode.number) && episode.number
-          ? `${episode.number} | ${String(episode.title ?? "")}`
-          : String(episode.title ?? ""),
-      ),
-      hidden: doc.hidden === true ? true : null,
-      order: faveOrder.get(doc.id),
-      payloadId: doc.id,
-    }),
+    note(
+      {
+        publish: true,
+        slug: doc.slug,
+        kind: doc.kind,
+        title: doc.title,
+        creator: doc.creator,
+        year: doc.year,
+        rating: doc.rating,
+        url: doc.url,
+        image: mediaLink(doc.image),
+        icon: doc.icon,
+        comment: body === undefined ? comment : null,
+        tmdbId: doc.tmdbId,
+        categories: doc.categories,
+        favoriteEpisodes: (Array.isArray(doc.favoriteEpisodes)
+          ? doc.favoriteEpisodes.filter(isJsonObject)
+          : []
+        ).map((episode) =>
+          isJsonString(episode.number) && episode.number
+            ? `${episode.number} | ${String(episode.title ?? "")}`
+            : String(episode.title ?? ""),
+        ),
+        hidden: doc.hidden === true ? true : null,
+        order: faveOrder.get(doc.id),
+        payloadId: doc.id,
+      },
+      body ?? "",
+    ),
   );
 }
 

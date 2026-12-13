@@ -5,7 +5,7 @@ import { splitFrontmatter } from "../../src/lib/vault/conventions";
 import { FOLDERS, folderOf } from "../../src/lib/vault/schemas";
 import { checkNote } from "../src/check";
 import { logoQuery, rankLogos } from "../src/logos";
-import { addMedia, assetName, MediaIndex } from "../src/media";
+import { addMedia, assetName, MediaIndex, suggestedName } from "../src/media";
 import { pageUrl } from "../src/site";
 import {
   CV_KINDS,
@@ -219,6 +219,46 @@ describe("media.json", () => {
     expect(
       assetName("image.png", () => false, new Date("2026-12-13T10:11:12Z")),
     ).toBe("pasted-20261213-101112.png");
+  });
+
+  test("the naming dialog starts from the file's name, empty for the clipboard", () => {
+    expect(suggestedName("Augusta Labs Logo.PNG")).toBe("augusta-labs-logo");
+    expect(suggestedName("Café_Noir.v2.jpg")).toBe("cafe-noir-v2");
+    expect(suggestedName("image.png")).toBe("");
+    expect(suggestedName("Pasted image 20261213101112.png")).toBe("");
+  });
+
+  test("a chosen name is slugified, keeps the extension and never overwrites", () => {
+    const taken = new Set(["augusta.png", "augusta-2.png"]);
+    const now = new Date("2026-12-13T10:11:12Z");
+    expect(assetName("image.png", (n) => taken.has(n), now, "Augusta")).toBe(
+      "augusta-3.png",
+    );
+    expect(assetName("x.SVG", () => false, now, "  Sérgio's Logo! ")).toBe(
+      "sergio-s-logo.svg",
+    );
+    expect(assetName("image.png", () => false, now, "")).toBe(
+      "pasted-20261213-101112.png",
+    );
+    expect(assetName("noextension", () => false, now, "a")).toBe("a.png");
+  });
+
+  test("a new file goes into an empty or missing media.json as id 1", () => {
+    const out = addMedia(undefined, [{ file: "a.png", mimeType: "image/png" }]);
+    expect(JSON.parse(out)).toEqual({
+      version: 1,
+      files: [
+        {
+          id: 1,
+          file: "a.png",
+          mimeType: "image/png",
+          alt: "",
+          contrast: null,
+          darkVariant: null,
+          folder: null,
+        },
+      ],
+    });
   });
 });
 

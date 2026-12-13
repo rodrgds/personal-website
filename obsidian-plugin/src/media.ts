@@ -7,6 +7,7 @@ import {
   MediaIndexSchema,
   type MediaFile,
 } from "../../src/lib/vault/schemas";
+import { slugify } from "./templates";
 
 export const ASSETS = "site/assets";
 export const MEDIA_JSON = `${ASSETS}/media.json`;
@@ -134,24 +135,30 @@ export function addMedia(text: string | undefined, added: NewMedia[]): string {
   return `${JSON.stringify(json, null, 2)}\n`;
 }
 
-const UNSAFE_NAME = /[/\\[\]|#^:*?"<>]/g;
+/** A new file's name without its extension, as the naming dialog starts
+ * it: the file's own name as a slug, or empty for a clipboard picture
+ * (those are all "image.png" or "Pasted image …"). */
+export function suggestedName(original: string): string {
+  const dot = original.lastIndexOf(".");
+  const stem = slugify(dot > 0 ? original.slice(0, dot) : original);
+  return stem === "image" || stem.startsWith("pasted-image") ? "" : stem;
+}
 
-/** A file name media.json accepts that no file in `taken` has. */
+/** The file name a new picture is saved under in site/assets: `name` as a
+ * slug (by default the file's own name), the extension of `original`, and
+ * -2, -3… while `taken` says that name is in use. Without a name it is
+ * named by the time. */
 export function assetName(
   original: string,
   taken: (name: string) => boolean,
   now = new Date(),
+  name = suggestedName(original),
 ): string {
   const dot = original.lastIndexOf(".");
-  const ext = dot > 0 ? original.slice(dot).toLowerCase() : ".png";
-  let stem = (dot > 0 ? original.slice(0, dot) : original)
-    .replace(UNSAFE_NAME, "-")
-    .replace(/\s+/g, "-")
-    .replace(/-+/g, "-")
-    .replace(/^[-.]+|-+$/g, "")
-    .toLowerCase();
-  // Clipboard pictures are all "image.png": name them by the time.
-  if (!stem || stem === "image" || stem.startsWith("pasted-image")) {
+  const found = dot > 0 ? original.slice(dot).toLowerCase() : "";
+  const ext = /^\.[a-z0-9]{1,5}$/.test(found) ? found : ".png";
+  let stem = slugify(name);
+  if (!stem) {
     const stamp = now
       .toISOString()
       .slice(0, 19)
@@ -159,7 +166,7 @@ export function assetName(
       .replace("T", "-");
     stem = `pasted-${stamp}`;
   }
-  let name = `${stem}${ext}`;
-  for (let n = 2; taken(name); n += 1) name = `${stem}-${n}${ext}`;
-  return name;
+  let file = `${stem}${ext}`;
+  for (let n = 2; taken(file); n += 1) file = `${stem}-${n}${ext}`;
+  return file;
 }

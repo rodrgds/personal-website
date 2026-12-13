@@ -9,3 +9,7 @@ export const SITE_DESCRIPTION =
 // The server reads its own address from PAYLOAD_URL.
 export const CMS_PUBLIC_URL = "https://cms.rgo.pt";
 export const CMS_ADMIN_URL = `${CMS_PUBLIC_URL}/admin`;
+
+// The Obsidian vault the site's notes come from, for admin mode's links into
+// it (obsidian://rgo-site, handled by obsidian-plugin/) with the vault source.
+export const OBSIDIAN_VAULT = "2ndbrain";

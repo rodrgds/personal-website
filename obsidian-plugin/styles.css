@@ -32,6 +32,26 @@
   margin: 0 0.3em 0 0;
   border: 0;
 }
+/* Obsidian's own embed of a `|logo` picture, should it draw one in a site
+   note: its img carries alt="logo", inside .image-wrapper in Live Preview
+   and directly in Reading view. Still a 1em square, not natural size. */
+.rgo-site-note .internal-embed img[alt="logo"],
+.rgo-site-note .image-embed .image-wrapper img[alt="logo"] {
+  display: inline;
+  height: 1em;
+  width: 1em;
+  max-width: none;
+  object-fit: contain;
+  vertical-align: -0.15em;
+  margin: 0 0.3em 0 0;
+  border: 0;
+  border-radius: 0;
+}
+.rgo-site-note .image-embed:has(img[alt="logo"]),
+.rgo-site-note .image-embed:has(img[alt="logo"]) .image-wrapper {
+  display: inline;
+  width: auto;
+}
 .theme-light .rgo-site :is(.logo-needs-invert, .logo-exact-monochrome) {
   filter: brightness(0);
 }
@@ -340,15 +360,6 @@
   border-radius: 50%;
   background: var(--text-faint);
 }
-.rgo-status.is-published .rgo-status-dot {
-  background: var(--color-green);
-}
-.rgo-status.is-invalid .rgo-status-dot {
-  background: var(--text-error);
-}
-.rgo-status.is-invalid {
-  color: var(--text-error);
-}
 .rgo-check-rule {
   color: var(--text-muted);
   font-size: var(--font-ui-small);
@@ -365,4 +376,50 @@
   color: var(--text-muted);
   font-size: var(--font-ui-smaller);
   margin-left: auto;
+}
+
+/* Picking a picture in site/assets, and naming a new one. */
+.rgo-image-suggestion {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+}
+.rgo-image-suggestion img {
+  flex: none;
+  width: 2.5rem;
+  height: 2.5rem;
+  object-fit: contain;
+  border-radius: var(--radius-s);
+  background: var(--background-secondary);
+}
+.rgo-name-asset-preview {
+  display: block;
+  max-width: 100%;
+  max-height: 10rem;
+  margin: 0 auto 0.5rem;
+  object-fit: contain;
+  border-radius: var(--radius-s);
+}
+.rgo-name-asset-file {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  overflow-wrap: anywhere;
+}
+
+/* Status item: one dot and a label for the open note and LiveSync. */
+.rgo-status {
+  display: inline-flex;
+  align-items: center;
+}
+.rgo-status.is-ok .rgo-status-dot {
+  background: var(--color-green);
+}
+.rgo-status.is-pending .rgo-status-dot {
+  background: var(--color-yellow);
+}
+.rgo-status.is-problem .rgo-status-dot {
+  background: var(--color-red);
+}
+.rgo-status.is-problem .rgo-status-label {
+  color: var(--text-error);
 }

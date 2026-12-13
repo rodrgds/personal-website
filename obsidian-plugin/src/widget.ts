@@ -27,6 +27,13 @@ export interface GalleryHost {
   /** Put the cursor in the Markdown. */
   showSource(): void;
   ask(title: string, value: string): Promise<string | undefined>;
+  /** One of `choices`, picked from a list; undefined when cancelled. */
+  choose(
+    placeholder: string,
+    choices: readonly string[],
+  ): Promise<string | undefined>;
+  /** A picture already in site/assets, by name; undefined when cancelled. */
+  pickImage(): Promise<string | undefined>;
 }
 
 function button(
@@ -46,6 +53,23 @@ function button(
     run();
   });
   return el;
+}
+
+const EXISTING = "Choose an existing image";
+const NEW = "Add new image";
+
+/** The add button: a picture already in site/assets, or new files. */
+async function addPictures(
+  host: GalleryHost,
+  add: (names: string[]) => void,
+): Promise<void> {
+  const choice = await host.choose("Add to the gallery", [EXISTING, NEW]);
+  if (choice === EXISTING) {
+    const file = await host.pickImage();
+    if (file) add([file]);
+  } else if (choice === NEW) {
+    pickFiles(host, add);
+  }
 }
 
 function pickFiles(host: GalleryHost, add: (names: string[]) => void): void {
@@ -115,9 +139,9 @@ export function galleryWidget(
       });
     },
   );
-  button(bar, "image-plus", "Add pictures (or drop them here)", () =>
-    pickFiles(host, add),
-  );
+  button(bar, "image-plus", "Add pictures (or drop them here)", () => {
+    void addPictures(host, add);
+  });
   bar.createDiv({ cls: "rgo-gallery-spacer" });
   button(bar, "code-2", "Edit Markdown", () => host.showSource());
 

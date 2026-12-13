@@ -40,6 +40,7 @@ export async function vaultPosts(): Promise<Post[]> {
       return {
         id: data.slug,
         cmsId: data.payloadId ?? 0,
+        notePath: note.path,
         status: data.unlisted ? "unlisted" : "published",
         title: data.title,
         description: data.description ?? "",
@@ -58,6 +59,7 @@ export async function vaultSocials(): Promise<SocialAccount[]> {
   return byOrder(snapshot.socials).map(({ data, path }) => ({
     id: data.slug,
     cmsId: data.payloadId ?? 0,
+    notePath: path,
     label: data.label,
     handle: data.handle,
     url: data.url,
@@ -75,6 +77,7 @@ export async function vaultUses(): Promise<UsesItem[]> {
     .map(({ data, path }) => ({
       id: data.slug,
       cmsId: data.payloadId ?? 0,
+      notePath: path,
       name: data.name,
       parent: data.parent ? (slugs.get(linkTarget(data.parent)) ?? null) : null,
       section: data.section,
@@ -90,9 +93,10 @@ export async function vaultFaves(): Promise<Fave[]> {
   const snapshot = await getSnapshot();
   return byOrder(snapshot.faves)
     .filter(({ data }) => !data.hidden)
-    .map(({ data, path }) => ({
+    .map(({ data, path, body }) => ({
       id: data.slug,
       cmsId: data.payloadId ?? 0,
+      notePath: path,
       kind: data.kind,
       title: data.title,
       creator: data.creator,
@@ -101,7 +105,10 @@ export async function vaultFaves(): Promise<Fave[]> {
       url: data.url,
       image: mediaIdOf(snapshot, data.image, path),
       icon: data.icon,
-      comment: data.comment,
+      // The body is the comment; notes from before kept it in `comment`.
+      ...(body.trim()
+        ? { comment: body.trim(), commentBody: { markdown: body, path } }
+        : { comment: data.comment }),
       tmdbId: data.tmdbId ?? null,
       categories: data.categories,
       favoriteEpisodes: data.favoriteEpisodes,
@@ -119,6 +126,7 @@ export async function vaultCVEntryRows(): Promise<CVEntryRow[]> {
       return {
         id: data.slug,
         cmsId: data.payloadId ?? 0,
+        notePath: path,
         kind: data.kind,
         name: data.name,
         short: data.short,
@@ -145,7 +153,10 @@ export async function vaultCVEntryRows(): Promise<CVEntryRow[]> {
         image: mediaIdOf(snapshot, data.image, path),
         cover: mediaIdOf(snapshot, data.cover, path),
         featured: data.featured,
-        tags: data.tags,
+        tags: [
+          ...data.skills,
+          ...data.tags.filter((tag) => !data.skills.includes(tag)),
+        ],
         bullets: data.bullets.filter((item) => item.trim()),
         activities: data.activities.filter((item) => item.trim()),
         related: data.related.flatMap(

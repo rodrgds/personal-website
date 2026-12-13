@@ -120,7 +120,7 @@ const restCount = rows.filter((row) => !row.featured).length;
             {group.rows.map((row) => <li
               class:list={{ rest: !row.featured }}
               style={`--i: ${row.step}`}
-              data-edit={editPath("cv-entries", row.cmsId)}
+              data-edit={editPath("cv-entries", row)}
               data-edit-gutter
             >
               <a class="row" href={`/cv/${row.id}`}>
