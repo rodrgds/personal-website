@@ -240,3 +240,25 @@ export const FOLDERS = {
 } as const;
 
 export type Folder = keyof typeof FOLDERS;
+
+function isFolder(name: string): name is Folder {
+  return Object.hasOwn(FOLDERS, name);
+}
+
+/** The folder of a note by its path under site/ (`cv/projects/ark.md` is
+ * `cv`), or undefined when it is not a note the site reads: outside the
+ * folders, not Markdown, or under a segment starting with `.`. */
+export function folderOf(path: string): Folder | undefined {
+  const parts = path.split("/");
+  if (parts.length < 2 || !path.endsWith(".md")) return undefined;
+  if (parts.some((part) => part.startsWith("."))) return undefined;
+  const folder = parts[0] ?? "";
+  return isFolder(folder) ? folder : undefined;
+}
+
+/** A failed parse as `field: problem` lines, as the site logs them. */
+export function issuesOf(error: z.ZodError): string[] {
+  return error.issues.map(
+    (issue) => `${issue.path.join(".") || "(note)"}: ${issue.message}`,
+  );
+}

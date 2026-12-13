@@ -15,6 +15,8 @@ import { cachedLoader } from "../cms/cache";
 import { logoOf, splitFrontmatter, type Logo } from "./conventions";
 import {
   FOLDERS,
+  folderOf,
+  issuesOf,
   MediaFileSchema,
   MediaIndexSchema,
   type CVEntryData,
@@ -85,10 +87,6 @@ function warn(message: string): void {
   console.warn(`[vault] ${message}`);
 }
 
-function isFolder(name: string): name is Folder {
-  return Object.hasOwn(FOLDERS, name);
-}
-
 /** A note's record, or undefined when it is a draft or invalid. */
 function readNote<F extends Folder>(
   folder: F,
@@ -113,9 +111,7 @@ function readNote<F extends Folder>(
   }
   const result = FOLDERS[folder].safeParse(data);
   if (!result.success) {
-    const issues = result.error.issues
-      .map((issue) => `${issue.path.join(".") || "(note)"}: ${issue.message}`)
-      .join("; ");
+    const issues = issuesOf(result.error).join("; ");
     warn(`${path}: skipped, ${issues}`);
     return undefined;
   }
@@ -180,13 +176,11 @@ export async function loadSnapshot(root: string): Promise<Snapshot> {
   };
   const files = (await readdir(site, { recursive: true }))
     .map((file) => file.split(sep).join("/"))
-    .filter((file) => file.endsWith(".md"))
-    .filter((file) => !file.split("/").some((part) => part.startsWith(".")))
     .sort();
   await Promise.all(
     files.map(async (file) => {
-      const folder = file.split("/")[0] ?? "";
-      if (!isFolder(folder) || !file.includes("/")) return;
+      const folder = folderOf(file);
+      if (!folder) return;
       const source = await readFile(join(site, file), "utf8");
       const note = readNote(folder, `site/${file}`, source);
       if (!note) return;
