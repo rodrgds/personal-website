@@ -11,6 +11,11 @@
 // - the queue counters its own status bar sums (`fileProcessing.*`,
 //   `replication.*`): local changes waiting to reach its database, and
 //   remote changes being written to the vault.
+// - the unresolved errors of its remote and replication services
+//   (`remote._unresolvedErrors`, `replication._unresolvedErrorManager`,
+//   each an `_occurredErrors` set of messages): a server it cannot reach
+//   stops replication before it starts, so `syncStatus` stays
+//   NOT_CONNECTED and only these say why. They clear once it connects.
 // - `core.settings.liveSync`: continuous sync; otherwise it syncs on start,
 //   on a timer, on save or on file open, and is idle between runs.
 //
@@ -27,6 +32,16 @@ const listen = z
   .custom<Listen>((value) => value instanceof Function)
   .optional()
   .catch(undefined);
+
+/** An unresolved-error manager: its messages, none when unreadable. */
+const errors = z
+  .object({
+    _occurredErrors: z
+      .custom<Set<unknown>>((value) => value instanceof Set)
+      .transform((set) => [...set].map(String)),
+  })
+  .transform(({ _occurredErrors }) => _occurredErrors)
+  .catch([]);
 
 /** A reactive counter: its `value`, 0 when missing or not a count. */
 const counter = z
@@ -54,12 +69,17 @@ export const LiveSyncSchema = z.object({
           replicationResultCount: counter,
           storageApplyingCount: counter,
           databaseQueueCount: counter,
+          _unresolvedErrorManager: errors,
         })
         .catch({
           replicationResultCount: 0,
           storageApplyingCount: 0,
           databaseQueueCount: 0,
+          _unresolvedErrorManager: [],
         }),
+      remote: z
+        .object({ _unresolvedErrors: errors })
+        .catch({ _unresolvedErrors: [] }),
       fileProcessing: z
         .object({ processing: counter, totalQueued: counter, batched: counter })
         .catch({ processing: 0, totalQueued: 0, batched: 0 }),
@@ -83,6 +103,8 @@ export interface LiveSyncSnapshot {
   applying: boolean;
   /** Continuous sync is on. */
   live: boolean;
+  /** Why it cannot sync (unreachable server...), until it connects. */
+  problems: string[];
   /** Subscribe to and unsubscribe from changes of `status`. */
   onChanged?: Listen;
   offChanged?: Listen;
@@ -106,6 +128,8 @@ export interface SyncState {
   kind: SyncKind;
   /** Notes changed here and not yet uploaded. */
   pending: number;
+  /** For "error": what LiveSync reported, when it said. */
+  reason?: string;
 }
 
 export type LiveSync = z.infer<typeof LiveSyncSchema>;
@@ -114,7 +138,7 @@ export type LiveSync = z.infer<typeof LiveSyncSchema>;
 export function snapshotOf(livesync: LiveSync): LiveSyncSnapshot {
   const { settings, _services: services } = livesync.core;
   const statics = services.replicator.replicationStatics;
-  const { replication, fileProcessing: files } = services;
+  const { replication, remote, fileProcessing: files } = services;
   const incoming =
     replication.replicationResultCount + replication.storageApplyingCount;
   return {
@@ -127,6 +151,10 @@ export function snapshotOf(livesync: LiveSync): LiveSyncSnapshot {
       files.batched,
     applying: incoming > 0,
     live: settings.liveSync,
+    problems: [
+      ...remote._unresolvedErrors,
+      ...replication._unresolvedErrorManager,
+    ].map((message) => message.replace(/\u200b/g, "").trim()),
     onChanged: statics.onChanged,
     offChanged: statics.offChanged,
   };
@@ -155,6 +183,8 @@ export function syncState(
 ): SyncState {
   const of = (kind: SyncKind): SyncState => ({ kind, pending });
   if (!online) return of("offline");
+  const [reason] = snapshot.problems;
+  if (reason !== undefined) return { kind: "error", pending, reason };
   switch (snapshot.status) {
     case "ERRORED":
       return of("error");

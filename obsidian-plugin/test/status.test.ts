@@ -79,11 +79,37 @@ describe("status indicator", () => {
 });
 
 describe("LiveSync state", () => {
-  const snapshot = (status: string | undefined, queued = 0) => ({
+  const snapshot = (
+    status: string | undefined,
+    queued = 0,
+    problems: string[] = [],
+  ) => ({
     status,
     queued,
     applying: false,
     live: false,
+    problems,
+  });
+
+  test("an unreachable server is an error even before a sync starts", () => {
+    // LiveSync stops before replicating, so its status stays NOT_CONNECTED;
+    // only its unresolved errors say the NAS cannot be reached.
+    const state = syncState(
+      snapshot("NOT_CONNECTED", 0, [
+        "Network Error: Failed to fetch: RemoteRequestError",
+      ]),
+      5,
+      true,
+    );
+    expect(state).toEqual({
+      kind: "error",
+      pending: 5,
+      reason: "Network Error: Failed to fetch: RemoteRequestError",
+    });
+    expect(indicator(undefined, state)).toMatchObject({
+      tone: "problem",
+      label: "Can't reach sync",
+    });
   });
 
   test("from its replication status", () => {
@@ -130,6 +156,12 @@ describe("LiveSync state", () => {
             replicationResultCount: { value: 0 },
             storageApplyingCount: { value: 1 },
             databaseQueueCount: { value: 2 },
+            _unresolvedErrorManager: { _occurredErrors: new Set() },
+          },
+          remote: {
+            _unresolvedErrors: {
+              _occurredErrors: new Set(["\u200bNetwork Error: x"]),
+            },
           },
           fileProcessing: {
             totalQueued: { value: -1 },
@@ -143,6 +175,7 @@ describe("LiveSync state", () => {
       queued: 3,
       applying: true,
       live: false,
+      problems: ["Network Error: x"],
       onChanged,
       offChanged: undefined,
     });

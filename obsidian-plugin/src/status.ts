@@ -82,11 +82,17 @@ function syncPart(sync: SyncState): Part {
         detail: "Sync: LiveSync has not synced since Obsidian started.",
       };
     case "error":
-      return {
-        tone: "problem",
-        label: "Sync error",
-        detail: `Sync: the last sync failed (the server may be unreachable). LiveSync retries on its next run; its log has the details.${waiting}`,
-      };
+      return sync.reason && /network|fetch|connect|timeout/i.test(sync.reason)
+        ? {
+            tone: "problem",
+            label: "Can't reach sync",
+            detail: `Sync: the sync server (the NAS) is not reachable: ${sync.reason}. Edits are kept on this device and upload once it is reachable again; check Tailscale.`,
+          }
+        : {
+            tone: "problem",
+            label: "Sync error",
+            detail: `Sync: ${sync.reason ?? "the last sync failed"}. LiveSync retries on its next run; its log has the details.${waiting}`,
+          };
     case "offline":
       return {
         tone: "problem",

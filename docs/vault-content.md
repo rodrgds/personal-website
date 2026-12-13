@@ -304,6 +304,11 @@ CONTENT_SOURCE=vault CONTENT_DIR=$PWD/vault dev
 bun scripts/vault-restructure.ts ~/2ndbrain --dry-run
 ```
 
+Run the restructure with Obsidian open on that vault. While Obsidian is
+closed, a moved or deleted file only disappears from the disk, and
+LiveSync restores it from its database on the next start; with Obsidian
+open, LiveSync records the move as a deletion and the new file.
+
 The snapshot is cached like the Payload loaders: a copy over a minute old
 is served while a new one is read, and `POST /api/refresh` (Bearer
 `SITE_REFRESH_SECRET`) after an export makes the next request read it.

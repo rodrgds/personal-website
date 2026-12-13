@@ -3,6 +3,9 @@
 //
 //   bun scripts/vault-restructure.ts <vault dir> [--dry-run]
 //
+// Run it with Obsidian open on the vault: LiveSync restores files that
+// disappeared while Obsidian was closed (see docs/vault-content.md).
+//
 // - faves: the `comment` property becomes the note's body;
 // - cv: `tags` becomes `skills` (Obsidian rejects tags with spaces, like
 //   "Project Management"); other folders' tags that Obsidian would reject
