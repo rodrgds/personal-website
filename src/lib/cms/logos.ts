@@ -1,30 +1,22 @@
 import type { Media as MediaDoc } from "../../../cms/src/payload-types";
 import { getStore } from "../personal-data/store";
+import { logoOf, type Logo } from "../vault/conventions";
+import { getSnapshot, isVault } from "../vault/store";
 import { cachedLoader } from "./cache";
 import { relationId } from "./values";
 import { assetPath, warmAssets } from "./media-cache";
 
-// Logos are the Payload media in the `Logos` folder. Their `contrast` says
-// how a logo stays readable: `white` logos turn black on a light page,
-// `black` logos turn white on a dark one, `monochrome` ones follow the text
-// colour. A logo with a `darkVariant` swaps to it on a dark page and needs
-// no tone class. They are served 64px wide as WebP (SVGs come back as they
-// are).
+// Logos are the Payload media in the `Logos` folder (with the vault
+// source, the files site/assets/media.json puts in that folder). Their
+// `contrast` says how a logo stays readable: `white` logos turn black on a
+// light page, `black` logos turn white on a dark one, `monochrome` ones
+// follow the text colour. A logo with a `darkVariant` swaps to it on a dark
+// page and needs no tone class. They are served 64px wide as WebP (SVGs
+// come back as they are).
 
-export interface Logo {
-  classes: string;
-  /** Media id of the version for a dark page, when the logo has one. */
-  dark?: string;
-}
+export { logoPicture, type Logo } from "../vault/conventions";
 
-const TONES = new Map([
-  ["white", "logo-needs-invert"],
-  ["black", "logo-needs-dark-invert"],
-  ["monochrome", "logo-exact-monochrome"],
-]);
-
-/** Every logo by media id: its class names and dark variant. */
-export const getLogos = cachedLoader(
+const payloadLogos = cachedLoader(
   "logos",
   async (): Promise<Map<string, Logo>> => {
     const files = await getStore().readAll<MediaDoc>("media", {
@@ -46,18 +38,15 @@ export const getLogos = cachedLoader(
       ),
     );
     return new Map(
-      logos.map((logo): [string, Logo] => {
-        if (logo.dark) return [logo.id, { classes: "logo", dark: logo.dark }];
-        const tone = TONES.get(logo.contrast ?? "");
-        return [logo.id, { classes: tone ? `logo ${tone}` : "logo" }];
-      }),
+      logos.map((logo): [string, Logo] => [
+        logo.id,
+        logoOf(logo.contrast, logo.dark),
+      ]),
     );
   },
 );
 
-/** The `<img>` of a logo, inside a `<picture>` when it has a dark variant. */
-export function logoPicture(img: string, dark: string | undefined): string {
-  return dark
-    ? `<picture><source media="(prefers-color-scheme: dark)" srcset="/media/${dark}?width=64&format=webp">${img}</picture>`
-    : img;
+/** Every logo by media id: its class names and dark variant. */
+export async function getLogos(): Promise<Map<string, Logo>> {
+  return isVault() ? (await getSnapshot()).logos : payloadLogos();
 }

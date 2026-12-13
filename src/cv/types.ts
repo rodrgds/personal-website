@@ -1,4 +1,4 @@
-import type { LexicalState } from "../lib/cms/richtext";
+import type { RichText } from "../lib/cms/richtext";
 
 export interface ExperienceData {
   company: string;
@@ -102,7 +102,7 @@ export interface CVCollectionEntry<T> {
   cmsId: number;
   data: T;
   /** The rich text body, when the entry has one. */
-  body?: LexicalState;
+  body?: RichText;
 }
 
 /** A line of the PDF's Skills section: "Languages: TypeScript, ...". */

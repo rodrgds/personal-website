@@ -7,7 +7,24 @@ import {
   type JsonObject,
   type JsonValue,
 } from "../json";
-import { getLogos, logoPicture, type Logo } from "./logos";
+import {
+  ageHtml,
+  escapeHtml,
+  gallery,
+  logoHtml,
+  mathBlockHtml,
+  picture,
+  SAFE_URL,
+  sizeOf,
+  video,
+  withLeadVideo,
+  type Logo,
+  type Size,
+} from "../vault/conventions";
+import { renderMarkdown } from "../vault/render";
+import { getLogos } from "./logos";
+
+export { escapeHtml, youtubeId } from "../vault/conventions";
 
 /**
  * Payload's rich text (a Lexical editor state) as the site's HTML: posts,
@@ -38,6 +55,16 @@ export interface LexicalNode {
 export interface LexicalState {
   root: LexicalNode;
 }
+
+/** A vault note's Markdown body (docs/vault-content.md). */
+export interface MarkdownBody {
+  markdown: string;
+  /** The note's path under the snapshot root, for warnings. */
+  path: string;
+}
+
+/** A rich text field from either content source. */
+export type RichText = LexicalState | MarkdownBody;
 
 /** A node read from stored JSON, or null when it is not one. */
 function nodeOf(value: JsonValue): LexicalNode | null {
@@ -71,7 +98,7 @@ export function richTextOf(
 }
 
 /** An editor state nested in a block's fields, or null when it is none. */
-function stateOf(value: JsonValue | undefined): LexicalState | null {
+export function stateOf(value: JsonValue | undefined): LexicalState | null {
   if (value === undefined || !isJsonObject(value)) return null;
   const root = value.root === undefined ? null : nodeOf(value.root);
   return root ? { root } : null;
@@ -88,20 +115,6 @@ export interface Rendered {
   math: boolean;
 }
 
-const ESCAPES = new Map([
-  ["&", "&amp;"],
-  ["<", "&lt;"],
-  [">", "&gt;"],
-  ['"', "&quot;"],
-  ["'", "&#39;"],
-]);
-
-export function escapeHtml(text: string): string {
-  return text.replace(/[&<>"']/g, (char) => ESCAPES.get(char) ?? char);
-}
-
-const SAFE_URL = /^(https?:|mailto:|\/|#)/i;
-
 function str(value: JsonValue | undefined): string {
   if (isJsonString(value)) return value;
   if (isJsonNumber(value)) return String(value);
@@ -116,71 +129,14 @@ function idOf(value: JsonValue | undefined): string {
 
 const NO_FIELDS: JsonObject = {};
 
-// Galleries (AGENTS.md, "Pictures in Markdown"): a row of thumbnails with an
-// optional label; "large" and "full" pictures are bigger. A picture on its
-// own is a gallery of one.
-const THUMB_WIDTH = { normal: 480, large: 960, full: 1400 };
-type Size = keyof typeof THUMB_WIDTH;
-
-function sizeOf(value: JsonValue | undefined): Size {
-  return value === "large" || value === "full" ? value : "normal";
-}
-
-const YOUTUBE =
-  /^https?:\/\/(?:www\.|m\.)?(?:youtube\.com\/(?:watch\?(?:[^#]*&)?v=|shorts\/|embed\/)|youtu\.be\/)([\w-]{11})/;
-
-/** The id of a YouTube video link, or undefined for any other link. */
-export function youtubeId(url: string | null | undefined): string | undefined {
-  return url ? YOUTUBE.exec(url.trim())?.[1] : undefined;
-}
-
-function figure(inner: string, caption: string, size: Size): string {
-  const open = size === "normal" ? "<figure>" : `<figure class="${size}">`;
-  const text = caption ? `<figcaption>${escapeHtml(caption)}</figcaption>` : "";
-  return `${open}${inner}${text}</figure>`;
-}
-
-function picture(
+/** A picture from an upload: a media id or its populated document. */
+function mediaPicture(
   media: JsonValue | undefined,
   size: Size,
   caption: string,
 ): string {
-  const id = idOf(media);
-  if (!id) return "";
   const alt = media !== undefined && isJsonObject(media) ? str(media.alt) : "";
-  const src = `/media/${id}?width=${THUMB_WIDTH[size]}`;
-  return figure(
-    `<img src="${src}" alt="${escapeHtml(alt)}" loading="lazy">`,
-    caption.trim(),
-    size,
-  );
-}
-
-function video(url: string, caption: string, poster?: string): string {
-  const id = youtubeId(url);
-  if (!id) return "";
-  // A bare link's text is the address itself, not a caption.
-  const text = caption.trim() === url ? "" : caption.trim();
-  const src = poster
-    ? `/media/${poster}?width=${THUMB_WIDTH.normal}`
-    : `https://i.ytimg.com/vi/${id}/mqdefault.jpg`;
-  const alt = `Play ${text || "the video"} on YouTube`;
-  return figure(
-    `<a class="video" href="${escapeHtml(url)}" data-no-peek><img src="${escapeHtml(src)}" alt="${escapeHtml(alt)}" loading="lazy"></a>`,
-    text,
-    "normal",
-  );
-}
-
-/** Thumbnails that wrap, or with `row` a single row that scrolls sideways
- * (src/lib/gallery-row.ts adds its fades and arrows). */
-function gallery(label: string, items: string[], row = false): string {
-  const heading = label
-    ? `<p class="gallery-label">${escapeHtml(label.replace(/:\s*$/, ""))}</p>`
-    : "";
-  return row
-    ? `<div class="gallery gallery--row">${heading}<div class="gallery-strip"><div class="gallery-track">${items.join("")}</div></div></div>`
-    : `<div class="gallery">${heading}${items.join("")}</div>`;
+  return picture(idOf(media), alt, size, caption);
 }
 
 const FORMATS: [flag: number, tag: string][] = [
@@ -192,16 +148,6 @@ const FORMATS: [flag: number, tag: string][] = [
   [32, "sub"],
   [64, "sup"],
 ];
-
-/** Years since 2 December 2006; src/lib/home.ts counts on from it. */
-function age(now = Date.now()): number {
-  const today = new Date(now);
-  const years = today.getUTCFullYear() - 2006;
-  const before =
-    today.getUTCMonth() < 11 ||
-    (today.getUTCMonth() === 11 && today.getUTCDate() < 2);
-  return before ? years - 1 : years;
-}
 
 class Renderer {
   math = false;
@@ -247,9 +193,9 @@ class Renderer {
         return "<hr>";
       case "upload": {
         const fields = node.fields ?? NO_FIELDS;
-        const item = picture(
+        const item = mediaPicture(
           node.value,
-          sizeOf(fields.size),
+          sizeOf(str(fields.size)),
           str(fields.caption),
         );
         return item ? this.gallery("", [item]) : "";
@@ -319,7 +265,7 @@ class Renderer {
         return str(fields.html);
       case "math":
         this.math = true;
-        return `<p>$$${escapeHtml(str(fields.latex).trim())}$$</p>`;
+        return mathBlockHtml(str(fields.latex));
       default:
         return "";
     }
@@ -335,7 +281,7 @@ class Renderer {
               str(item.caption),
               idOf(item.image) || undefined,
             )
-          : picture(item.image, sizeOf(item.size), str(item.caption)),
+          : mediaPicture(item.image, sizeOf(str(item.size)), str(item.caption)),
       )
       .filter(Boolean);
     return items.length
@@ -383,9 +329,7 @@ class Renderer {
     }
     const id = idOf(fields.file);
     if (!id) return "";
-    const logo = this.logos.get(id);
-    const img = `<img src="/media/${id}?width=64&amp;format=webp" alt="" class="${logo?.classes ?? "logo"}" loading="lazy">`;
-    return logoPicture(img, logo?.dark);
+    return logoHtml(id, this.logos.get(id));
   }
 
   private inlineNode(node: LexicalNode): string {
@@ -404,7 +348,7 @@ class Renderer {
         if (fields.blockType === "kbd") {
           return `<kbd>${escapeHtml(str(fields.keys))}</kbd>`;
         }
-        if (fields.blockType === "age") return `<span id="age">${age()}</span>`;
+        if (fields.blockType === "age") return ageHtml();
         return "";
       }
       default:
@@ -450,26 +394,32 @@ function href(fields: JsonObject): string {
   return str(fields.url).trim();
 }
 
-/** The opening of the first gallery, up to its first item. */
-const FIRST_GALLERY =
-  /<div class="gallery(?: gallery--row)?">(?:<p class="gallery-label">.*?<\/p>)?(?:<div class="gallery-strip"><div class="gallery-track">)?/;
-
-/** A rich text field as HTML. */
-export async function renderRichText(
+/** A rich text field as HTML, from Lexical with the logos by media id: the
+ * pure part of renderRichText, for tools that read a database copy. */
+export function renderLexical(
   state: LexicalState | null | undefined,
+  logos: Map<string, Logo>,
+  options: RenderOptions = {},
+): Rendered {
+  const renderer = new Renderer(logos);
+  const html = state ? renderer.blocks(state.root.children) : "";
+  return {
+    html: withLeadVideo(
+      html,
+      renderer.galleryCount,
+      JSON.stringify(state ?? ""),
+      options.video,
+    ),
+    math: renderer.math,
+  };
+}
+
+/** A rich text field as HTML: Lexical from Payload, or a vault note's
+ * Markdown (src/lib/vault/render.ts). */
+export async function renderRichText(
+  state: RichText | null | undefined,
   options: RenderOptions = {},
 ): Promise<Rendered> {
-  const renderer = new Renderer(await getLogos());
-  let html = state ? renderer.blocks(state.root.children) : "";
-  // The page's walkthrough video leads the first gallery unless the body
-  // already links it; with no gallery it gets one at the top.
-  const id = youtubeId(options.video);
-  if (options.video && id && !JSON.stringify(state ?? "").includes(id)) {
-    const lead = video(options.video, "Walkthrough");
-    html =
-      renderer.galleryCount > 0
-        ? html.replace(FIRST_GALLERY, (open) => `${open}${lead}`)
-        : `${gallery("", [lead])}\n${html}`;
-  }
-  return { html, math: renderer.math };
+  if (state && "markdown" in state) return renderMarkdown(state, options);
+  return renderLexical(state, await getLogos(), options);
 }

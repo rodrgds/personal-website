@@ -19,7 +19,9 @@ import { isJsonString } from "../json";
 import { getStore } from "../personal-data/store";
 import { cachedLoader } from "./cache";
 import { relationId, texts } from "./values";
-import { richTextOf, type LexicalState } from "./richtext";
+import { richTextOf, type RichText } from "./richtext";
+import { vaultCVEntryRows, vaultCVSkills } from "../vault/loaders";
+import { isVault } from "../vault/store";
 
 export const CV_KINDS = [
   "experience",
@@ -71,7 +73,7 @@ export interface CVEntryRow {
   activities: string[];
   /** Slugs of the related entries. */
   related: string[];
-  body: LexicalState | null;
+  body: RichText | null;
 }
 
 /** YYYY-MM of a Payload date (stored in UTC at midnight or noon). */
@@ -287,6 +289,7 @@ const getPublishedDocs = cachedLoader("cv_entries", async () => {
 
 /** Every published CV entry not hidden. */
 export async function getCVEntryRows(): Promise<CVEntryRow[]> {
+  if (isVault()) return vaultCVEntryRows();
   const { docs, slugs } = await getPublishedDocs();
   return docs
     .filter((doc) => doc.hidden !== true)
@@ -297,6 +300,8 @@ export async function getCVEntryRows(): Promise<CVEntryRow[]> {
 export async function getDraftCVRow(
   cmsId: number,
 ): Promise<CVEntryRow | undefined> {
+  // The vault serves published notes only.
+  if (isVault()) return undefined;
   const [[doc], { slugs }] = await Promise.all([
     getStore().readAll<CVEntryDoc>("cv-entries", {
       filter: { id: { _eq: cmsId } },
@@ -310,7 +315,11 @@ export async function getDraftCVRow(
 }
 
 /** The CV's Skills lines, from `cv-skills` in their dragged order. */
-export const getCVSkills = cachedLoader(
+export function getCVSkills(): Promise<CVSkillGroup[]> {
+  return isVault() ? vaultCVSkills() : payloadCVSkills();
+}
+
+const payloadCVSkills = cachedLoader(
   "cv_skills",
   async (): Promise<CVSkillGroup[]> =>
     (

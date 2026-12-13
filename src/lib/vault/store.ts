@@ -1,0 +1,262 @@
+// The vault snapshot: the publishable notes the NAS exports from Obsidian
+// into CONTENT_DIR (docs/vault-content.md). Read with CONTENT_SOURCE=vault.
+//
+// Only notes under site/ with `publish: true` are read; a note whose
+// frontmatter does not match its folder's schema is skipped and logged.
+// The snapshot is cached like the Payload loaders (cachedLoader), so
+// /api/refresh after an export shows it at once.
+
+import { readdir, readFile } from "node:fs/promises";
+import { join, sep } from "node:path";
+import { parse } from "yaml";
+import type { z } from "zod";
+
+import { cachedLoader } from "../cms/cache";
+import { logoOf, splitFrontmatter, type Logo } from "./conventions";
+import {
+  FOLDERS,
+  MediaFileSchema,
+  MediaIndexSchema,
+  type CVEntryData,
+  type CVSkillData,
+  type FaveData,
+  type Folder,
+  type MediaFile,
+  type PageData,
+  type PostData,
+  type SocialData,
+  type UseData,
+} from "./schemas";
+
+function readEnv(name: string): string | undefined {
+  const fromProcess = process.env[name];
+  if (fromProcess !== undefined) return fromProcess;
+  // SAFETY: Astro types import.meta.env with known keys only; these are
+  // read by name at runtime (it is undefined outside Vite).
+  const env = import.meta.env as Record<string, string | undefined> | undefined;
+  return env?.[name];
+}
+
+/** Whether content comes from the vault snapshot instead of Payload. */
+export function isVault(): boolean {
+  return readEnv("CONTENT_SOURCE") === "vault";
+}
+
+/** The snapshot root: the directory that holds site/. */
+export function contentDir(): string {
+  const dir = readEnv("CONTENT_DIR");
+  if (!dir) throw new Error("CONTENT_SOURCE=vault needs CONTENT_DIR");
+  return dir;
+}
+
+export interface Note<T> {
+  /** The file name without `.md`: what wikilinks name. */
+  name: string;
+  /** The path under the snapshot root, for logs. */
+  path: string;
+  data: T;
+  /** The Markdown after the frontmatter. */
+  body: string;
+}
+
+export interface Snapshot {
+  posts: Note<PostData>[];
+  cv: Note<CVEntryData>[];
+  cvSkills: Note<CVSkillData>[];
+  faves: Note<FaveData>[];
+  uses: Note<UseData>[];
+  socials: Note<SocialData>[];
+  pages: Map<string, Note<PageData>>;
+  /** Files in site/assets by name, by id and by old Directus UUID. */
+  media: {
+    byName: Map<string, MediaFile>;
+    byId: Map<string, MediaFile>;
+    byDirectusId: Map<string, MediaFile>;
+  };
+  /** Pages of published posts and CV entries by note name. */
+  noteUrls: Map<string, string>;
+  /** Logos by media id. */
+  logos: Map<string, Logo>;
+}
+
+type Parsed = { [F in Folder]: Note<z.infer<(typeof FOLDERS)[F]>>[] };
+
+function warn(message: string): void {
+  console.warn(`[vault] ${message}`);
+}
+
+function isFolder(name: string): name is Folder {
+  return Object.hasOwn(FOLDERS, name);
+}
+
+/** A note's record, or undefined when it is a draft or invalid. */
+function readNote<F extends Folder>(
+  folder: F,
+  path: string,
+  source: string,
+): Note<z.infer<(typeof FOLDERS)[F]>> | undefined {
+  const { yaml, body } = splitFrontmatter(source);
+  let data: unknown;
+  try {
+    data = yaml ? parse(yaml) : undefined;
+  } catch (error) {
+    warn(`${path}: frontmatter is not YAML, skipped (${String(error)})`);
+    return undefined;
+  }
+  // Drafts are anything without `publish: true`: not read, not logged.
+  if (
+    !(data instanceof Object) ||
+    !("publish" in data) ||
+    data.publish !== true
+  ) {
+    return undefined;
+  }
+  const result = FOLDERS[folder].safeParse(data);
+  if (!result.success) {
+    const issues = result.error.issues
+      .map((issue) => `${issue.path.join(".") || "(note)"}: ${issue.message}`)
+      .join("; ");
+    warn(`${path}: skipped, ${issues}`);
+    return undefined;
+  }
+  const name = (path.split("/").pop() ?? "").replace(/\.md$/i, "");
+  // SAFETY: FOLDERS[folder] is the schema of this folder, so its output is
+  // the folder's data type; TypeScript cannot follow the generic index.
+  return {
+    name,
+    path,
+    data: result.data as z.infer<(typeof FOLDERS)[F]>,
+    body,
+  };
+}
+
+async function readMedia(root: string): Promise<Snapshot["media"]> {
+  const media: Snapshot["media"] = {
+    byName: new Map(),
+    byId: new Map(),
+    byDirectusId: new Map(),
+  };
+  let text: string;
+  try {
+    text = await readFile(join(root, "site", "assets", "media.json"), "utf8");
+  } catch {
+    warn("site/assets/media.json is missing: no media");
+    return media;
+  }
+  const index = MediaIndexSchema.safeParse(JSON.parse(text));
+  if (!index.success) {
+    warn("site/assets/media.json does not match its schema: no media");
+    return media;
+  }
+  for (const item of index.data.files) {
+    const file = MediaFileSchema.safeParse(item);
+    if (!file.success) {
+      warn(`media.json: skipped ${JSON.stringify(item)}`);
+      continue;
+    }
+    const { id, file: name, directusId } = file.data;
+    if (media.byName.has(name) || media.byId.has(String(id))) {
+      warn(`media.json: ${name} (${id}) is listed twice, skipped`);
+      continue;
+    }
+    media.byName.set(name, file.data);
+    media.byId.set(String(id), file.data);
+    if (directusId) media.byDirectusId.set(directusId.toLowerCase(), file.data);
+  }
+  return media;
+}
+
+/** Read the snapshot at `root` (the directory holding site/). */
+export async function loadSnapshot(root: string): Promise<Snapshot> {
+  const site = join(root, "site");
+  const parsed: Parsed = {
+    posts: [],
+    cv: [],
+    "cv-skills": [],
+    faves: [],
+    uses: [],
+    socials: [],
+    pages: [],
+  };
+  const files = (await readdir(site, { recursive: true }))
+    .map((file) => file.split(sep).join("/"))
+    .filter((file) => file.endsWith(".md"))
+    .filter((file) => !file.split("/").some((part) => part.startsWith(".")))
+    .sort();
+  await Promise.all(
+    files.map(async (file) => {
+      const folder = file.split("/")[0] ?? "";
+      if (!isFolder(folder) || !file.includes("/")) return;
+      const source = await readFile(join(site, file), "utf8");
+      const note = readNote(folder, `site/${file}`, source);
+      if (!note) return;
+      // SAFETY: readNote returns the note type of the folder it was given.
+      (parsed[folder] as Note<unknown>[]).push(note);
+    }),
+  );
+  for (const notes of Object.values(parsed)) {
+    notes.sort((a, b) => a.path.localeCompare(b.path));
+  }
+
+  const media = await readMedia(root);
+  const noteUrls = new Map<string, string>();
+  for (const [notes, prefix] of [
+    [parsed.posts, "/posts/"],
+    [parsed.cv, "/cv/"],
+  ] as const) {
+    for (const note of notes) {
+      if (noteUrls.has(note.name)) {
+        warn(`${note.path}: another post or CV entry is named ${note.name}`);
+        continue;
+      }
+      noteUrls.set(note.name, `${prefix}${note.data.slug}`);
+    }
+  }
+  const logos = new Map<string, Logo>();
+  for (const file of media.byId.values()) {
+    if (file.folder !== "Logos") continue;
+    logos.set(
+      String(file.id),
+      logoOf(file.contrast, file.darkVariant ? String(file.darkVariant) : null),
+    );
+  }
+  return {
+    posts: parsed.posts,
+    cv: parsed.cv,
+    cvSkills: parsed["cv-skills"],
+    faves: parsed.faves,
+    uses: parsed.uses,
+    socials: parsed.socials,
+    pages: new Map(parsed.pages.map((note) => [note.name, note])),
+    media,
+    noteUrls,
+    logos,
+  };
+}
+
+/** The current snapshot, cached. */
+export const getSnapshot = cachedLoader("vault", () =>
+  loadSnapshot(contentDir()),
+);
+
+/** The media id of a link property (`"[[file.png]]"`), or null. */
+export function mediaIdOf(
+  snapshot: Snapshot,
+  value: string | null | undefined,
+  path: string,
+): string | null {
+  if (!value) return null;
+  const name =
+    (/^\[\[([^\]|#]+)/.exec(value)?.[1] ?? "").split("/").pop() ?? "";
+  const file = snapshot.media.byName.get(name.trim());
+  if (!file) {
+    warn(`${path}: no file named ${name} in site/assets`);
+    return null;
+  }
+  return String(file.id);
+}
+
+/** A file in site/assets, read from disk. */
+export async function readAsset(name: string): Promise<Buffer> {
+  return readFile(join(contentDir(), "site", "assets", name));
+}

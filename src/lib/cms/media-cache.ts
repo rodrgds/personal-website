@@ -17,6 +17,7 @@ import {
   type JsonValue,
 } from "../json";
 import { getStore } from "../personal-data/store";
+import { getSnapshot, isVault, readAsset } from "../vault/store";
 
 const MAX_BYTES = 64 * 1024 * 1024;
 const FRESH_MS = 60 * 60 * 1000;
@@ -72,6 +73,14 @@ function loadIndex(): Promise<Map<string, MediaFile>> {
 /** The media file for a Payload id or an old Directus UUID. */
 export async function resolveMedia(id: string): Promise<MediaFile | undefined> {
   const key = id.toLowerCase();
+  if (isVault()) {
+    // site/assets/media.json keeps the Payload ids and Directus UUIDs.
+    const { media } = await getSnapshot();
+    const file = media.byId.get(key) ?? media.byDirectusId.get(key);
+    return file
+      ? { id: file.id, filename: file.file, mimeType: file.mimeType }
+      : undefined;
+  }
   if (index && Date.now() - index.at < INDEX_MS) {
     const hit = index.byId.get(key);
     if (hit) return hit;
@@ -146,20 +155,35 @@ function parseTransform(query: URLSearchParams): Transform {
   return transform;
 }
 
-async function fetchEntry(path: string): Promise<Entry | "missing" | "failed"> {
-  const url = new URL(path, "http://media.invalid");
-  const id = url.pathname.split("/").pop() ?? "";
-  const file = await resolveMedia(id);
-  if (!file) return "missing";
+/** A file as uploaded: from site/assets with the vault source, else from
+ * Payload. */
+async function readOriginal(
+  filename: string,
+): Promise<Buffer | "missing" | "failed"> {
+  if (isVault()) {
+    return readAsset(filename).catch((error: NodeJS.ErrnoException) =>
+      error.code === "ENOENT" ? "missing" : "failed",
+    );
+  }
   const upstream = await getStore().fetchRaw(
-    `/api/media/file/${encodeURIComponent(file.filename)}`,
+    `/api/media/file/${encodeURIComponent(filename)}`,
   );
   if (!upstream.ok) {
     return upstream.status === 403 || upstream.status === 404
       ? "missing"
       : "failed";
   }
-  let body = Buffer.from(await upstream.arrayBuffer());
+  return Buffer.from(await upstream.arrayBuffer());
+}
+
+async function fetchEntry(path: string): Promise<Entry | "missing" | "failed"> {
+  const url = new URL(path, "http://media.invalid");
+  const id = url.pathname.split("/").pop() ?? "";
+  const file = await resolveMedia(id);
+  if (!file) return "missing";
+  const original = await readOriginal(file.filename);
+  if (original === "missing" || original === "failed") return original;
+  let body = original;
   let type = file.mimeType;
   const transform = parseTransform(url.searchParams);
   const wanted =

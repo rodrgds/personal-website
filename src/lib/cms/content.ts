@@ -11,7 +11,14 @@ import type {
 } from "../../../cms/src/payload-types";
 import { getStore } from "../personal-data/store";
 import { cachedLoader } from "./cache";
-import { richTextOf, type LexicalState } from "./richtext";
+import {
+  vaultFaves,
+  vaultPosts,
+  vaultSocials,
+  vaultUses,
+} from "../vault/loaders";
+import { isVault } from "../vault/store";
+import { richTextOf, type RichText } from "./richtext";
 import { dayOf, relationId } from "./values";
 
 /** Every document of a collection. Rich text needs depth 1, so its links and
@@ -53,7 +60,7 @@ export interface Post {
   tags: string[];
   /** Payload media id of the cover. */
   coverImage: string | null;
-  body: LexicalState | null;
+  body: RichText | null;
 }
 
 /**
@@ -101,9 +108,8 @@ const getPublishedPosts = cachedLoader("posts", async () =>
  * day (UTC), with no scheduler, since pages render on each request. */
 async function getVisiblePosts(): Promise<Post[]> {
   const today = new Date().toISOString().slice(0, 10);
-  return (await getPublishedPosts()).filter(
-    (post) => post.publishedAt <= today,
-  );
+  const posts = isVault() ? await vaultPosts() : await getPublishedPosts();
+  return posts.filter((post) => post.publishedAt <= today);
 }
 
 /** Posts listed on the home page and in RSS. */
@@ -115,6 +121,8 @@ export async function getPosts(): Promise<Post[]> {
 
 /** A post's latest draft by Payload id, for a preview; never cached. */
 export async function getDraftPost(cmsId: number): Promise<Post | undefined> {
+  // The vault serves published notes only.
+  if (isVault()) return undefined;
   const [doc] = await getStore().readAll<PostDoc>("posts", {
     filter: { id: { _eq: cmsId } },
     draft: true,
@@ -151,7 +159,7 @@ export interface SocialAccount {
   primary: boolean;
 }
 
-export const getSocials = cachedLoader("socials", async () =>
+const payloadSocials = cachedLoader("socials", async () =>
   (await readCollection<SocialDoc>("socials", { sort: ["_order"] })).map(
     (doc): SocialAccount => ({
       id: doc.slug,
@@ -164,6 +172,10 @@ export const getSocials = cachedLoader("socials", async () =>
     }),
   ),
 );
+
+export function getSocials(): Promise<SocialAccount[]> {
+  return isVault() ? vaultSocials() : payloadSocials();
+}
 
 // --------------------------------------------------------------------------
 // Uses
@@ -186,7 +198,11 @@ export interface UsesItem {
 }
 
 /** Every item not hidden, in their dragged order. */
-export const getUses = cachedLoader("uses", async () => {
+export function getUses(): Promise<UsesItem[]> {
+  return isVault() ? vaultUses() : payloadUses();
+}
+
+const payloadUses = cachedLoader("uses", async () => {
   // Hidden items are read too, so a parent always resolves to its slug.
   const docs = await readCollection<UsesDoc>("uses", { sort: ["_order"] });
   const slugs = slugsById(docs);
@@ -223,10 +239,17 @@ export interface Fave {
   image: string | null;
   icon: string | null;
   comment: string | null;
+  tmdbId: number | null;
+  categories: string[];
+  favoriteEpisodes: Array<{ number: string | null; title: string }>;
 }
 
 /** Every fave not hidden, in their dragged order. */
-export const getFaves = cachedLoader("faves", async () =>
+export function getFaves(): Promise<Fave[]> {
+  return isVault() ? vaultFaves() : payloadFaves();
+}
+
+const payloadFaves = cachedLoader("faves", async () =>
   (
     await readCollection<FaveDoc>("faves", {
       sort: ["_order"],
@@ -244,5 +267,11 @@ export const getFaves = cachedLoader("faves", async () =>
     image: relationId(doc.image),
     icon: doc.icon ?? null,
     comment: doc.comment ?? null,
+    tmdbId: doc.tmdbId ?? null,
+    categories: strings(doc.categories),
+    favoriteEpisodes: (doc.favoriteEpisodes ?? []).map((episode) => ({
+      number: episode.number?.trim() || null,
+      title: episode.title?.trim() ?? "",
+    })),
   })),
 );

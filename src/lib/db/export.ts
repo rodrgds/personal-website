@@ -12,7 +12,7 @@ import {
   type JsonObject,
   type JsonValue,
 } from "../json";
-import { getPosts, getSocials, getUses } from "../cms/content";
+import { getFaves, getPosts, getSocials, getUses } from "../cms/content";
 import { getCVEntryRows } from "../cms/cv";
 import { getStore } from "../personal-data/store";
 import { PUBLIC_TABLES, VIEWS, type PublicTable } from "./schema";
@@ -137,7 +137,7 @@ async function loadRows(): Promise<Record<string, Row[]>> {
   ] = await Promise.all([
     getPosts(),
     getCVEntryRows(),
-    readAll("faves", ["*"], { hidden: { _neq: true } }, ["_order"]),
+    getFaves(),
     getUses(),
     getSocials(),
     readAll("music_scrobbles", [
@@ -411,15 +411,15 @@ async function loadRows(): Promise<Record<string, Row[]>> {
     })),
     // The position in the dragged order, as Directus' sort numbers were.
     faves: faves.map((row, index) => ({
-      id: text(row.slug),
+      id: row.id,
       kind: text(row.kind),
       title: text(row.title),
       creator: text(row.creator),
       year: text(row.year),
       rating: num(row.rating),
       url: text(row.url),
-      tmdb_id: num(row.tmdbId),
-      image_url: media(isJsonNumber(row.image) ? String(row.image) : null),
+      tmdb_id: row.tmdbId,
+      image_url: media(row.image),
       icon: text(row.icon),
       comment: text(row.comment),
       categories: json(row.categories),

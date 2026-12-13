@@ -1,9 +1,11 @@
 import type { Homepage as HomepageDoc } from "../../../cms/src/payload-types";
 import { getStore } from "../personal-data/store";
+import { vaultHomepage } from "../vault/loaders";
+import { isVault } from "../vault/store";
 import { cachedLoader } from "./cache";
 import { relationId } from "./values";
 import { mediaUrl } from "./media";
-import { renderRichText, richTextOf } from "./richtext";
+import { renderRichText, richTextOf, type RichText } from "./richtext";
 
 export interface HomepageContent {
   title: string;
@@ -17,17 +19,18 @@ export interface HomepageContent {
   aboutHtml: string;
 }
 
-/** The home page's name, photo and bios, from the `homepage` global; its
- * latest draft for a preview. */
-async function readHomepage(draft: boolean): Promise<HomepageContent> {
-  // Depth 1 fills in the bio's links and uploads.
-  const record = await getStore().readGlobal<HomepageDoc>("homepage", 1, draft);
+async function homepageOf(fields: {
+  title: string | null | undefined;
+  image: string | null;
+  bio: RichText | null;
+  about: RichText | null;
+}): Promise<HomepageContent> {
   const [bio, about] = await Promise.all([
-    renderRichText(richTextOf(record.bio)),
-    renderRichText(richTextOf(record.about)),
+    renderRichText(fields.bio),
+    renderRichText(fields.about),
   ]);
-  const title = record.title?.trim() || "Rodrigo Dias";
-  const image = relationId(record.image);
+  const title = fields.title?.trim() || "Rodrigo Dias";
+  const image = fields.image;
   return {
     title,
     imageId: image ?? undefined,
@@ -45,9 +48,26 @@ async function readHomepage(draft: boolean): Promise<HomepageContent> {
   };
 }
 
+/** The home page's name, photo and bios, from the `homepage` global; its
+ * latest draft for a preview. */
+async function readHomepage(draft: boolean): Promise<HomepageContent> {
+  // Depth 1 fills in the bio's links and uploads.
+  const record = await getStore().readGlobal<HomepageDoc>("homepage", 1, draft);
+  return homepageOf({
+    title: record.title,
+    image: relationId(record.image),
+    bio: richTextOf(record.bio),
+    about: richTextOf(record.about),
+  });
+}
+
 const getPublished = cachedLoader("homepage", () => readHomepage(false));
 
-/** The home page's content; the draft is read fresh, never cached. */
-export function getHomepageContent(draft = false): Promise<HomepageContent> {
+/** The home page's content; the draft is read fresh, never cached. With
+ * the vault source there are no drafts: site/pages/home.md and about.md. */
+export async function getHomepageContent(
+  draft = false,
+): Promise<HomepageContent> {
+  if (isVault()) return homepageOf(await vaultHomepage());
   return draft ? readHomepage(true) : getPublished();
 }
