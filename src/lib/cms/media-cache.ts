@@ -70,6 +70,34 @@ function loadIndex(): Promise<Map<string, MediaFile>> {
   return indexing;
 }
 
+// Vault media types come from the file extension the publisher and the VPS
+// receiver allow, never from media.json, which the NAS writes.
+const VAULT_TYPES = {
+  png: "image/png",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  gif: "image/gif",
+  webp: "image/webp",
+  avif: "image/avif",
+  svg: "image/svg+xml",
+  pdf: "application/pdf",
+  mp3: "audio/mpeg",
+  m4a: "audio/mp4",
+  ogg: "audio/ogg",
+  mp4: "video/mp4",
+  webm: "video/webm",
+  woff: "font/woff",
+  woff2: "font/woff2",
+} satisfies Record<string, string>;
+
+function vaultType(file: string): string {
+  const extension = file.split(".").pop()?.toLowerCase() ?? "";
+  return (
+    Object.entries(VAULT_TYPES).find(([name]) => name === extension)?.[1] ??
+    "application/octet-stream"
+  );
+}
+
 /** The media file for a Payload id or an old Directus UUID. */
 export async function resolveMedia(id: string): Promise<MediaFile | undefined> {
   const key = id.toLowerCase();
@@ -78,7 +106,7 @@ export async function resolveMedia(id: string): Promise<MediaFile | undefined> {
     const { media } = await getSnapshot();
     const file = media.byId.get(key) ?? media.byDirectusId.get(key);
     return file
-      ? { id: file.id, filename: file.file, mimeType: file.mimeType }
+      ? { id: file.id, filename: file.file, mimeType: vaultType(file.file) }
       : undefined;
   }
   if (index && Date.now() - index.at < INDEX_MS) {
