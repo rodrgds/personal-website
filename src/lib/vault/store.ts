@@ -6,7 +6,8 @@
 // The snapshot is cached like the Payload loaders (cachedLoader), so
 // /api/refresh after an export shows it at once.
 
-import { readdir, readFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { readdir, readFile, realpath } from "node:fs/promises";
 import { join, sep } from "node:path";
 import { parse } from "yaml";
 import type { z } from "zod";
@@ -39,9 +40,22 @@ function readEnv(name: string): string | undefined {
   return env?.[name];
 }
 
-/** Whether content comes from the vault snapshot instead of Payload. */
+let warnedNoSnapshot = false;
+
+/** Whether content comes from the vault snapshot instead of Payload. With
+ * CONTENT_SOURCE=vault but no snapshot yet (no CONTENT_DIR/site), the site
+ * keeps reading Payload rather than failing every content route. */
 export function isVault(): boolean {
-  return readEnv("CONTENT_SOURCE") === "vault";
+  if (readEnv("CONTENT_SOURCE") !== "vault") return false;
+  const dir = readEnv("CONTENT_DIR");
+  if (dir && existsSync(join(dir, "site"))) return true;
+  if (!warnedNoSnapshot) {
+    warnedNoSnapshot = true;
+    warn(
+      `no snapshot at ${dir ?? "(CONTENT_DIR unset)"}/site: reading Payload`,
+    );
+  }
+  return false;
 }
 
 /** The snapshot root: the directory that holds site/. */
@@ -62,6 +76,9 @@ export interface Note<T> {
 }
 
 export interface Snapshot {
+  /** The snapshot directory this was read from, with links resolved, so
+   * assets come from the same snapshot as the index that names them. */
+  root: string;
   posts: Note<PostData>[];
   cv: Note<CVEntryData>[];
   cvSkills: Note<CVSkillData>[];
@@ -163,7 +180,10 @@ async function readMedia(root: string): Promise<Snapshot["media"]> {
 }
 
 /** Read the snapshot at `root` (the directory holding site/). */
-export async function loadSnapshot(root: string): Promise<Snapshot> {
+export async function loadSnapshot(dir: string): Promise<Snapshot> {
+  // `current` is swapped atomically by the receiver: resolve it once so one
+  // load never mixes two snapshots.
+  const root = await realpath(dir);
   const site = join(root, "site");
   const parsed: Parsed = {
     posts: [],
@@ -215,6 +235,7 @@ export async function loadSnapshot(root: string): Promise<Snapshot> {
     );
   }
   return {
+    root,
     posts: parsed.posts,
     cv: parsed.cv,
     cvSkills: parsed["cv-skills"],
@@ -250,7 +271,8 @@ export function mediaIdOf(
   return String(file.id);
 }
 
-/** A file in site/assets, read from disk. */
+/** A file in site/assets, read from the snapshot its index came from. */
 export async function readAsset(name: string): Promise<Buffer> {
-  return readFile(join(contentDir(), "site", "assets", name));
+  const { root } = await getSnapshot();
+  return readFile(join(root, "site", "assets", name));
 }
