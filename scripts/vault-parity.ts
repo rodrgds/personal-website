@@ -125,10 +125,20 @@ const BLOCK_TAGS =
  * merges neighbouring runs of one format; Lexical keeps them apart). */
 function normalise(html: string): string {
   const tree = unified().use(rehypeParse, { fragment: true }).parse(html);
+  // Code keeps its whitespace exactly: set <pre> blocks aside first.
+  const pre: string[] = [];
   return toHtml(tree)
+    .replace(
+      /<pre\b[\s\S]*?<\/pre>/g,
+      (block) => `\uE000${pre.push(block) - 1}\uE000`,
+    )
     .replace(/\s+/g, " ")
     .replace(BLOCK_TAGS, "$1")
-    .replace(/<\/(strong|em|s|code)><\1>/g, "")
+    .replace(/<\/(strong|em|s)><\1>/g, "")
+    .replace(
+      /\uE000(\d+)\uE000/g,
+      (_, index: string) => pre[Number(index)] ?? "",
+    )
     .trim();
 }
 

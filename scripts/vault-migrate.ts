@@ -48,12 +48,39 @@ function vaultFileName(name: string): string {
   return name.replace(/[[\]|#^/\\]/g, "-");
 }
 
+const EXTENSIONS = {
+  "image/png": ".png",
+  "image/jpeg": ".jpg",
+  "image/webp": ".webp",
+  "image/avif": ".avif",
+  "image/gif": ".gif",
+  "image/svg+xml": ".svg",
+  "font/woff2": ".woff2",
+} satisfies Record<string, string>;
+
+/** The vault name with an extension from the MIME type when it has none,
+ * since the publisher and receiver only accept known extensions. */
+function withExtension(
+  name: string,
+  mimeType: keyof typeof EXTENSIONS | (string & {}),
+): string {
+  if (/\.[A-Za-z0-9]+$/.test(name)) return name;
+  const extension = Object.entries(EXTENSIONS).find(
+    ([type]) => type === mimeType,
+  )?.[1];
+  if (!extension) throw new Error(`no extension for ${name} (${mimeType})`);
+  return name + extension;
+}
+
 // Media: originals into site/assets, their metadata into media.json.
 const media = db.docs("media");
 const mediaNames = new Map<number, string>();
 const taken = new Set<string>();
 for (const doc of media) {
-  let name = vaultFileName(String(doc.filename));
+  let name = withExtension(
+    vaultFileName(String(doc.filename)),
+    String(doc.mimeType),
+  );
   if (taken.has(name)) name = `${doc.id}-${name}`;
   taken.add(name);
   mediaNames.set(doc.id, name);
