@@ -48,13 +48,13 @@ function folderOf(collection: string): string {
 export function editPath(collection: string, record?: Editable): string {
   if (isVault()) {
     const global = GLOBALS.get(collection);
-    if (global) return obsidian("open", "path", global);
-    if (record?.notePath) return obsidian("open", "path", record.notePath);
+    if (global) return obsidian("open", "file", global);
+    if (record?.notePath) return obsidian("open", "file", record.notePath);
     const folder = folderOf(collection);
     const base = BASES.get(folder);
     return obsidian(
       "open",
-      "path",
+      "file",
       base ? `site/bases/${base}.base` : `site/${folder}`,
     );
   }

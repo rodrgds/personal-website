@@ -214,17 +214,17 @@ describe("deep links", () => {
   test("open a note by path", () => {
     expect(
       parseDeepLink(
-        params("vault=2ndbrain&action=open&path=site%2Fposts%2Ffonts-i-use.md"),
+        params("vault=2ndbrain&action=open&file=site%2Fposts%2Ffonts-i-use.md"),
       ),
     ).toEqual({ kind: "open", path: "site/posts/fonts-i-use.md" });
-    expect(parseDeepLink({ action: "open", path: "/site/cv/ark" })).toEqual({
+    expect(parseDeepLink({ action: "open", file: "/site/cv/ark" })).toEqual({
       kind: "open",
       path: "site/cv/ark.md",
     });
   });
 
   test("open a Bases dashboard as it is", () => {
-    expect(parseDeepLink(params("path=site%2Fbases%2FFaves.base"))).toEqual({
+    expect(parseDeepLink(params("file=site%2Fbases%2FFaves.base"))).toEqual({
       kind: "open",
       path: "site/bases/Faves.base",
     });
@@ -245,8 +245,8 @@ describe("deep links", () => {
   });
 
   test("bad links are errors, not exceptions", () => {
-    expect(parseDeepLink(params("path=..%2Fsecrets.md")).kind).toBe("error");
-    expect(parseDeepLink(params("path=")).kind).toBe("error");
+    expect(parseDeepLink(params("file=..%2Fsecrets.md")).kind).toBe("error");
+    expect(parseDeepLink(params("file=")).kind).toBe("error");
     expect(parseDeepLink(params("collection=socials")).kind).toBe("error");
     expect(parseDeepLink(params("vault=2ndbrain")).kind).toBe("error");
   });

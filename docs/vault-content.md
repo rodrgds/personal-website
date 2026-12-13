@@ -320,7 +320,7 @@ With the vault source, admin mode (`/admin`, src/lib/admin.ts) links into
 Obsidian through the rgo-site plugin instead of Payload's admin. Links
 open in the app, not a new tab:
 
-- a note: `obsidian://rgo-site?vault=2ndbrain&action=open&path=<path>`,
+- a note: `obsidian://rgo-site?vault=2ndbrain&action=open&file=<path>`,
   the URL-encoded path from the vault root (`site%2Fposts%2Ffonts-i-use.md`).
   A list ("edit faves") opens its dashboard, `site/bases/<Name>.base`;
 - a new note: `obsidian://rgo-site?vault=2ndbrain&action=new&collection=<folder>`,

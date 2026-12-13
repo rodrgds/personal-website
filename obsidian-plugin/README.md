@@ -82,7 +82,7 @@ The site's admin mode links into the vault with `obsidian://` URLs:
 
 | link                                                                    | does                                                                                                                      |
 | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `obsidian://rgo-site?vault=2ndbrain&action=open&path=<vault path>`      | opens the note (`path` URL-encoded, e.g. `site%2Fposts%2Ffonts-i-use.md`); a new tab unless this tab is empty or shows it |
+| `obsidian://rgo-site?vault=2ndbrain&action=open&file=<vault path>`      | opens the note (`file` URL-encoded, e.g. `site%2Fposts%2Ffonts-i-use.md`); a new tab unless this tab is empty or shows it |
 | `obsidian://rgo-site?vault=2ndbrain&action=new&collection=<collection>` | asks for the title (and kind, for `cv` and `faves`) and creates a draft from the templates, then opens it                 |
 
 `collection` is `posts`, `faves`, `uses` or `cv` (the singular works too);

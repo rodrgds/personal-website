@@ -1,10 +1,14 @@
 // Links into Obsidian from the website's admin mode:
 //
-//   obsidian://rgo-site?vault=2ndbrain&action=open&path=site/posts/x.md
+//   obsidian://rgo-site?vault=2ndbrain&action=open&file=site/posts/x.md
 //   obsidian://rgo-site?vault=2ndbrain&action=new&collection=posts
 //
+// The note goes in `file`, never `path`: Obsidian's main process reads `path`
+// as an absolute filesystem path, looks for the vault containing it, and
+// shows "Vault not found" without dispatching the link.
+//
 // Obsidian sets `action` to the handler's name ("rgo-site"), replacing the
-// link's own `action`, so the kind of link is read from `path` or
+// link's own `action`, so the kind of link is read from `file` or
 // `collection` when `action` is not "open" or "new".
 
 import { FOLDER_OF, type NoteKind } from "./templates";
@@ -40,7 +44,7 @@ export function notePath(raw: string): string | undefined {
 export function parseDeepLink(
   params: Partial<Record<string, string>>,
 ): DeepLink {
-  const path = params.path;
+  const path = params.file;
   const collection = params.collection;
   const action =
     params.action === "open" || params.action === "new"
@@ -66,5 +70,5 @@ export function parseDeepLink(
           message: `no template for "${collection ?? ""}" (use ${Object.values(FOLDER_OF).join(", ")})`,
         };
   }
-  return { kind: "error", message: "the link needs a path or a collection" };
+  return { kind: "error", message: "the link needs a file or a collection" };
 }
