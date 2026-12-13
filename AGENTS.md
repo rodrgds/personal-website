@@ -401,6 +401,10 @@ build the exporter and an Obsidian plugin against it): only notes under
 conventions are parsed in `src/lib/vault/conventions.ts` only (no Node or
 Astro imports; the HTML builders there are shared with the Lexical
 renderer), so a new rich text block needs its Markdown form there too.
+The Obsidian plugin in `obsidian-plugin/` (a bun workspace,
+`bun run plugin:build`) bundles `conventions.ts`, `markdown.ts` and
+`schemas.ts` as they are, so keep them free of Node imports; `verify`
+typechecks and tests it.
 `scripts/vault-migrate.ts` converts a copy of Payload's database and
 `scripts/vault-parity.ts` must report no differences after any change to
 either renderer.
