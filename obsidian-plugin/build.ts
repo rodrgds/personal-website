@@ -1,8 +1,9 @@
 // Builds the plugin into dist/: main.js (CommonJS, as Obsidian loads it),
 // manifest.json and styles.css. Obsidian provides `obsidian`, `electron`
-// and CodeMirror at runtime, so they stay out of the bundle.
+// and CodeMirror at runtime, so they stay out of the bundle. Also builds the
+// "rgo" theme into dist/theme/, with the site's Geist Serif inlined.
 
-import { copyFile, mkdir, rm } from "node:fs/promises";
+import { copyFile, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 const root = import.meta.dir;
@@ -41,6 +42,23 @@ if (!result.success) {
 }
 await copyFile(join(root, "manifest.json"), join(out, "manifest.json"));
 await copyFile(join(root, "styles.css"), join(out, "styles.css"));
+
+const themeOut = join(out, "theme");
+await mkdir(themeOut);
+const font = await readFile(join(root, "../src/fonts/geist-serif-latin.woff2"));
+const fontFace = `@font-face {
+  font-family: "Geist Serif";
+  src: url(data:font/woff2;base64,${font.toString("base64")}) format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+`;
+const theme = await readFile(join(root, "theme/theme.css"), "utf8");
+await writeFile(join(themeOut, "theme.css"), fontFace + theme);
+await copyFile(
+  join(root, "theme/manifest.json"),
+  join(themeOut, "manifest.json"),
+);
 for (const output of result.outputs) {
   console.log(`${output.path} ${(output.size / 1024).toFixed(0)} KiB`);
 }

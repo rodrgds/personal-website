@@ -23,6 +23,7 @@
     "personal-data": "bun scripts/personal-data.ts",
     "astro": "astro",
     "plugin:build": "bun run --cwd obsidian-plugin build",
+    "plugin:install": "bun run --cwd obsidian-plugin build && bun run --cwd obsidian-plugin install-vault",
     "plugin:check": "bun run --cwd obsidian-plugin check"
   },
   "dependencies": {

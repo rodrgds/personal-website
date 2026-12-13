@@ -1,0 +1,140 @@
+/* rgo: the site's look in Obsidian (src/components/common/BaseHead.astro).
+   Flexoki paper and ink, orange as the one accent, Geist Serif for text at
+   its single weight. build.ts prepends the @font-face with the font inlined,
+   because a theme cannot load files next to it. */
+
+body {
+  --font-text-theme: "Geist Serif", Georgia, serif;
+  --line-height-normal: 1.65;
+  --file-line-width: 44rem;
+  --font-text-size: 17px;
+
+  --h1-size: 2em;
+  --h2-size: 1.35em;
+  --h3-size: 1.15em;
+  --h4-size: 1em;
+  --h5-size: 1em;
+  --h6-size: 1em;
+  --h1-weight: 400;
+  --h2-weight: 400;
+  --h3-weight: 400;
+  --h4-weight: 400;
+  --h5-weight: 400;
+  --h6-weight: 400;
+  --h1-line-height: 1.2;
+  --h2-line-height: 1.2;
+  --h3-line-height: 1.2;
+  --inline-title-weight: 400;
+  --inline-title-size: 2em;
+  --inline-title-line-height: 1.2;
+  --bold-weight: 600;
+
+  --link-color: var(--text-normal);
+  --link-color-hover: var(--color-accent);
+  --link-external-color: var(--text-normal);
+  --link-external-color-hover: var(--color-accent);
+  --link-unresolved-color: var(--text-muted);
+  --link-unresolved-decoration-color: var(--background-modifier-border);
+}
+
+.theme-light {
+  --color-base-00: #fffcf0;
+  --color-base-05: #fffcf0;
+  --color-base-10: #f2f0e5;
+  --color-base-20: #f2f0e5;
+  --color-base-25: #e6e4d9;
+  --color-base-30: #dad8ce;
+  --color-base-35: #cecdc3;
+  --color-base-40: #cecdc3;
+  --color-base-50: #b7b5ac;
+  --color-base-60: #878580;
+  --color-base-70: #6f6e69;
+  --color-base-100: #100f0f;
+
+  --accent-h: 22;
+  --accent-s: 80%;
+  --accent-l: 41%;
+
+  --color-red: #af3029;
+  --color-red-rgb: 175, 48, 41;
+  --color-orange: #bc5215;
+  --color-orange-rgb: 188, 82, 21;
+  --color-yellow: #ad8301;
+  --color-yellow-rgb: 173, 131, 1;
+  --color-green: #66800b;
+  --color-green-rgb: 102, 128, 11;
+  --color-cyan: #24837b;
+  --color-cyan-rgb: 36, 131, 123;
+  --color-blue: #205ea6;
+  --color-blue-rgb: 32, 94, 166;
+  --color-purple: #5e409d;
+  --color-purple-rgb: 94, 64, 157;
+  --color-pink: #a02f6f;
+  --color-pink-rgb: 160, 47, 111;
+}
+
+.theme-dark {
+  --color-base-00: #100f0f;
+  --color-base-05: #100f0f;
+  --color-base-10: #1c1b1a;
+  --color-base-20: #1c1b1a;
+  --color-base-25: #282726;
+  --color-base-30: #343331;
+  --color-base-35: #403e3c;
+  --color-base-40: #403e3c;
+  --color-base-50: #575653;
+  --color-base-60: #6f6e69;
+  --color-base-70: #878580;
+  --color-base-100: #cecdc3;
+
+  --accent-h: 23;
+  --accent-s: 70%;
+  --accent-l: 51%;
+
+  --color-red: #d14d41;
+  --color-red-rgb: 209, 77, 65;
+  --color-orange: #da702c;
+  --color-orange-rgb: 218, 112, 44;
+  --color-yellow: #d0a215;
+  --color-yellow-rgb: 208, 162, 21;
+  --color-green: #879a39;
+  --color-green-rgb: 135, 154, 57;
+  --color-cyan: #3aa99f;
+  --color-cyan-rgb: 58, 169, 159;
+  --color-blue: #4385be;
+  --color-blue-rgb: 67, 133, 190;
+  --color-purple: #8b7ec8;
+  --color-purple-rgb: 139, 126, 200;
+  --color-pink: #ce5d97;
+  --color-pink-rgb: 206, 93, 151;
+}
+
+/* Headings a little tighter, as on the site. */
+.markdown-rendered :is(h1, h2, h3),
+.markdown-source-view.mod-cm6
+  :is(.HyperMD-header-1, .HyperMD-header-2, .HyperMD-header-3),
+.inline-title {
+  letter-spacing: -0.02em;
+}
+
+/* Links read as text with an orange underline; orange on hover. */
+.markdown-rendered a,
+.markdown-source-view.mod-cm6
+  :is(.cm-hmd-internal-link, .cm-link, .cm-url)
+  .cm-underline {
+  text-decoration-line: underline;
+  text-decoration-color: color-mix(
+    in srgb,
+    var(--color-accent) 65%,
+    transparent
+  );
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
+}
+.markdown-rendered a:hover {
+  text-decoration-color: currentColor;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--color-accent) 30%, transparent);
+}

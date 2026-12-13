@@ -1,0 +1,35 @@
+// Copies the built plugin and theme into a vault: OBSIDIAN_VAULT, or
+// ~/2ndbrain. Self-hosted LiveSync carries both folders to every other
+// device (hidden-file sync, limited to these paths), so this runs on one
+// machine only. Run `bun run build` first.
+
+import { cp, mkdir, readdir, rm } from "node:fs/promises";
+import { homedir } from "node:os";
+import { join } from "node:path";
+
+const dist = join(import.meta.dir, "dist");
+const vault = process.env.OBSIDIAN_VAULT ?? join(homedir(), "2ndbrain");
+const config = join(vault, ".obsidian");
+await readdir(config).catch(() => {
+  console.error(`${config} not found: set OBSIDIAN_VAULT to the vault folder`);
+  process.exit(1);
+});
+
+const targets = [
+  {
+    from: dist,
+    to: join(config, "plugins", "rgo-site"),
+    files: ["main.js", "manifest.json", "styles.css"],
+  },
+  {
+    from: join(dist, "theme"),
+    to: join(config, "themes", "rgo"),
+    files: ["theme.css", "manifest.json"],
+  },
+];
+for (const { from, to, files } of targets) {
+  await rm(to, { recursive: true, force: true });
+  await mkdir(to, { recursive: true });
+  for (const file of files) await cp(join(from, file), join(to, file));
+  console.log(`installed ${to}`);
+}
