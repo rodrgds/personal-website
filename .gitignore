@@ -33,3 +33,6 @@ pnpm-debug.log*
 # Nix store symlink with host-specific path; do not commit.
 .pre-commit-config.yaml
 /.vault-migration/
+
+# Throwaway Obsidian vault for checking the plugin
+/.obsidian-test/

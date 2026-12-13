@@ -1,0 +1,368 @@
+/* rgo.pt site: the site's own rules for galleries and logos
+   (src/components/common/BaseHead.astro), scoped to .rgo-site so they
+   reach only what this plugin draws. Colours are the site's Flexoki
+   tokens, picked by Obsidian's theme instead of the system's. */
+
+.rgo-site {
+  --rgo-bg: #fffcf0;
+  --rgo-fg: #100f0f;
+  --rgo-muted: #6f6e69;
+  --rgo-rule: #dad8ce;
+  --rgo-accent: #bc5215;
+  --rgo-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+}
+.theme-dark .rgo-site {
+  --rgo-bg: #100f0f;
+  --rgo-fg: #cecdc3;
+  --rgo-muted: #878580;
+  --rgo-rule: #343331;
+  --rgo-accent: #da702c;
+}
+
+/* Logos: every logo fits a 1em square at text height. */
+.rgo-site.rgo-logo {
+  display: inline;
+}
+.rgo-site img.logo {
+  display: inline;
+  height: 1em;
+  width: 1em;
+  object-fit: contain;
+  vertical-align: -0.15em;
+  margin: 0 0.3em 0 0;
+  border: 0;
+}
+.theme-light .rgo-site :is(.logo-needs-invert, .logo-exact-monochrome) {
+  filter: brightness(0);
+}
+.theme-dark .rgo-site :is(.logo-needs-dark-invert, .logo-exact-monochrome) {
+  filter: brightness(0) invert(1);
+}
+.theme-light .rgo-site .rgo-dark-only,
+.theme-dark .rgo-site .rgo-light-only {
+  display: none;
+}
+.rgo-logo-missing {
+  display: inline-grid;
+  place-items: center;
+  width: 1em;
+  height: 1em;
+  margin-right: 0.3em;
+  font-size: 0.8em;
+  color: var(--text-error);
+  border: 1px dashed var(--text-error);
+  border-radius: 2px;
+}
+
+/* {age}, counting, and a link's hover scene. */
+.rgo-age {
+  font-variant-numeric: tabular-nums;
+  border-bottom: 1px dotted var(--rgo-accent);
+}
+.rgo-scene {
+  margin-left: 0.25em;
+  font-size: 0.72em;
+  color: var(--rgo-muted);
+  vertical-align: 0.15em;
+  white-space: nowrap;
+}
+.rgo-scene::before {
+  content: "✦ ";
+  color: var(--rgo-accent);
+}
+.rgo-scene-unknown {
+  text-decoration: line-through;
+}
+
+/* Galleries, as on the site. */
+.rgo-gallery-widget {
+  position: relative;
+  margin-block: 0.6em;
+}
+.rgo-site .gallery {
+  --thumb: 132px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.6rem;
+  margin-block: 0.4em;
+}
+.rgo-site .gallery-label {
+  flex-basis: 100%;
+  margin: 0 0 -0.25rem;
+  font-size: 0.85rem;
+  color: var(--rgo-muted);
+}
+.rgo-site .gallery figure {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+}
+.rgo-site .gallery img {
+  display: block;
+  height: var(--thumb);
+  width: auto;
+  max-width: 100%;
+  object-fit: cover;
+  border: 1px solid var(--rgo-rule);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--rgo-rule) 40%, transparent);
+}
+.rgo-site .gallery figure.large {
+  --thumb: 220px;
+}
+.rgo-site .gallery figure.full {
+  width: 100%;
+}
+.rgo-site .gallery figure.full img {
+  width: 100%;
+  height: auto;
+}
+.rgo-site .gallery figcaption {
+  width: 0;
+  min-width: 100%;
+  font-size: 0.8rem;
+  line-height: 1.3;
+  color: var(--rgo-muted);
+}
+.rgo-site .gallery a.video {
+  position: relative;
+  display: block;
+  text-decoration: none;
+}
+.rgo-site .gallery a.video::before,
+.rgo-site .gallery a.video::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  transition: scale 160ms var(--rgo-ease-out);
+}
+.rgo-site .gallery a.video::after {
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--rgo-bg) 90%, transparent);
+  box-shadow: 0 0 0 1px var(--rgo-rule);
+}
+.rgo-site .gallery a.video::before {
+  z-index: 1;
+  width: 0.8rem;
+  height: 0.95rem;
+  margin-left: 0.1rem;
+  background: var(--rgo-fg);
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+.rgo-site .gallery a.video:active::before,
+.rgo-site .gallery a.video:active::after {
+  scale: 0.94;
+}
+.rgo-site .rgo-video-frame {
+  display: block;
+  width: min(100%, 480px);
+  aspect-ratio: 16 / 9;
+  height: auto;
+  border: 1px solid var(--rgo-rule);
+  border-radius: 4px;
+}
+.rgo-site .gallery--row {
+  display: block;
+}
+.rgo-site .gallery--row .gallery-label {
+  margin: 0 0 0.35rem;
+}
+.rgo-site .gallery-strip {
+  position: relative;
+}
+.rgo-site .gallery-track {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scrollbar-width: thin;
+  padding: 4px 3px;
+  margin: -4px -3px;
+}
+.rgo-site .gallery-track > figure {
+  flex: none;
+  scroll-snap-align: start;
+}
+
+/* Lines the site would skip, shown so they can be fixed. */
+.rgo-site .rgo-tile-missing-box {
+  display: grid;
+  place-items: center;
+  height: var(--thumb);
+  min-width: 8rem;
+  max-width: 14rem;
+  padding: 0.5rem;
+  font-size: 0.75rem;
+  text-align: center;
+  color: var(--text-error);
+  border: 1px dashed var(--text-error);
+  border-radius: 4px;
+}
+.rgo-site img.rgo-missing {
+  min-width: 6rem;
+  border-style: dashed;
+}
+
+/* The editing toolbar and each tile's buttons, quiet until wanted. */
+.rgo-gallery-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-bottom: 0.2rem;
+  opacity: 0.45;
+  transition: opacity 140ms ease;
+}
+.rgo-gallery-widget:is(:hover, :focus-within) .rgo-gallery-toolbar {
+  opacity: 1;
+}
+.rgo-gallery-spacer {
+  flex: 1;
+}
+.rgo-segmented {
+  display: inline-flex;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+  overflow: hidden;
+}
+.rgo-segmented button {
+  height: auto;
+  padding: 0.1rem 0.55rem;
+  font-size: var(--font-ui-smaller);
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+  color: var(--text-muted);
+}
+.rgo-segmented button.is-active {
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+}
+.rgo-gallery-button {
+  position: relative;
+  padding: 0.2rem;
+}
+.rgo-gallery-button svg {
+  width: 14px;
+  height: 14px;
+}
+.rgo-tile-tools {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: flex;
+  gap: 1px;
+  padding: 1px;
+  border-radius: var(--radius-s);
+  background: var(--background-primary);
+  box-shadow: var(--shadow-s);
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+.rgo-tile:is(:hover, :focus-within) .rgo-tile-tools {
+  opacity: 1;
+}
+@media (hover: none) {
+  .rgo-tile-tools,
+  .rgo-gallery-toolbar {
+    opacity: 1;
+  }
+}
+.rgo-size-badge {
+  position: absolute;
+  right: 0;
+  bottom: -2px;
+  font-size: 8px;
+  font-weight: 600;
+  line-height: 1;
+}
+.rgo-gallery-widget.is-dropping {
+  outline: 2px dashed var(--interactive-accent);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+
+/* html-embed: a card, never the HTML itself. */
+.rgo-embed {
+  margin-block: 0.4em;
+  border: 1px dashed var(--rgo-rule);
+  border-left: 3px solid var(--rgo-accent);
+  border-radius: 4px;
+  padding: 0.4rem 0.6rem;
+  font-size: var(--font-ui-small);
+}
+.rgo-embed-head {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.rgo-embed-title {
+  font-weight: 600;
+}
+.rgo-embed-facts {
+  flex: 1;
+  color: var(--rgo-muted);
+}
+.rgo-embed-preview {
+  height: auto;
+  padding: 0.15rem 0.6rem;
+  font-size: var(--font-ui-smaller);
+}
+.rgo-embed .rgo-embed-code {
+  margin: 0.4rem 0 0.2rem;
+  max-height: 8.5em;
+  overflow: auto;
+  font-size: var(--font-ui-smaller);
+  background: var(--code-background);
+}
+.rgo-embed-note {
+  color: var(--rgo-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+/* The status bar item and its dialog. */
+.rgo-status {
+  gap: 0.35em;
+}
+.rgo-status-dot {
+  width: 0.55em;
+  height: 0.55em;
+  border-radius: 50%;
+  background: var(--text-faint);
+}
+.rgo-status.is-published .rgo-status-dot {
+  background: var(--color-green);
+}
+.rgo-status.is-invalid .rgo-status-dot {
+  background: var(--text-error);
+}
+.rgo-status.is-invalid {
+  color: var(--text-error);
+}
+.rgo-check-rule {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+.rgo-prompt-input {
+  width: 100%;
+}
+.rgo-logo-suggestion {
+  display: flex;
+  align-items: center;
+  gap: 0.3em;
+}
+.rgo-logo-alt {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  margin-left: auto;
+}

@@ -1,0 +1,9 @@
+{
+  "id": "rgo-site",
+  "name": "rgo.pt site",
+  "version": "0.1.0",
+  "minAppVersion": "1.7.2",
+  "description": "Write rgo.pt's notes under site/ as they look on the site: galleries, logos, age, embeds, and publish checks.",
+  "author": "Rodrigo Dias",
+  "isDesktopOnly": false
+}

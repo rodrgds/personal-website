@@ -1,0 +1,46 @@
+// Builds the plugin into dist/: main.js (CommonJS, as Obsidian loads it),
+// manifest.json and styles.css. Obsidian provides `obsidian`, `electron`
+// and CodeMirror at runtime, so they stay out of the bundle.
+
+import { copyFile, mkdir, rm } from "node:fs/promises";
+import { join } from "node:path";
+
+const root = import.meta.dir;
+const out = join(root, "dist");
+await rm(out, { recursive: true, force: true });
+await mkdir(out, { recursive: true });
+
+const result = await Bun.build({
+  entrypoints: [join(root, "src/main.ts")],
+  outdir: out,
+  naming: "main.js",
+  format: "cjs",
+  target: "browser",
+  minify: true,
+  external: ["obsidian", "electron", "@codemirror/*", "@lezer/*"],
+  plugins: [
+    {
+      // zod re-exports every locale's messages; the site's schemas use
+      // English only (set by zod itself), so leave the other 40 out.
+      name: "zod-english-only",
+      setup(build) {
+        build.onLoad(
+          { filter: /zod[\\/]v4[\\/]locales[\\/]index\.js$/ },
+          () => ({
+            contents: 'export { default as en } from "./en.js";',
+            loader: "js",
+          }),
+        );
+      },
+    },
+  ],
+});
+if (!result.success) {
+  for (const log of result.logs) console.error(log);
+  process.exit(1);
+}
+await copyFile(join(root, "manifest.json"), join(out, "manifest.json"));
+await copyFile(join(root, "styles.css"), join(out, "styles.css"));
+for (const output of result.outputs) {
+  console.log(`${output.path} ${(output.size / 1024).toFixed(0)} KiB`);
+}
