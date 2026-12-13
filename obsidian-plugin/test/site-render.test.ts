@@ -4,6 +4,7 @@ import { expect, test } from "bun:test";
 
 import type { VaultContext } from "../../src/lib/vault/conventions";
 import { renderVaultHtml } from "../../src/lib/vault/markdown";
+import { stripComments } from "../../src/lib/vault/conventions";
 import {
   findGalleries,
   parseGallery,
@@ -41,4 +42,18 @@ test("edited galleries render as the site expects", () => {
       '<figure><img src="/media/2?width=480" alt="" loading="lazy"><figcaption>a &lt;b&gt; &amp; *c*</figcaption></figure>' +
       "</div></div></div>",
   );
+});
+
+test("hidden comments never reach the page, except inside code", () => {
+  expect(stripComments("a %%secret%% b <!-- note --> c")).toBe("a  b  c");
+  expect(stripComments("x\n%%\nprivate\n%%\ny")).toBe("x\n\ny");
+  expect(stripComments("top\n%% never closed\nprivate")).toBe("top\n");
+  expect(stripComments("keep `%%code%%` %%gone%%")).toBe("keep `%%code%%` ");
+  const fenced = "```\n%%in fence%%\n<!-- too -->\n```";
+  expect(stripComments(fenced)).toBe(fenced);
+  const html = renderVaultHtml(
+    "Public %%private%%\n\n<!-- private -->",
+    context,
+  ).html;
+  expect(html).not.toContain("private");
 });

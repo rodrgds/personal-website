@@ -10,6 +10,7 @@ import { unified } from "unified";
 import {
   remarkVault,
   remarkVaultSyntax,
+  stripComments,
   withLeadVideo,
   type VaultContext,
   type VaultRenderState,
@@ -45,7 +46,7 @@ export function renderVaultHtml(
         },
       })
       .use(rehypeStringify, { allowDangerousHtml: true })
-      .processSync(markdown),
+      .processSync(stripComments(markdown)),
   );
   return {
     html: withLeadVideo(html, state.galleries, markdown, options.video),

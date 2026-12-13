@@ -286,6 +286,49 @@ export const TO_MARKDOWN_EXTENSIONS: ToMarkdownExtension[] = [
 
 /** A unified plugin that adds the vault syntax to remark-parse and
  * remark-stringify, as remark-gfm does for GFM. */
+const FENCE = /^ {0,3}(`{3,}|~{3,})/;
+const COMMENT = /%%[\s\S]*?(?:%%|$)|<!--[\s\S]*?(?:-->|$)/g;
+
+/** The Markdown without the comments Obsidian hides: `%% … %%` and
+ * `<!-- … -->`, inline or across lines, and an unclosed one to the end, as
+ * Obsidian shows it. Fenced code blocks and inline code are left alone. */
+export function stripComments(markdown: string): string {
+  const out: string[] = [];
+  let prose: string[] = [];
+  let fence: string | undefined;
+  const flush = () => {
+    if (prose.length === 0) return;
+    const code: string[] = [];
+    const text = prose
+      .join("\n")
+      .replace(/(`+)[^`]*?\1/g, (span) => `\uE000${code.push(span) - 1}\uE000`)
+      .replace(COMMENT, "")
+      .replace(
+        /\uE000(\d+)\uE000/g,
+        (_, index: string) => code[Number(index)] ?? "",
+      );
+    out.push(text);
+    prose = [];
+  };
+  for (const line of markdown.split("\n")) {
+    const marker = FENCE.exec(line)?.[1];
+    if (fence) {
+      out.push(line);
+      if (marker && marker[0] === fence[0] && marker.length >= fence.length) {
+        fence = undefined;
+      }
+    } else if (marker) {
+      flush();
+      fence = marker;
+      out.push(line);
+    } else {
+      prose.push(line);
+    }
+  }
+  flush();
+  return out.join("\n");
+}
+
 export function remarkVaultSyntax(this: Processor): undefined {
   const data = this.data();
   (data.micromarkExtensions ??= []).push(...MICROMARK_EXTENSIONS);
