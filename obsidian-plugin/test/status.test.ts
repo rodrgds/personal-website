@@ -5,6 +5,7 @@ import { parseDeepLink } from "../src/links";
 import {
   LiveSyncSchema,
   snapshotOf,
+  SyncWatch,
   syncState,
   type SyncState,
 } from "../src/livesync";
@@ -179,6 +180,50 @@ describe("LiveSync state", () => {
       onChanged,
       offChanged: undefined,
     });
+  });
+});
+
+describe("sync watcher", () => {
+  test("redraws when the server becomes unreachable between runs", () => {
+    // LiveSync keeps syncStatus at COMPLETED when a later periodic run
+    // fails to connect; only its unresolved errors change.
+    const remoteErrors = new Set<string>();
+    const app = {
+      plugins: {
+        plugins: {
+          "obsidian-livesync": {
+            core: {
+              settings: { liveSync: false },
+              _services: {
+                replicator: {
+                  replicationStatics: { value: { syncStatus: "COMPLETED" } },
+                },
+                remote: {
+                  _unresolvedErrors: { _occurredErrors: remoteErrors },
+                },
+              },
+            },
+          },
+        },
+      },
+    };
+    let draws = 0;
+    // SAFETY: SyncWatch reads only app.plugins.plugins, which the fake has.
+    const watch = new SyncWatch(app as never, () => draws++);
+    watch.poll();
+    const before = draws;
+    watch.poll();
+    expect(draws).toBe(before);
+
+    remoteErrors.add("Network Error: Failed to fetch");
+    watch.poll();
+    expect(draws).toBe(before + 1);
+    expect(watch.state(true)?.kind).toBe("error");
+
+    remoteErrors.clear();
+    watch.poll();
+    expect(draws).toBe(before + 2);
+    expect(watch.state(true)?.kind).toBe("synced");
   });
 });
 

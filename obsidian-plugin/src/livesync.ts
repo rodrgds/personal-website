@@ -220,6 +220,8 @@ export class SyncWatch {
   /** The subscription to LiveSync's statistics, while there is one. */
   private subscribed: { on: Listen; off: Listen | undefined } | undefined;
   private status: string | undefined;
+  /** LiveSync's unresolved errors when last observed. */
+  private problems = "";
   /** When the replication now running (or last run) started. */
   private startedAt = 0;
   /** Vault changes not yet covered by a completed replication. */
@@ -258,8 +260,17 @@ export class SyncWatch {
   }
 
   private observe(): void {
-    const status = readLiveSync(this.app)?.status;
-    if (status === this.status) return;
+    const snapshot = readLiveSync(this.app);
+    const status = snapshot?.status;
+    // A failed periodic run can leave syncStatus as it was (COMPLETED) and
+    // only add an unresolved error, so a change of problems redraws too.
+    const problems = snapshot?.problems.join("\n") ?? "";
+    if (status === this.status && problems === this.problems) return;
+    this.problems = problems;
+    if (status === this.status) {
+      this.changed();
+      return;
+    }
     const before = this.status;
     this.status = status;
     if (status && RUNNING.has(status) && !(before && RUNNING.has(before)))
