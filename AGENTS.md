@@ -475,7 +475,18 @@ Gallery block (`galleryBlock` in `src/lib/cms/richtext.ts`, styled in
   `GITHUB_ORGS` (`sync.ts`), named `<org>/<repo>`; add new orgs there (the
   token has no read:org scope to find them).
 - `/edu` is a standalone app in `public/edu/` with its own look (Bricolage
-  Grotesque, warm paper palette). Leave it out of site-wide restyles.
+  Grotesque for its controls, warm paper palette, fonts self-hosted in
+  `public/edu/fonts/`). Leave it out of site-wide restyles. Its map is the
+  vault's `site/pages/edu.canvas`, served at `/edu/main.canvas` by
+  `src/pages/edu/main.canvas.ts` from `CONTENT_DIR`, or the bundled
+  `src/edu/main.canvas` when the snapshot has none. Rodrigo edits it in
+  Obsidian, so cards are drawn as Obsidian's canvas draws them (Minimal with
+  the `rgo` snippet): Geist Serif 16px, line height 1.65, 16px card padding
+  and spacers, 28px block spacing, Obsidian's list indents and its colours.
+  Text must wrap on the same words as in Obsidian, or it overflows or
+  under-fills cards there. After changing the card CSS or the Markdown
+  renderer in `webpage.js`, compare a few cards' line breaks with Obsidian
+  (open the canvas in a popout window through CDP and read the DOM).
 
 ## Slide decks (`/slides`)
 

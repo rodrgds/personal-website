@@ -1,10 +1,19 @@
+/* Self-hosted, SIL Open Font License (fonts/OFL.txt). Geist Serif is the
+   file the Obsidian snippet embeds, so cards measure the same. */
 @font-face {
   font-family: "Bricolage Grotesque";
   font-style: normal;
   font-weight: 200 800;
   font-display: swap;
-  src: url("https://fonts.gstatic.com/s/bricolagegrotesque/v9/3y9H6as8bTXq_nANBjzKo3IeZx8z6up5BeSl5jBNz_19PpbpMXuECpwUxJBOm_OJWiawA1XphjhQYg.woff2")
-    format("woff2");
+  src: url("/edu/fonts/bricolage-grotesque-latin.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Geist Serif";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/edu/fonts/geist-serif-latin.woff2") format("woff2");
 }
 
 :root {
@@ -35,6 +44,8 @@
   --callout-warning: 188 82 21;
   --callout-quote: 158 158 158;
   --highlight: rgb(247 209 61 / 0.3);
+  --link: hsl(22 80% 41%);
+  --indent-guide: rgb(0 0 0 / 0.12);
   --topbar-height: 64px;
   --radius-s: 4px;
   --radius-m: 8px;
@@ -75,6 +86,8 @@
   --callout-warning: 218 112 44;
   --callout-quote: 158 158 158;
   --highlight: rgb(213 159 17 / 0.3);
+  --link: hsl(23 70% 51%);
+  --indent-guide: rgb(255 255 255 / 0.12);
 }
 
 * {
@@ -336,6 +349,10 @@ svg {
   stroke-linejoin: round;
 }
 
+/* Cards are drawn as Obsidian draws them (Minimal theme with the rgo
+   snippet, Flexoki): the same font, sizes, spacing and colours, so text
+   wraps on the same words as in the vault and fits its card the same way.
+   Values measured from Obsidian's canvas; see AGENTS.md. */
 .canvas-node {
   --node-accent: var(--line-strong);
   position: absolute;
@@ -343,9 +360,13 @@ svg {
   min-width: 0;
   min-height: 0;
   overflow: hidden;
-  border: 1.5px solid var(--line-strong);
+  /* The 1.5px border is drawn by ::after over this padding: browsers round
+     a border's width to whole device pixels, which would change the width
+     text wraps in on some screens. */
+  padding: 1.5px;
   border-radius: var(--radius-m);
   background: var(--surface);
+  box-shadow: 0 0.5px 1px 0.5px rgb(0 0 0 / 0.1);
   color: var(--ink);
   cursor: default;
   contain: layout paint style;
@@ -355,21 +376,31 @@ svg {
     outline-color 140ms ease;
 }
 
-.canvas-node:hover {
-  border-color: var(--line-hover);
+.canvas-node::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1.5px solid var(--node-border, var(--line-strong));
+  border-radius: inherit;
+  pointer-events: none;
+  transition: border-color 140ms ease;
 }
 
 .canvas-node.is-selected {
-  border-color: var(--primary);
+  --node-border: var(--primary);
   outline: 2px solid color-mix(in srgb, var(--primary) 75%, transparent);
   outline-offset: 2px;
 }
 
 .canvas-node[data-color]:not([data-color=""]) {
-  border-color: color-mix(in srgb, var(--node-accent) 70%, transparent);
-  box-shadow: inset 0 0 0 1px
-    color-mix(in srgb, var(--node-accent) 70%, transparent);
-  background: color-mix(in srgb, var(--node-accent) 7%, var(--surface));
+  --node-border: color-mix(in oklch, var(--node-accent) 70%, transparent);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in oklch, var(--node-accent) 70%, transparent),
+    0 0.5px 1px 0.5px rgb(0 0 0 / 0.1);
+}
+
+.canvas-node[data-color]:not([data-color=""]) > .node-body {
+  background: color-mix(in oklch, var(--node-accent) 7%, transparent);
 }
 
 .node-body {
@@ -377,9 +408,33 @@ svg {
   height: 100%;
   padding: 16px;
   overflow: auto;
-  scrollbar-width: thin;
-  scrollbar-color: var(--line-strong) transparent;
+  scrollbar-width: none;
   transition: opacity 100ms ease;
+}
+
+.node-body::-webkit-scrollbar {
+  display: none;
+}
+
+/* Obsidian's text card: 16px each side, and a spacer above and below that
+   is 16px, or a tenth of the card less 3px on short cards. */
+.node-body.node-text {
+  display: flex;
+  flex-direction: column;
+  padding: 0 16px;
+}
+
+.node-body.node-text::before,
+.node-body.node-text::after {
+  content: "";
+  display: block;
+  flex: 1 1 0;
+  min-height: min(calc(var(--node-height) * 0.1 - 3px), 16px);
+  max-height: 16px;
+}
+
+.node-body.node-text > .markdown {
+  flex: 1 0 0;
 }
 
 .canvas-world.is-overview .node-body,
@@ -388,15 +443,23 @@ svg {
   pointer-events: none;
 }
 
-.canvas-world.is-overview .canvas-node {
+.canvas-world.is-overview .canvas-node::after {
   border-width: 2px;
+}
+
+.canvas-world.is-overview .canvas-node {
   background: color-mix(in srgb, var(--node-accent) 28%, var(--surface));
 }
 
 .markdown {
-  font-size: 17px;
-  line-height: 1.5;
-  overflow-wrap: anywhere;
+  font-family: "Geist Serif", Georgia, serif;
+  font-size: 16px;
+  font-weight: 400;
+  font-synthesis: weight style;
+  line-height: 1.65;
+  letter-spacing: normal;
+  overflow-wrap: break-word;
+  text-rendering: optimizeLegibility;
 }
 
 .markdown > :first-child {
@@ -411,59 +474,116 @@ svg {
 .markdown h2,
 .markdown h3,
 .markdown h4 {
-  margin: 1.75rem 0;
+  margin: 2em 0 28px;
   color: var(--ink);
+  font-weight: 400;
   letter-spacing: -0.02em;
-  line-height: 1.3;
-  text-wrap: balance;
+  line-height: 1.2;
 }
 
 .markdown h1 {
-  font-size: 1.125em;
-  font-weight: 600;
+  font-size: 2em;
 }
 .markdown h2 {
-  font-size: 1.05em;
-  font-weight: 600;
+  font-size: 1.35em;
 }
 .markdown h3 {
-  font-size: 1em;
-  font-weight: 500;
+  font-size: 1.15em;
 }
 .markdown h4 {
-  font-size: 0.9em;
-  font-weight: 500;
+  font-size: 1em;
+  line-height: 1.65;
 }
 
 .markdown p {
-  margin: 1.75rem 0;
-  text-wrap: pretty;
+  margin: 28px 0;
+}
+
+.markdown strong {
+  font-weight: 600;
 }
 
 .markdown ul,
 .markdown ol {
-  margin: 0.075em 0;
-  padding-left: 2em;
+  margin: 28px 0;
+  padding: 0;
 }
 
-.markdown li + li {
-  margin-top: 0.075em;
+.markdown li {
+  position: relative;
+  margin-left: 1.767em;
+  padding: 0.075em 0;
+}
+
+.markdown li > ul,
+.markdown li > ol {
+  position: relative;
+  margin: 0;
+}
+
+.markdown ul > li > :is(ul, ol) > li {
+  margin-left: 2em;
+}
+
+.markdown .emoji {
+  display: inline-block;
+  width: 1em;
+  text-indent: 0;
+}
+
+/* Indentation guides beside nested lists. */
+.markdown li > ul::before,
+.markdown li > ol::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -13.6px;
+  border-right: 1px solid var(--indent-guide);
+}
+
+.markdown ul > li {
+  list-style: none;
+}
+
+.markdown ul > li::before {
+  content: "";
+  position: absolute;
+  top: calc(0.075em + 10.8px);
+  left: -15.2px;
+  width: 0.3em;
+  height: 0.3em;
+  border-radius: 50%;
+  background: var(--ink-faint);
+}
+
+.markdown ol > li::marker {
+  color: var(--ink-faint);
+  font-variant-numeric: tabular-nums;
 }
 
 .markdown blockquote {
   margin: 1em 0;
-  padding-inline-start: 1.1em;
-  border-inline-start: 1px solid var(--line-strong);
-  color: inherit;
+  padding-left: 1.1em;
+  border-left: 1px solid var(--line-hover);
+  color: var(--ink-soft);
 }
 
-.markdown .callout {
+.markdown blockquote > :first-child {
+  margin-top: 0;
+}
+
+.markdown blockquote > :last-child {
+  margin-bottom: 0;
+}
+
+.markdown :where(.callout) {
   --callout-color: var(--callout-default);
   margin: 1em 0;
   overflow: hidden;
   padding: 12px 12px 12px 24px;
-  border-radius: var(--radius-s);
-  background: rgb(var(--callout-color) / 0.1);
+  border-radius: 4px;
+  background: color-mix(in oklch, rgb(var(--callout-color)) 10%, transparent);
 }
 
 .markdown .callout[data-callout="attention"],
@@ -482,19 +602,23 @@ svg {
   align-items: flex-start;
   gap: 4px;
   color: rgb(var(--callout-color));
-  font-weight: 600;
   line-height: 1.3;
+}
+
+.markdown .callout-title > span {
+  font-weight: 600;
 }
 
 .markdown .callout-title svg {
   flex: 0 0 auto;
-  width: 18px;
-  height: 18px;
+  width: 16px;
+  height: 16px;
+  margin-top: 2.4px;
   fill: none;
   stroke: currentColor;
   stroke-linecap: round;
   stroke-linejoin: round;
-  stroke-width: 1.75;
+  stroke-width: 2;
 }
 
 .markdown
@@ -506,11 +630,19 @@ svg {
 }
 
 .markdown .callout-content {
+  display: flow-root;
   overflow-x: auto;
 }
 
-.markdown .callout-content p {
-  margin-block: 1em 0;
+.markdown .callout-content > :first-child {
+  margin-top: 28px;
+}
+
+/* Obsidian gives paragraphs and bulleted lists in a card's last block, and
+   in callouts, a 2px bottom margin. */
+.markdown > :last-child :is(p, ul),
+.markdown .callout-content :is(p, ul) {
+  margin-bottom: 2px;
 }
 
 .markdown mark {
@@ -520,14 +652,23 @@ svg {
 }
 
 .markdown a {
-  color: var(--primary-strong);
+  color: inherit;
   font-weight: inherit;
+  text-decoration-line: underline;
+  text-decoration-color: color-mix(in srgb, var(--link) 65%, transparent);
   text-decoration-thickness: 1px;
-  text-underline-offset: 0.16em;
+  text-underline-offset: 0.18em;
+}
+
+.markdown a[target="_blank"] {
+  padding-right: 0.9em;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='none' stroke='%23888888' stroke-linecap='round' stroke-linejoin='round' stroke-width='3'%3E%3Cpath d='M14 9H3v20h20V18M18 4h10v10M28 4 14 18'/%3E%3C/svg%3E")
+    no-repeat 100% 4px / 0.825em;
 }
 
 .markdown a:hover {
-  text-decoration-thickness: 2px;
+  color: var(--link);
+  text-decoration-color: currentColor;
 }
 
 .markdown code {
@@ -535,13 +676,11 @@ svg {
   border-radius: 4px;
   background: var(--surface-strong);
   font-family:
-    "JetBrainsMono Nerd Font", ui-monospace, "SFMono-Regular", Consolas,
-    monospace;
+    ui-monospace, "SFMono-Regular", "Cascadia Mono", Menlo, Consolas, monospace;
   font-size: 0.88em;
 }
 
 .link-node {
-  padding: 0;
   background: var(--surface);
 }
 

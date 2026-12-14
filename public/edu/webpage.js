@@ -125,8 +125,13 @@
       .replace(/__([^_]+)__/g, "<strong>$1</strong>")
       .replace(/~~([^~]+)~~/g, "<del>$1</del>")
       .replace(/==([^=]+)==/g, "<mark>$1</mark>")
-      .replace(/(^|[\s(])\*([^*\n]+)\*(?=$|[\s).,!?])/g, "$1<em>$2</em>")
-      .replace(/(^|[\s(])_([^_\n]+)_(?=$|[\s).,!?])/g, "$1<em>$2</em>");
+      .replace(/(^|[\s(>])\*([^*\n]+)\*(?=$|[\s).,:;!?<])/g, "$1<em>$2</em>")
+      .replace(/(^|[\s(>])_([^_\n]+)_(?=$|[\s).,:;!?<])/g, "$1<em>$2</em>")
+      // Emoji take 1em, as in Obsidian: newer Chrome draws them wider.
+      .replace(
+        /\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic})*/gu,
+        '<span class="emoji">$&</span>',
+      );
 
     tokens.forEach((tokenHtml, index) => {
       html = html
@@ -134,6 +139,14 @@
         .replace(`\u0000CODE${index}\u0000`, tokenHtml);
     });
     return html;
+  }
+
+  // Obsidian shows a single newline as a line break.
+  function renderLines(value) {
+    return String(value)
+      .split("\n")
+      .map((line) => renderInlineMarkdown(line))
+      .join("<br>");
   }
 
   function calloutIconMarkup(type) {
@@ -151,14 +164,8 @@
     const contentLines = [...lines];
     while (contentLines[0] === "") contentLines.shift();
     while (contentLines.at(-1) === "") contentLines.pop();
-    const content =
-      type === "poem"
-        ? contentLines
-            .map((line) => (line ? renderInlineMarkdown(line) : ""))
-            .join("<br>")
-        : renderInlineMarkdown(contentLines.filter(Boolean).join(" "));
     const contentMarkup = contentLines.some(Boolean)
-      ? `<div class="callout-content"><p>${content}</p></div>`
+      ? `<div class="callout-content">${renderMarkdown(contentLines.join("\n"))}</div>`
       : "";
     return `<aside class="callout" data-callout="${escapeHtml(type)}"><div class="callout-title">${calloutIconMarkup(type)}<span>${renderInlineMarkdown(title)}</span></div>${contentMarkup}</aside>`;
   }
@@ -169,13 +176,17 @@
     return {
       indent: match[1].replaceAll("\t", "    ").length,
       ordered: /^\d/.test(match[2]),
+      marker: match[2],
       content: match[3],
     };
   }
 
   function renderList(lines, startIndex, baseIndent) {
-    const ordered = listLine(lines[startIndex]).ordered;
-    const tag = ordered ? "ol" : "ul";
+    const first = listLine(lines[startIndex]);
+    const ordered = first.ordered;
+    const start = ordered ? Number.parseInt(first.marker, 10) : 1;
+    const tag =
+      ordered && start !== 1 ? `ol start="${start}"` : ordered ? "ol" : "ul";
     const items = [];
     let index = startIndex;
 
@@ -184,6 +195,16 @@
       if (!item || item.indent !== baseIndent || item.ordered !== ordered)
         break;
       index += 1;
+      let content = item.content;
+      while (
+        index < lines.length &&
+        lines[index].trim() &&
+        !listLine(lines[index]) &&
+        !/^(#{1,4})\s+|^>/.test(lines[index].trim())
+      ) {
+        content += `\n${lines[index].trim()}`;
+        index += 1;
+      }
       let nested = "";
       while (index < lines.length) {
         const child = listLine(lines[index]);
@@ -192,10 +213,16 @@
         nested += rendered.html;
         index = rendered.index;
       }
-      items.push(`<li>${renderInlineMarkdown(item.content)}${nested}</li>`);
+      const inner = listLine(content.split("\n")[0])
+        ? renderMarkdown(content)
+        : renderLines(content);
+      items.push(`<li>${inner}${nested}</li>`);
     }
 
-    return { html: `<${tag}>${items.join("")}</${tag}>`, index };
+    return {
+      html: `<${tag}>${items.join("")}</${ordered ? "ol" : "ul"}>`,
+      index,
+    };
   }
 
   function renderMarkdown(markdown) {
@@ -264,7 +291,7 @@
         paragraph.push(next);
         index += 1;
       }
-      output.push(`<p>${renderInlineMarkdown(paragraph.join(" "))}</p>`);
+      output.push(`<p>${renderLines(paragraph.join("\n"))}</p>`);
     }
 
     return output.join("");
@@ -359,8 +386,11 @@
 
   function createTextNode(node) {
     const body = document.createElement("div");
-    body.className = "node-body markdown";
-    body.innerHTML = renderMarkdown(node.text);
+    body.className = "node-body node-text";
+    const markdown = document.createElement("div");
+    markdown.className = "markdown";
+    markdown.innerHTML = renderMarkdown(node.text);
+    body.append(markdown);
     return body;
   }
 
@@ -576,6 +606,7 @@
       element.style.top = `${node.localY}px`;
       element.style.width = `${node.width}px`;
       element.style.height = `${node.height}px`;
+      element.style.setProperty("--node-height", `${node.height}px`);
       element.style.zIndex = String(index + 1);
       element.style.setProperty("--node-accent", normalizeColor(node.color));
       element.tabIndex = 0;

@@ -29,7 +29,7 @@ const EDU_CONTENT_SECURITY_POLICY = [
   "img-src 'self' data: https://i.ytimg.com",
   "frame-src https:",
   "style-src 'self' 'unsafe-inline'",
-  "font-src 'self' https://fonts.gstatic.com",
+  "font-src 'self'",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'none'",
