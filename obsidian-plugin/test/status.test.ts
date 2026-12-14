@@ -18,8 +18,9 @@ const published: NoteCheck = {
   issues: [],
 };
 const draft: NoteCheck = { state: "draft", folder: "posts", issues: [] };
+const changed: NoteCheck = { state: "changed", folder: "posts", issues: [] };
 const invalid: NoteCheck = {
-  state: "invalid",
+  state: "changed",
   folder: "posts",
   issues: ["title: Required", "slug: Required"],
 };
@@ -31,6 +32,16 @@ describe("status indicator", () => {
       tone: "ok",
       label: "Published",
     });
+  });
+
+  test("unpublished changes are yellow, and a draft is not an error", () => {
+    expect(indicator(changed, synced)).toMatchObject({
+      tone: "pending",
+      label: "Changes not published",
+    });
+    expect(
+      indicator({ ...draft, issues: ["slug: Required"] }, synced),
+    ).toMatchObject({ tone: "pending", label: "Draft" });
   });
 
   test("a non-site note shows only the sync state", () => {
@@ -71,7 +82,7 @@ describe("status indicator", () => {
     });
     expect(indicator(invalid, synced)).toMatchObject({
       tone: "problem",
-      label: "Not served, 2 problems",
+      label: "Changes not published, 2 problems",
     });
     const both = indicator(draft, { kind: "offline", pending: 1 });
     expect(both).toMatchObject({ tone: "problem", label: "Offline" });

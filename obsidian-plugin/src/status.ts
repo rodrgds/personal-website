@@ -28,27 +28,23 @@ function plural(n: number, one: string, many = `${one}s`): string {
 }
 
 function sitePart(check: NoteCheck): Part | undefined {
+  const problems = check.issues.length;
+  const detail = `Note: ${explain(check)}${problems ? " Click to see the problems." : ""}`;
   switch (check.state) {
     case "outside":
       return undefined;
     case "published":
-      return {
-        tone: "ok",
-        label: "Published",
-        detail: `Note: ${explain(check)}`,
-      };
+      return { tone: "ok", label: "Published", detail };
     case "draft":
-      return {
-        tone: "pending",
-        label: "Draft",
-        detail: `Note: ${explain(check)}`,
-      };
-    case "invalid":
-      return {
-        tone: "problem",
-        label: `Not served, ${plural(check.issues.length, "problem")}`,
-        detail: `Note: ${explain(check)} Click to see the problems.`,
-      };
+      return { tone: "pending", label: "Draft", detail };
+    case "changed":
+      return problems
+        ? {
+            tone: "problem",
+            label: `Changes not published, ${plural(problems, "problem")}`,
+            detail,
+          }
+        : { tone: "pending", label: "Changes not published", detail };
   }
 }
 

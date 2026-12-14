@@ -43,13 +43,13 @@ describe("new note templates", () => {
       expect(folder).toBeDefined();
       if (!folder) return;
       const data = parse(splitFrontmatter(note.content).yaml);
-      expect(data.publish).toBe(false);
+      expect(data.publish).toBeUndefined();
       expect(checkNote(note.path, note.content)).toEqual({
         state: "draft",
         folder,
         issues: [],
       });
-      const published = FOLDERS[folder].safeParse({ ...data, publish: true });
+      const published = FOLDERS[folder].safeParse(data);
       expect(published.success).toBe(true);
       expect(data.title ?? data.name).toBe(title);
     },
@@ -76,19 +76,13 @@ describe("checkNote", () => {
       checkNote("site/posts/.trash/x.md", post("publish: true")).state,
     ).toBe("outside");
   });
-  test("a string true is a draft", () => {
-    const check = checkNote(
-      "site/posts/a.md",
-      post('publish: "true"\nslug: a\ntitle: A\npublishedAt: 2026-01-01'),
-    );
-    expect(check).toEqual({ state: "draft", folder: "posts", issues: [] });
-  });
-  test("published with errors is not served", () => {
+  test("problems are reported whatever the state", () => {
     const check = checkNote(
       "site/cv/projects/a.md",
-      post("publish: true\nslug: a b\nkind: job\nname: A\nstartDate: 2026"),
+      post("slug: a b\nkind: job\nname: A\nstartDate: 2026"),
+      "old text",
     );
-    expect(check.state).toBe("invalid");
+    expect(check.state).toBe("changed");
     expect(check.folder).toBe("cv");
     expect(check.issues.map((issue) => issue.split(":")[0])).toEqual([
       "slug",
@@ -97,15 +91,17 @@ describe("checkNote", () => {
     ]);
   });
   test("bad YAML", () => {
-    expect(checkNote("site/posts/a.md", post("publish: [true")).state).toBe(
-      "invalid",
-    );
-  });
-  test("valid", () => {
     expect(
-      checkNote("site/pages/home.md", post("publish: true\ntitle: Rodrigo"))
-        .state,
-    ).toBe("published");
+      checkNote("site/posts/a.md", post("slug: [a")).issues.join(),
+    ).toContain("not YAML");
+  });
+  test("valid and published", () => {
+    const text = post("title: Rodrigo");
+    expect(checkNote("site/pages/home.md", text, text)).toEqual({
+      state: "published",
+      folder: "pages",
+      issues: [],
+    });
   });
 });
 

@@ -299,7 +299,43 @@ export class CheckModal extends Modal {
     }
     this.contentEl.createEl("p", {
       cls: "rgo-check-rule",
-      text: "The publish rule: a note is served only when it is in a folder under site/, has publish: true, and its frontmatter matches that folder's schema. A note with errors is skipped whole, never half shown.",
+      text: "Publishing: the site serves the text saved by Publish, not the note's latest edits. A note in a folder under site/ can be published only when its frontmatter matches that folder's schema; a published note with errors is skipped whole, never half shown.",
     });
   }
+}
+
+/** Asks to confirm an action; resolves true only on the confirm button. */
+export function confirm(
+  app: App,
+  title: string,
+  message: string,
+  action: string,
+): Promise<boolean> {
+  return new Promise((resolve) => {
+    let answer = false;
+    const modal = new (class extends Modal {
+      onOpen(): void {
+        this.titleEl.setText(title);
+        this.contentEl.createEl("p", { text: message });
+        new Setting(this.contentEl)
+          .addButton((button) =>
+            button
+              .setButtonText(action)
+              .setWarning()
+              .onClick(() => {
+                answer = true;
+                this.close();
+              }),
+          )
+          .addButton((button) =>
+            button.setButtonText("Cancel").onClick(() => this.close()),
+          );
+      }
+      onClose(): void {
+        this.contentEl.empty();
+        resolve(answer);
+      }
+    })(app);
+    modal.open();
+  });
 }

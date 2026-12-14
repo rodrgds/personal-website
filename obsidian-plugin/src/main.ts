@@ -33,12 +33,20 @@ import { ASSETS, MEDIA_JSON, MediaIndex } from "./media";
 import { readingProcessor } from "./reading";
 import { embedCard, tickAges, type Vault } from "./render";
 import { openTooltip, PageFieldsSchema, sitePageUrl } from "./site";
+import {
+  localStamp,
+  notePathOf,
+  parseSnapshot,
+  serializeSnapshot,
+  snapshotPath,
+} from "./snapshot";
 import { indicator } from "./status";
 import { CV_KINDS, FAVE_KINDS, newNote, type NoteKind } from "./templates";
 import {
   askChoice,
   askText,
   CheckModal,
+  confirm,
   LogoModal,
   LogoSuggest,
   pickImage,
@@ -56,6 +64,11 @@ export default class RgoSitePlugin extends Plugin {
   private readonly sync = new SyncWatch(this.app, () => this.drawStatus());
   /** The "Open on rgo.pt" button of each note view that has one. */
   private readonly actions = new Map<MarkdownView, HTMLElement>();
+  /** The "Publish" button of each note view that has one. */
+  private readonly publishButtons = new Map<MarkdownView, HTMLElement>();
+  /** The text each note's snapshot holds (null: no snapshot), by note path.
+   * Dropped when the snapshot file changes. */
+  private readonly snapshots = new Map<string, string | null>();
   /** The issues last told about, per note, so a notice shows once. */
   private readonly told = new Map<string, string>();
 
@@ -95,11 +108,28 @@ export default class RgoSitePlugin extends Plugin {
         if (file.path === MEDIA_JSON) void this.loadMedia(true);
         else if (file instanceof TFile && isSiteNote(file.path))
           this.checkLater(file);
+        else this.onSnapshotChanged(file.path);
       }),
     );
     this.registerEvent(
       this.app.vault.on("create", (file) => {
         if (file.path === MEDIA_JSON) void this.loadMedia(true);
+        else this.onSnapshotChanged(file.path);
+      }),
+    );
+    this.registerEvent(
+      this.app.vault.on("delete", (file) => {
+        if (!(file instanceof TFile)) return;
+        this.onSnapshotChanged(file.path);
+        void this.dropSnapshot(file.path);
+      }),
+    );
+    this.registerEvent(
+      this.app.vault.on("rename", (file, oldPath) => {
+        if (!(file instanceof TFile)) return;
+        this.onSnapshotChanged(oldPath);
+        this.onSnapshotChanged(file.path);
+        void this.moveSnapshot(oldPath, file.path);
       }),
     );
     this.registerEvent(
@@ -137,6 +167,8 @@ export default class RgoSitePlugin extends Plugin {
     this.register(() => {
       this.actions.forEach((button) => button.remove());
       this.actions.clear();
+      this.publishButtons.forEach((button) => button.remove());
+      this.publishButtons.clear();
     });
     this.registerObsidianProtocolHandler(
       PROTOCOL_ACTION,
@@ -258,7 +290,11 @@ export default class RgoSitePlugin extends Plugin {
   // Checks
 
   private async check(file: TFile): Promise<NoteCheck> {
-    const result = checkNote(file.path, await this.app.vault.cachedRead(file));
+    const result = checkNote(
+      file.path,
+      await this.app.vault.cachedRead(file),
+      (await this.snapshotText(file.path)) ?? undefined,
+    );
     // Wikilinks resolve by note name across posts and CV entries.
     if (result.folder === "posts" || result.folder === "cv") {
       const twins = this.app.vault
@@ -294,17 +330,18 @@ export default class RgoSitePlugin extends Plugin {
   private async afterSave(file: TFile): Promise<void> {
     const result = await this.check(file);
     if (this.app.workspace.getActiveFile() === file) this.render(result);
-    const key = result.state === "invalid" ? result.issues.join("\n") : "";
+    this.updateActions();
+    const key = result.state === "changed" ? result.issues.join("\n") : "";
     const before = this.told.get(file.path) ?? "";
     if (key === before) return;
     this.told.set(file.path, key);
     if (key) {
       new Notice(
-        `rgo.pt will not serve ${file.basename}: ${result.issues.slice(0, 3).join("; ")}${result.issues.length > 3 ? "…" : ""}\nA note with errors is skipped whole.`,
+        `rgo.pt keeps the last published ${file.basename}: the changes have problems (${result.issues.slice(0, 3).join("; ")}${result.issues.length > 3 ? "…" : ""}). Fix them before publishing.`,
         10000,
       );
     } else if (before) {
-      new Notice(`rgo.pt: ${file.basename} is valid again.`);
+      new Notice(`rgo.pt: the changes to ${file.basename} are valid again.`);
     }
   }
 
@@ -374,10 +411,7 @@ export default class RgoSitePlugin extends Plugin {
       file.basename,
       fields.success ? fields.data : {},
     );
-    const published =
-      frontmatter instanceof Object &&
-      "publish" in frontmatter &&
-      frontmatter.publish === true;
+    const published = (this.snapshots.get(file.path) ?? null) !== null;
     return url ? { url, tooltip: openTooltip(folder, published) } : undefined;
   }
 
@@ -391,9 +425,13 @@ export default class RgoSitePlugin extends Plugin {
       return;
     }
     void this.check(file).then((result) => {
-      if (result.state !== "published")
+      if (result.state === "draft")
         new Notice(
-          `rgo.pt: ${file.basename} is ${result.state === "draft" ? "not published yet" : "not valid"}, so the page will not show it yet.`,
+          `rgo.pt: ${file.basename} is not published yet, so the page will not show it.`,
+        );
+      else if (result.state === "changed")
+        new Notice(
+          `rgo.pt: the page shows the last published ${file.basename}, not your changes.`,
         );
       window.open(page.url);
     });
@@ -411,8 +449,19 @@ export default class RgoSitePlugin extends Plugin {
         this.actions.delete(view);
       }
     }
+    for (const [view, button] of this.publishButtons) {
+      if (!views.has(view)) {
+        button.remove();
+        this.publishButtons.delete(view);
+      }
+    }
     for (const view of views) {
-      const page = view.file ? this.pageOf(view.file) : undefined;
+      void this.updatePublishButton(view);
+      const file = view.file;
+      // Learn whether the note is live, then draw its tooltip.
+      if (file && isSiteNote(file.path) && !this.snapshots.has(file.path))
+        void this.snapshotText(file.path).then(() => this.updateActions());
+      const page = file ? this.pageOf(file) : undefined;
       let button = this.actions.get(view);
       if (!page) {
         button?.remove();
@@ -427,6 +476,157 @@ export default class RgoSitePlugin extends Plugin {
       }
       setTooltip(button, page.tooltip);
     }
+  }
+
+  /** The note view's Publish button: there while the note is a draft or has
+   * unpublished changes. */
+  private async updatePublishButton(view: MarkdownView): Promise<void> {
+    const file = view.file;
+    const state =
+      file && isSiteNote(file.path) && sitePath(file.path)
+        ? (await this.check(file)).state
+        : "outside";
+    const wanted = state === "draft" || state === "changed";
+    let button = this.publishButtons.get(view);
+    if (!wanted || view.file !== file) {
+      if (!wanted) {
+        button?.remove();
+        this.publishButtons.delete(view);
+      }
+      return;
+    }
+    if (!button) {
+      button = view.addAction("upload", "Publish this note", () => {
+        if (view.file) void this.publish(view.file);
+      });
+      this.publishButtons.set(view, button);
+    }
+    setTooltip(button, state === "draft" ? "Publish" : "Publish changes");
+  }
+
+  // ------------------------------------------------------------------------
+  // Publishing
+
+  /** The text of the note's snapshot, or null without one. Cached. */
+  private async snapshotText(notePath: string): Promise<string | null> {
+    const cached = this.snapshots.get(notePath);
+    if (cached !== undefined) return cached;
+    const path = snapshotPath(notePath);
+    const file = path ? this.app.vault.getFileByPath(path) : null;
+    const text = file
+      ? (parseSnapshot(await this.app.vault.read(file))?.text ?? null)
+      : null;
+    this.snapshots.set(notePath, text);
+    return text;
+  }
+
+  /** A snapshot file changed: forget its text and redraw. */
+  private onSnapshotChanged(path: string): void {
+    const note = notePathOf(path);
+    if (!note) return;
+    this.snapshots.delete(note);
+    this.refreshLater();
+  }
+
+  private readonly refreshLater = debounce(
+    () => {
+      void this.updateStatus();
+      this.updateActions();
+    },
+    300,
+    true,
+  );
+
+  /** Write or replace `file`'s snapshot with `text`. */
+  private async writeSnapshot(file: TFile, text: string): Promise<void> {
+    const path = snapshotPath(file.path);
+    if (!path) return;
+    const body = serializeSnapshot(text);
+    const existing = this.app.vault.getFileByPath(path);
+    if (existing) await this.app.vault.modify(existing, body);
+    else await this.app.vault.create(path, body);
+    this.snapshots.set(file.path, text);
+  }
+
+  private async publish(file: TFile): Promise<void> {
+    if (!isSiteNote(file.path) || !snapshotPath(file.path)) return;
+    const result = await this.check(file);
+    if (result.issues.length) {
+      new CheckModal(
+        this.app,
+        file.basename,
+        "Not published: fix these problems first.",
+        result.issues,
+      ).open();
+      return;
+    }
+    if (result.state === "published") {
+      new Notice(`rgo.pt: ${file.basename} is already published.`);
+      return;
+    }
+    // The editor saves typing after a pause; publish what is on screen.
+    for (const leaf of this.app.workspace.getLeavesOfType("markdown")) {
+      if (leaf.view instanceof MarkdownView && leaf.view.file === file)
+        await leaf.view.save();
+    }
+    await this.app.fileManager.processFrontMatter(file, (data) => {
+      data.published = localStamp();
+      delete data.publish;
+    });
+    await this.writeSnapshot(file, await this.app.vault.read(file));
+    new Notice("Published: rgo.pt updates in about 2 minutes");
+    await this.updateStatus();
+    this.updateActions();
+  }
+
+  private async unpublish(file: TFile): Promise<void> {
+    const path = snapshotPath(file.path);
+    const snapshot = path ? this.app.vault.getFileByPath(path) : null;
+    if (!snapshot) {
+      new Notice(`rgo.pt: ${file.basename} is not published.`);
+      return;
+    }
+    const yes = await confirm(
+      this.app,
+      `Unpublish ${file.basename}?`,
+      "It leaves rgo.pt within about 2 minutes. The note stays in the vault as a draft.",
+      "Unpublish",
+    );
+    if (!yes) return;
+    await this.app.vault.delete(snapshot);
+    this.snapshots.set(file.path, null);
+    await this.app.fileManager.processFrontMatter(file, (data) => {
+      delete data.published;
+      delete data.publish;
+    });
+    new Notice(`rgo.pt: ${file.basename} unpublished.`);
+    await this.updateStatus();
+    this.updateActions();
+  }
+
+  /** A note was deleted (or moved out of site/): its snapshot goes too. */
+  private async dropSnapshot(notePath: string): Promise<void> {
+    const path = snapshotPath(notePath);
+    const snapshot = path ? this.app.vault.getFileByPath(path) : null;
+    if (snapshot) await this.app.vault.delete(snapshot);
+  }
+
+  /** A note was renamed or moved: its snapshot follows. */
+  private async moveSnapshot(from: string, to: string): Promise<void> {
+    const oldPath = snapshotPath(from);
+    if (!oldPath || oldPath === snapshotPath(to)) return;
+    const snapshot = this.app.vault.getFileByPath(oldPath);
+    if (!snapshot) return;
+    const newPath = snapshotPath(to);
+    if (!newPath) {
+      await this.app.vault.delete(snapshot);
+    } else if (this.app.vault.getFileByPath(newPath)) {
+      new Notice(`rgo.pt: ${newPath} already exists, so ${oldPath} stays.`);
+    } else {
+      await this.app.vault.rename(snapshot, newPath);
+    }
+    this.snapshots.delete(from);
+    this.snapshots.delete(to);
   }
 
   /** Open `file`: focus a tab that already shows it, else open it here
@@ -566,24 +766,25 @@ export default class RgoSitePlugin extends Plugin {
           ),
       });
     }
-    this.addCommand({
-      id: "toggle-publish",
-      name: "Toggle publish",
-      checkCallback: (checking) => {
-        const file = this.app.workspace.getActiveFile();
-        if (!file || !isSiteNote(file.path)) return false;
-        if (checking) return true;
-        void this.app.fileManager
-          .processFrontMatter(file, (data) => {
-            data.publish = data.publish !== true;
-            new Notice(
-              `rgo.pt: ${file.basename} ${data.publish ? "will be published" : "is a draft"}`,
-            );
-          })
-          .then(() => this.updateStatus());
-        return true;
-      },
-    });
+    for (const [id, name, run] of [
+      ["publish", "Publish this note", (file: TFile) => this.publish(file)],
+      [
+        "unpublish",
+        "Unpublish this note",
+        (file: TFile) => this.unpublish(file),
+      ],
+    ] as const) {
+      this.addCommand({
+        id,
+        name,
+        checkCallback: (checking) => {
+          const file = this.app.workspace.getActiveFile();
+          if (!file || !isSiteNote(file.path)) return false;
+          if (!checking) void run(file);
+          return true;
+        },
+      });
+    }
     this.addCommand({
       id: "open-on-site",
       name: "Open this note on rgo.pt",

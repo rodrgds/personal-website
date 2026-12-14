@@ -1,5 +1,5 @@
 // Whether a note under site/ will be served, by the site's own rule
-// (docs/vault-content.md, "The publish rule"): the same frontmatter split,
+// (docs/vault-content.md, "Publishing"): the same frontmatter split,
 // YAML parser and zod schemas the site reads the snapshot with.
 
 import { parse } from "yaml";
@@ -11,6 +11,7 @@ import {
   issuesOf,
   type Folder,
 } from "../../src/lib/vault/schemas";
+import { publication } from "./snapshot";
 
 /** The folder in the vault that the exporter copies. */
 export const SITE_ROOT = "site";
@@ -18,17 +19,19 @@ export const SITE_ROOT = "site";
 export type NoteState =
   /** Not a note the site reads (outside site/ or its folders). */
   | "outside"
-  /** `publish` is not `true`: never served. */
+  /** No snapshot: not on the site. */
   | "draft"
-  /** Published and valid: served. */
+  /** The snapshot has the note's current text. */
   | "published"
-  /** `publish: true` but the frontmatter fails: skipped whole. */
-  | "invalid";
+  /** A snapshot exists, but the note has been edited since. */
+  | "changed";
 
 export interface NoteCheck {
   state: NoteState;
   folder?: Folder;
-  /** `field: problem` lines; for a draft, what would fail once published. */
+  /** `field: problem` lines for the note as it would be published. A draft
+   * with problems cannot be published; a published note with problems keeps
+   * serving its snapshot. */
   issues: string[];
 }
 
@@ -51,41 +54,51 @@ export function isSiteNote(vaultPath: string): boolean {
   return isSitePath(vaultPath) && vaultPath.endsWith(".md");
 }
 
-export function checkNote(vaultPath: string, source: string): NoteCheck {
+/** `snapshotText` is the text the site serves (undefined: no snapshot). */
+export function checkNote(
+  vaultPath: string,
+  source: string,
+  snapshotText?: string,
+): NoteCheck {
   const path = sitePath(vaultPath);
   const folder = path === undefined ? undefined : folderOf(path);
   if (!folder) return { state: "outside", issues: [] };
+  const state = publication(source, snapshotText);
   const { yaml } = splitFrontmatter(source);
   let data: unknown;
   try {
     data = yaml ? parse(yaml) : undefined;
   } catch (error) {
     return {
-      state: "invalid",
+      state,
       folder,
       issues: [`(frontmatter): not YAML, ${String(error).split("\n")[0]}`],
     };
   }
   const fields = data instanceof Object ? data : {};
-  const published = "publish" in fields && fields.publish === true;
-  const result = FOLDERS[folder].safeParse({ ...fields, publish: true });
-  const issues = result.success ? [] : issuesOf(result.error);
-  if (!published) return { state: "draft", folder, issues };
-  return { state: issues.length ? "invalid" : "published", folder, issues };
+  const result = FOLDERS[folder].safeParse(fields);
+  return {
+    state,
+    folder,
+    issues: result.success ? [] : issuesOf(result.error),
+  };
 }
 
 /** What a check means for the site, in one sentence. */
 export function explain(check: NoteCheck): string {
+  const problems = check.issues.length > 0;
   switch (check.state) {
     case "outside":
       return "Not a site note: only notes in site/<folder>/ are read.";
     case "draft":
-      return check.issues.length
-        ? "Draft (publish is not true). Once published it would still be skipped until these are fixed."
-        : "Draft (publish is not true): never served, linked or searched.";
-    case "invalid":
-      return "publish is true, but the frontmatter does not match its folder's schema, so the site skips this note whole: it is not served.";
+      return problems
+        ? "Draft: not on the site. It cannot be published until these problems are fixed."
+        : "Draft: not on the site. Publish it to put it there.";
+    case "changed":
+      return problems
+        ? "Changes not published, and they have problems. The site keeps serving the last published version; fix them before publishing."
+        : "Changes not published: the site serves the last published version until you publish again.";
     case "published":
-      return "Published: served on rgo.pt after the next export.";
+      return "Published: the site serves exactly this text.";
   }
 }

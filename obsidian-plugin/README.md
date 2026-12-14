@@ -51,20 +51,32 @@ Obsidian's own handling applies.
 
 Commands: Insert gallery, Insert logo, Wrap selection in kbd, Insert age,
 New post / fave / use / CV entry (a draft in the right folder with
-frontmatter that passes its schema), Toggle publish, Open this note on
-rgo.pt, Check site note. A note with a page on rgo.pt (a post or CV entry
+frontmatter that passes its schema), Publish this note, Unpublish this
+note, Open this note on rgo.pt, Check site note. A note with a page on rgo.pt (a post or CV entry
 with a slug, a fave, a use, a page, a CV skills line) also gets a globe
 button in its header that opens the page; for a draft its tooltip says
 the page will not show it until it is published.
 
+Publishing is explicit. A draft or a note with unpublished changes has an
+upload button in its header. Publish checks the note against its folder's
+schema (and lists the problems if it fails), sets `published` to the local
+date and time, and writes `<name>.published.json` beside the note with the
+note's full text (`src/snapshot.ts`). The site serves that text, so edits
+reach it only on the next Publish. Unpublish asks first, then deletes the
+snapshot and the property. Renaming or moving a note moves its snapshot;
+deleting a note deletes it. Only files in `site/` are touched. A note that
+still has `publish: true` and no snapshot exports until
+`scripts/vault-drafts-migrate.ts` runs.
+
 One status bar item, a dot and a short label, combines the open note's
 state on the site with Self-hosted LiveSync's (`src/status.ts`,
-`src/livesync.ts`). Green: synced, and published if it is a site note.
-Yellow: changes waiting to upload, a sync running, or a draft. Red: the
-last sync failed, the device is offline, or a published note does not pass
-its schema. The tooltip says what each part means; on a site note a click
-lists the problems. After a save that leaves a `publish: true` note
-invalid, a notice says the site will skip it. Turn off LiveSync's own
+`src/livesync.ts`). Green: synced, and Published (the snapshot equals the note) if it is a site
+note. Yellow: changes waiting to upload, a sync running, Draft (no
+snapshot) or Changes not published. Red: the last sync failed, the device
+is offline, or changes to a published note do not pass its schema (the site
+keeps the snapshot). The tooltip says what each part means; on a site note a click
+lists the problems. After a save that leaves a published note's
+changes invalid, a notice says the site keeps the last published version. Turn off LiveSync's own
 status bar and editor status in its settings so only this one shows.
 
 LiveSync has no public API, so the plugin parses its runtime

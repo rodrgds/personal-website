@@ -5,7 +5,7 @@ socials, the home page) from Markdown notes exported from an Obsidian vault
 instead of Payload. This page is the contract between three parts:
 
 - the **vault** (Obsidian, synced with LiveSync), where Rodrigo writes;
-- the **exporter** (a NAS job), which copies publishable notes into a
+- the **exporter** (a NAS job), which copies notes (their publish snapshots) into a
   snapshot directory on the VPS;
 - the **site**, which reads that snapshot on each request
   (`CONTENT_SOURCE=vault`, `CONTENT_DIR=<snapshot root>`).
@@ -45,23 +45,45 @@ but the name is free: links use the note name, URLs use `slug`.
 Note names must be unique across `posts/` and `cv/` (wikilinks resolve by
 name). File names must be unique within `assets/`.
 
-## The publish rule
+## Publishing
 
-A note is published only if **both** hold:
+Publishing is explicit. The Obsidian plugin's Publish action writes a
+snapshot of the note beside it: `site/<dir>/<name>.md` gets
+`site/<dir>/<name>.published.json`:
 
-1. it is under `site/` in one of the folders above, and
-2. its frontmatter has `publish: true` (the YAML boolean; `"true"`, `yes`
-   or a missing key are drafts).
+```json
+{
+  "version": 1,
+  "publishedAt": "2026-12-14T09:30:00.000Z",
+  "text": "<the note's full text>"
+}
+```
 
-Everything else is a draft and is never served, linked or searched. The
-site fails closed: a note whose frontmatter does not parse, or does not
-match its folder's schema, is skipped whole and logged as
-`[vault] <path>: skipped, <field>: <problem>`. It is never partly rendered.
-A wikilink to a draft or missing note renders as its text, without a link.
+The exporter reads a snapshot's `text` as the note, for as long as the note
+exists. Editing the note changes nothing on the site until the next
+Publish. A note with no snapshot is a draft: never served, linked or
+searched. Deleting the note deletes its snapshot; renaming or moving it
+moves the snapshot. Obsidian does not list `.json` files, and LiveSync syncs
+them like any other file.
 
-The exporter should copy only `site/` and may drop drafts itself; the site
-applies the rule again either way. There are no previews of drafts with the
-vault source.
+Publish also sets the note's `published` property to the local date and
+time (`YYYY-MM-DDTHH:mm`), which Bases can filter on (set: published,
+unset: draft). Unpublish deletes the snapshot and the property.
+
+A note is published only if it is under `site/` in one of the folders above
+and has a snapshot. The site fails closed: a published note whose
+frontmatter does not parse, or does not match its folder's schema, is
+skipped whole and logged as `[vault] <path>: skipped, <field>: <problem>`.
+It is never partly rendered. A wikilink to a draft or missing note renders
+as its text, without a link.
+
+Until `scripts/vault-drafts-migrate.ts` has run on a vault, notes with
+`publish: true` and no snapshot still export. The script turns each
+`publish: true` into a `published` date plus a snapshot, removes other
+`publish` values and updates the Bases dashboards; it is a dry run unless
+given `--apply`, and should run with Obsidian open.
+
+There are no previews of drafts with the vault source.
 
 ## Frontmatter
 
@@ -73,11 +95,11 @@ string, `"[[name]]"`). Unset optional properties may be left out, empty or
 
 Every published note has:
 
-| property    | type    | notes                                                    |
-| ----------- | ------- | -------------------------------------------------------- |
-| `publish`   | boolean | must be `true`                                           |
-| `slug`      | text    | the URL segment: letters, digits, `.`, `_`, `-`          |
-| `payloadId` | number  | optional; the Payload id it came from (admin edit links) |
+| property    | type   | notes                                                    |
+| ----------- | ------ | -------------------------------------------------------- |
+| `published` | text   | set by Publish (local `YYYY-MM-DDTHH:mm`); not read      |
+| `slug`      | text   | the URL segment: letters, digits, `.`, `_`, `-`          |
+| `payloadId` | number | optional; the Payload id it came from (admin edit links) |
 
 `order` (number) sorts the folders that had a drag order in Payload
 (`cv-skills`, `faves`, `uses`, `socials`): ascending, notes without one
@@ -152,8 +174,8 @@ parent's), `url`, `description`, `logo` (link), `referral` (boolean),
 
 `pages/home.md`: `title` (the name on the home page), `image` (link to
 the photo, also cut into the favicon); its body is the short bio.
-`pages/about.md`: no properties beyond `publish`; its body is the long bio
-(also `/about`). A missing or unpublished page renders empty.
+`pages/about.md`: no properties; its body is the long bio
+(also `/about`). A missing or draft page renders empty.
 
 ## Media: `site/assets/`
 

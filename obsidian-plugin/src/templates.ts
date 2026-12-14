@@ -61,7 +61,7 @@ export function newNote(
   const slug = slugify(title) || "untitled";
   const day = today.toISOString().slice(0, 10);
   const month = day.slice(0, 7);
-  const fields: string[] = ["publish: false", `slug: ${text(slug)}`];
+  const fields: string[] = [`slug: ${text(slug)}`];
   let body = "";
   switch (kind) {
     case "post":
