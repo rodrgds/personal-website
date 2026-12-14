@@ -40,9 +40,10 @@ const order = z
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}/, "a date, YYYY-MM-DD");
 const month = z.string().regex(/^\d{4}-\d{2}$/, "a month, YYYY-MM");
 
-/** What every published note has. */
+/** What every published note has. `publish` is the property notes used
+ * before publish snapshots (docs/vault-content.md); it is ignored. */
 const note = {
-  publish: z.literal(true),
+  publish: z.boolean().optional(),
   slug: z
     .string()
     .regex(/^[A-Za-z0-9][\w.-]*$/, "a slug: letters, digits and dashes"),
@@ -177,7 +178,7 @@ export const SocialSchema = z.object({
 
 /** site/pages/home.md (the bio) and site/pages/about.md. */
 export const PageSchema = z.object({
-  publish: z.literal(true),
+  publish: z.boolean().optional(),
   title: text,
   image: link.nullish(),
 });

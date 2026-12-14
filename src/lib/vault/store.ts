@@ -1,8 +1,9 @@
 // The vault snapshot: the publishable notes the NAS exports from Obsidian
 // into CONTENT_DIR (docs/vault-content.md). Read with CONTENT_SOURCE=vault.
 //
-// Only notes under site/ with `publish: true` are read; a note whose
-// frontmatter does not match its folder's schema is skipped and logged.
+// Every exported note under site/ is read: the NAS exports only what was
+// published. A note whose frontmatter does not match its folder's schema is
+// skipped and logged.
 // The snapshot is cached like the Payload loaders (cachedLoader), so
 // /api/refresh after an export shows it at once.
 
@@ -118,12 +119,9 @@ function readNote<F extends Folder>(
     warn(`${path}: frontmatter is not YAML, skipped (${String(error)})`);
     return undefined;
   }
-  // Drafts are anything without `publish: true`: not read, not logged.
-  if (
-    !(data instanceof Object) ||
-    !("publish" in data) ||
-    data.publish !== true
-  ) {
+  // The NAS exports only published notes, so every note here is one.
+  if (!(data instanceof Object)) {
+    warn(`${path}: no frontmatter, skipped`);
     return undefined;
   }
   const result = FOLDERS[folder].safeParse(data);
