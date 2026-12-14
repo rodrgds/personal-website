@@ -327,3 +327,15 @@ open in the app, not a new tab:
   the folder under `site/` (`posts`, `cv`, `faves`, `uses`).
 
 The vault name is `OBSIDIAN_VAULT` in src/config.ts.
+
+## Live preview
+
+`POST /_preview` renders a draft note for the Obsidian plugin. It exists only
+for requests carrying `X-Rgo-Preview: 1` (set by the tailnet-only listener;
+the public vhost strips it); anything else gets the normal 404. The body is
+`{"path": "site/posts/x.md", "text": "<note>", "media": "<media.json>" | null}`
+(at most 2 MiB). The note replaces the snapshot's note at that path (or is
+added), comments are stripped as the NAS does, and the note's page (`/posts/<slug>`,
+`/cv/<slug>`, `/cv`, `/faves`, `/uses`, `/`) is rendered from that overlay for
+this request only. The reply is that page with `X-Rgo-Preview-Path`, or 422
+with the frontmatter issues.

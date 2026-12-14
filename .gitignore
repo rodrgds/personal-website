@@ -36,3 +36,4 @@ pnpm-debug.log*
 
 # Throwaway Obsidian vault for checking the plugin
 /.obsidian-test/
+/.preview-fixture/
