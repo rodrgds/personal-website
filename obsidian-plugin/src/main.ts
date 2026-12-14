@@ -30,6 +30,7 @@ import { isGalleryHeader } from "./gallery";
 import { parseDeepLink, PROTOCOL_ACTION } from "./links";
 import { SyncWatch } from "./livesync";
 import { ASSETS, MEDIA_JSON, MediaIndex } from "./media";
+import { PREVIEW_VIEW, PreviewView } from "./preview-view";
 import { readingProcessor } from "./reading";
 import { embedCard, tickAges, type Vault } from "./render";
 import { openTooltip, PageFieldsSchema, sitePageUrl } from "./site";
@@ -66,6 +67,8 @@ export default class RgoSitePlugin extends Plugin {
   private readonly actions = new Map<MarkdownView, HTMLElement>();
   /** The "Publish" button of each note view that has one. */
   private readonly publishButtons = new Map<MarkdownView, HTMLElement>();
+  /** The "Live preview" button of each note view that has one. */
+  private readonly previewButtons = new Map<MarkdownView, HTMLElement>();
   /** The text each note's snapshot holds (null: no snapshot), by note path.
    * Dropped when the snapshot file changes. */
   private readonly snapshots = new Map<string, string | null>();
@@ -92,6 +95,7 @@ export default class RgoSitePlugin extends Plugin {
     await this.loadMedia();
     this.extensions.push(editorExtensions(this.host));
     this.registerEditorExtension(this.extensions);
+    this.registerView(PREVIEW_VIEW, (leaf) => new PreviewView(leaf));
     this.registerMarkdownPostProcessor(readingProcessor(this.vaultView));
     this.registerMarkdownCodeBlockProcessor("html-embed", (source, el, ctx) => {
       if (!isSiteNote(ctx.sourcePath)) {
@@ -169,6 +173,8 @@ export default class RgoSitePlugin extends Plugin {
       this.actions.clear();
       this.publishButtons.forEach((button) => button.remove());
       this.publishButtons.clear();
+      this.previewButtons.forEach((button) => button.remove());
+      this.previewButtons.clear();
     });
     this.registerObsidianProtocolHandler(
       PROTOCOL_ACTION,
@@ -455,9 +461,27 @@ export default class RgoSitePlugin extends Plugin {
         this.publishButtons.delete(view);
       }
     }
+    for (const [view, button] of this.previewButtons) {
+      if (!views.has(view)) {
+        button.remove();
+        this.previewButtons.delete(view);
+      }
+    }
     for (const view of views) {
       void this.updatePublishButton(view);
       const file = view.file;
+      const previewable =
+        !!file && isSiteNote(file.path) && !!sitePath(file.path);
+      const preview = this.previewButtons.get(view);
+      if (!previewable) {
+        preview?.remove();
+        this.previewButtons.delete(view);
+      } else if (!preview) {
+        this.previewButtons.set(
+          view,
+          view.addAction("eye", "Live preview", () => void this.openPreview()),
+        );
+      }
       // Learn whether the note is live, then draw its tooltip.
       if (file && isSiteNote(file.path) && !this.snapshots.has(file.path))
         void this.snapshotText(file.path).then(() => this.updateActions());
@@ -702,7 +726,25 @@ export default class RgoSitePlugin extends Plugin {
     return this.app.vault.create(path, note.content);
   }
 
+  /** Show the live preview pane in the right sidebar. */
+  private async openPreview(): Promise<void> {
+    const { workspace } = this.app;
+    let leaf = workspace.getLeavesOfType(PREVIEW_VIEW)[0];
+    if (!leaf) {
+      const right = workspace.getRightLeaf(false);
+      if (!right) return;
+      await right.setViewState({ type: PREVIEW_VIEW, active: true });
+      leaf = right;
+    }
+    await workspace.revealLeaf(leaf);
+  }
+
   private addCommands(): void {
+    this.addCommand({
+      id: "open-live-preview",
+      name: "Open live preview",
+      callback: () => void this.openPreview(),
+    });
     const inSite = (view: MarkdownView | null): boolean =>
       !!view?.file && isSiteNote(view.file.path);
 

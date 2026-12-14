@@ -423,3 +423,38 @@
 .rgo-status.is-problem .rgo-status-label {
   color: var(--text-error);
 }
+
+/* Live preview pane: the site's page in an iframe on white. */
+.rgo-preview {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+}
+.rgo-preview-bar {
+  display: flex;
+  gap: var(--size-4-2);
+  align-items: baseline;
+  padding: var(--size-4-1) var(--size-4-2);
+  border-bottom: 1px solid var(--background-modifier-border);
+  font-size: var(--font-ui-smaller);
+}
+.rgo-preview-path {
+  flex: none;
+}
+.rgo-preview-state {
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rgo-preview-note {
+  padding: var(--size-4-4);
+  color: var(--text-muted);
+}
+.rgo-preview-frame {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  border: 0;
+  background: #fff;
+}

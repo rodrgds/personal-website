@@ -361,3 +361,26 @@ added), comments are stripped as the NAS does, and the note's page (`/posts/<slu
 `/cv/<slug>`, `/cv`, `/faves`, `/uses`, `/`) is rendered from that overlay for
 this request only. The reply is that page with `X-Rgo-Preview-Path`, or 422
 with the frontmatter issues.
+
+The Obsidian plugin (`obsidian-plugin/src/preview.ts`, `preview-view.ts`)
+is the client. Its eye button on a site note, or the command "Open live
+preview", opens a right-sidebar pane that follows the open site note. On
+each editor change (debounced 300 ms, unsaved text included) and each
+change of `site/assets/media.json` it posts the note's path, its current
+text and the current `media.json` text to
+`http://rgo-vps.long-barometric.ts.net:4322/_preview` (tailnet only; the
+Caddy listener sets `X-Rgo-Preview`, the plugin does not). One request is
+in flight at a time, with an 8 second timeout; changes that arrive meanwhile
+collapse into one request with the latest text. The page goes into an
+`<iframe sandbox="allow-scripts allow-popups">` through `srcdoc`, without
+`allow-same-origin`, after a `<base href="https://rgo.pt/" target="_blank">`
+and a small script are added to its head. The script keeps the scroll
+position across renders and reports pictures that fail to load. The plugin
+maps such a URL (`/media/<id>`, with or without `?width=` and `?format=`)
+through `media.json` to `site/assets/<file>`, reads it from the vault and
+sends it into the page as a data URL (files over 15 MB are skipped), so
+pictures that are not on the public site yet show. Messages from the
+iframe are accepted only from its own window. The pane's header line shows
+`X-Rgo-Preview-Path` (a click opens it on rgo.pt) and "Updating…", "Can't
+reach the preview server (Tailscale)", or the 422 or 400 status. A 422 page
+(the frontmatter issues) is shown; a 400 keeps the previous render.

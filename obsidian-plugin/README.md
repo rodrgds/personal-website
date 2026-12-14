@@ -42,6 +42,24 @@ In Live Preview and Reading view, for notes under `site/`:
 - **`html-embed`** blocks are a card describing the HTML; it is never
   run. "Preview on site" opens the note's page.
 
+- **Live preview**: an eye button in a site note's header (or the command
+  "Open live preview") opens a pane in the right sidebar that shows the
+  note's page as the site would render it, following the note you are in.
+  Each change (300 ms after you stop typing, unsaved text included) and each
+  change of `site/assets/media.json` is sent to the preview server on the
+  tailnet (`POST /_preview`, `src/preview.ts`); one request runs at a time
+  and only the latest change is sent next. The previous render stays until
+  the new one arrives, with its scroll position. The header line of the
+  pane shows the page path (click to open it on rgo.pt) and the state:
+  "Updating…", "Can't reach the preview server (Tailscale)" after 8
+  seconds or a network error, or the refusal status. The page runs in an
+  iframe with `sandbox="allow-scripts allow-popups"` (never
+  `allow-same-origin`), so it cannot reach Obsidian; its links open outside
+  and its relative files load from rgo.pt. Pictures that are in
+  `site/assets/` but not on the public site yet (`/media/<id>` is looked up
+  in `media.json`) are read from the vault and sent into the page, up to 15
+  MB each.
+
 Typing `:` and part of a name (after a space or at the start of a line)
 suggests logos from `media.json` with their icons. Pasting or dropping
 pictures into a site note asks for a name first (prefilled from the file
