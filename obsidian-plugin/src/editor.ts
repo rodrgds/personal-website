@@ -30,6 +30,7 @@ import {
   type Gallery,
 } from "./gallery";
 import type { AgeTicker } from "./ages";
+import type { MediaIndex } from "./media";
 import { ageElement, logoElement, sceneElement, type Vault } from "./render";
 import { reveals } from "./reveal";
 import { galleryWidget, type GalleryHost } from "./widget";
@@ -210,15 +211,19 @@ function galleryField(host: EditorHost): Extension {
   });
 }
 
-class LogoWidget extends WidgetType {
+export class LogoWidget extends WidgetType {
+  /** The media it is drawn with: once media.json loads or changes, the
+   * logo is drawn again rather than its old DOM kept. */
+  readonly media: MediaIndex;
   constructor(
     readonly target: string,
     readonly vault: Vault,
   ) {
     super();
+    this.media = vault.media();
   }
   eq(other: LogoWidget): boolean {
-    return other.target === this.target;
+    return other.target === this.target && other.media === this.media;
   }
   toDOM(): HTMLElement {
     return logoElement(this.target, this.vault);
