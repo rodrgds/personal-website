@@ -36,7 +36,7 @@ In Live Preview and Reading view, for notes under `site/`:
 - **Inline logos** (`![[file.png|logo]]`) at text height, with the
   `contrast` tone classes and the `darkVariant` from `media.json` in
   Obsidian's dark theme.
-- **`{age}`** counts on, as on the home page.
+- **`{age}`** counts on, as on the home page, while a counter is on screen.
 - **Hover scenes**: a link titled `scene:<name>` shows the scene's name
   after it (struck through if the site does not know it).
 - **`html-embed`** blocks are a card describing the HTML; it is never
@@ -100,8 +100,10 @@ status bar and editor status in its settings so only this one shows.
 LiveSync has no public API, so the plugin parses its runtime
 (`app.plugins.plugins["obsidian-livesync"].core._services`, checked
 against 1.0.54) with a zod schema: the replication status from
-`replicator.replicationStatics` (subscribed to, and polled every 2
-seconds) and its queue counters. It cannot ask LiveSync what is left to
+`replicator.replicationStatics` (subscribed to; polled every 2 seconds
+until subscribed during the first 30, then every 15 and never while the
+window is hidden, to resubscribe after a reload and notice errors LiveSync
+records without a status change) and its queue counters. It cannot ask LiveSync what is left to
 upload, so it counts the notes changed in this session since the last sync
 started. If LiveSync is missing or its shape changes, the item shows the
 site state only.

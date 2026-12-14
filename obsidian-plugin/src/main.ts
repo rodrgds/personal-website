@@ -21,18 +21,21 @@ import {
   checkNote,
   explain,
   isSiteNote,
+  isSitePath,
   sitePath,
   type NoteCheck,
 } from "./check";
+import { windowTicker } from "./ages";
 import { saveAssets } from "./assets";
+import { Memo } from "./cache";
 import { editorExtensions, type EditorHost } from "./editor";
 import { isGalleryHeader } from "./gallery";
 import { parseDeepLink, PROTOCOL_ACTION } from "./links";
-import { SyncWatch } from "./livesync";
+import { SyncWatch, syncPollDelay } from "./livesync";
 import { ASSETS, MEDIA_JSON, MediaIndex } from "./media";
 import { PREVIEW_VIEW, PreviewView } from "./preview-view";
 import { readingProcessor } from "./reading";
-import { embedCard, tickAges, type Vault } from "./render";
+import { embedCard, type Vault } from "./render";
 import { openTooltip, PageFieldsSchema, sitePageUrl } from "./site";
 import {
   localStamp,
@@ -53,8 +56,20 @@ import {
   pickImage,
 } from "./ui";
 
+/** What drawing sees until media.json has been read. */
+const NO_MEDIA = new MediaIndex();
+
 export default class RgoSitePlugin extends Plugin {
-  private media = MediaIndex.parse(undefined);
+  /** media.json, read on first use so notes outside site/ never load it. */
+  private media: MediaIndex | undefined;
+  private mediaLoading: Promise<MediaIndex> | undefined;
+  /** `{age}` counters tick only while one is on screen. */
+  private readonly ages = windowTicker();
+  /** Each site note's check, while its file and snapshot are unchanged. */
+  private readonly checks = new Memo<NoteCheck>();
+  /** Notes in site/posts and site/cv by name, built when first needed and
+   * dropped when a file is created, deleted or renamed. */
+  private twins: Map<string, string[]> | undefined;
   private readonly extensions: Extension[] = [];
   private status: HTMLElement | undefined;
   /** The open note's check; undefined when it is not a site note. */
@@ -76,7 +91,10 @@ export default class RgoSitePlugin extends Plugin {
   private readonly told = new Map<string, string>();
 
   private readonly vaultView: Vault = {
-    media: () => this.media,
+    media: () => {
+      if (!this.media) void this.loadedMedia(true);
+      return this.media ?? NO_MEDIA;
+    },
     resource: (name) => {
       const file = this.app.vault.getFileByPath(`${ASSETS}/${name}`);
       return file ? this.app.vault.getResourcePath(file) : undefined;
@@ -85,6 +103,7 @@ export default class RgoSitePlugin extends Plugin {
 
   private readonly host: EditorHost = {
     vault: this.vaultView,
+    ages: this.ages,
     save: (files) => this.saveAssets(files),
     ask: (title, value) => askText(this.app, title, value),
     choose: (placeholder, choices) => askChoice(this.app, placeholder, choices),
@@ -92,11 +111,12 @@ export default class RgoSitePlugin extends Plugin {
   };
 
   async onload(): Promise<void> {
-    await this.loadMedia();
     this.extensions.push(editorExtensions(this.host));
     this.registerEditorExtension(this.extensions);
     this.registerView(PREVIEW_VIEW, (leaf) => new PreviewView(leaf));
-    this.registerMarkdownPostProcessor(readingProcessor(this.vaultView));
+    this.registerMarkdownPostProcessor(
+      readingProcessor(this.vaultView, this.ages),
+    );
     this.registerMarkdownCodeBlockProcessor("html-embed", (source, el, ctx) => {
       if (!isSiteNote(ctx.sourcePath)) {
         el.createEl("pre").createEl("code", { text: source });
@@ -105,11 +125,11 @@ export default class RgoSitePlugin extends Plugin {
       el.append(embedCard(source, () => this.openOnSite(ctx.sourcePath)));
     });
     this.registerEditorSuggest(new LogoSuggest(this.app, this.vaultView));
-    this.registerInterval(window.setInterval(() => tickAges(document), 80));
+    this.register(() => this.ages.dispose());
 
     this.registerEvent(
       this.app.vault.on("modify", (file) => {
-        if (file.path === MEDIA_JSON) void this.loadMedia(true);
+        if (file.path === MEDIA_JSON) this.mediaChanged();
         else if (file instanceof TFile && isSiteNote(file.path))
           this.checkLater(file);
         else this.onSnapshotChanged(file.path);
@@ -117,13 +137,16 @@ export default class RgoSitePlugin extends Plugin {
     );
     this.registerEvent(
       this.app.vault.on("create", (file) => {
-        if (file.path === MEDIA_JSON) void this.loadMedia(true);
+        this.namesChanged(file.path);
+        if (file.path === MEDIA_JSON) this.mediaChanged();
         else this.onSnapshotChanged(file.path);
       }),
     );
     this.registerEvent(
       this.app.vault.on("delete", (file) => {
         if (!(file instanceof TFile)) return;
+        this.namesChanged(file.path);
+        this.checks.delete(file.path);
         this.onSnapshotChanged(file.path);
         void this.dropSnapshot(file.path);
       }),
@@ -131,6 +154,9 @@ export default class RgoSitePlugin extends Plugin {
     this.registerEvent(
       this.app.vault.on("rename", (file, oldPath) => {
         if (!(file instanceof TFile)) return;
+        this.namesChanged(oldPath);
+        this.namesChanged(file.path);
+        this.checks.delete(oldPath);
         this.onSnapshotChanged(oldPath);
         this.onSnapshotChanged(file.path);
         void this.moveSnapshot(oldPath, file.path);
@@ -200,18 +226,53 @@ export default class RgoSitePlugin extends Plugin {
     });
     this.registerDomEvent(window, "online", () => this.drawStatus());
     this.registerDomEvent(window, "offline", () => this.drawStatus());
-    // Picks LiveSync up once it has loaded, and again if it reloads.
-    this.registerInterval(window.setInterval(() => this.sync.poll(), 2000));
-    this.register(() => this.sync.dispose());
+    // A hidden window neither ticks nor polls; it catches up when shown.
+    this.registerDomEvent(document, "visibilitychange", () => {
+      this.ages.sync();
+      if (document.visibilityState === "visible") this.sync.poll();
+    });
+    // Picks LiveSync up once it has loaded, and again if it reloads; its
+    // status changes arrive through the subscription.
+    const started = Date.now();
+    let timer = 0;
+    const schedule = (): void => {
+      timer = window.setTimeout(
+        () => {
+          if (document.visibilityState === "visible") this.sync.poll();
+          schedule();
+        },
+        syncPollDelay(this.sync.subscribedNow, Date.now() - started),
+      );
+    };
+    schedule();
+    this.register(() => {
+      window.clearTimeout(timer);
+      this.sync.dispose();
+    });
   }
 
   // ------------------------------------------------------------------------
   // Media
 
-  private async loadMedia(redraw = false): Promise<void> {
+  /** media.json, loading it on first use (and redrawing then when
+   * `redraw`, since what was drawn used no media). */
+  private loadedMedia(redraw = false): Promise<MediaIndex> {
+    if (this.media) return Promise.resolve(this.media);
+    this.mediaLoading ??= this.loadMedia(redraw);
+    return this.mediaLoading;
+  }
+
+  /** media.json changed: reread it if it was ever read. */
+  private mediaChanged(): void {
+    if (this.media || this.mediaLoading) void this.loadMedia(true);
+  }
+
+  private async loadMedia(redraw = false): Promise<MediaIndex> {
     const file = this.app.vault.getFileByPath(MEDIA_JSON);
     const text = file ? await this.app.vault.read(file) : undefined;
-    this.media = MediaIndex.parse(text);
+    const media = MediaIndex.parse(text);
+    this.media = media;
+    this.mediaLoading = undefined;
     if (redraw) {
       // New editor extensions, so open notes draw with the new media.
       this.extensions.splice(
@@ -223,18 +284,21 @@ export default class RgoSitePlugin extends Plugin {
       this.app.workspace.getLeavesOfType("markdown").forEach((leaf) => {
         if (
           leaf.view instanceof MarkdownView &&
+          leaf.view.file &&
+          isSiteNote(leaf.view.file.path) &&
           leaf.view.getMode() === "preview"
         ) {
           leaf.view.previewMode.rerender(true);
         }
       });
     }
+    return media;
   }
 
   /** Name pictures, save them into site/assets and list them in
    * media.json; their new file names. */
   async saveAssets(files: File[]): Promise<string[]> {
-    const names = await saveAssets(this.app, this.media, files);
+    const names = await saveAssets(this.app, await this.loadedMedia(), files);
     if (names.length) await this.loadMedia(true);
     return names;
   }
@@ -295,29 +359,49 @@ export default class RgoSitePlugin extends Plugin {
   // ------------------------------------------------------------------------
   // Checks
 
+  /** The note's check, reused while its file (mtime, size) and snapshot
+   * are unchanged. */
   private async check(file: TFile): Promise<NoteCheck> {
-    const result = checkNote(
-      file.path,
-      await this.app.vault.cachedRead(file),
-      (await this.snapshotText(file.path)) ?? undefined,
+    const snapshot = await this.snapshotText(file.path);
+    const { mtime, size } = file.stat;
+    const deps = [mtime, size, snapshot];
+    const text = this.checks.has(file.path, deps)
+      ? ""
+      : await this.app.vault.cachedRead(file);
+    const result = this.checks.get(file.path, deps, () =>
+      checkNote(file.path, text, snapshot ?? undefined),
     );
     // Wikilinks resolve by note name across posts and CV entries.
-    if (result.folder === "posts" || result.folder === "cv") {
-      const twins = this.app.vault
-        .getMarkdownFiles()
-        .filter(
-          (other) =>
-            other !== file &&
-            other.basename === file.basename &&
-            /^site\/(posts|cv)\//.test(other.path),
-        );
-      if (twins.length) {
-        result.issues.push(
-          `(name): ${twins[0]?.path} has the same name; links to ${file.basename} are ambiguous`,
-        );
-      }
+    if (result.folder !== "posts" && result.folder !== "cv") return result;
+    const twin = this.twinIndex()
+      .get(file.basename)
+      ?.find((path) => path !== file.path);
+    if (!twin) return result;
+    return {
+      ...result,
+      issues: [
+        ...result.issues,
+        `(name): ${twin} has the same name; links to ${file.basename} are ambiguous`,
+      ],
+    };
+  }
+
+  private twinIndex(): Map<string, string[]> {
+    if (this.twins) return this.twins;
+    const twins = new Map<string, string[]>();
+    for (const file of this.app.vault.getMarkdownFiles()) {
+      if (!/^site\/(posts|cv)\//.test(file.path)) continue;
+      const paths = twins.get(file.basename) ?? [];
+      paths.push(file.path);
+      twins.set(file.basename, paths);
     }
-    return result;
+    this.twins = twins;
+    return twins;
+  }
+
+  /** A file appeared, went or moved: forget the names under site/. */
+  private namesChanged(path: string): void {
+    if (isSitePath(path)) this.twins = undefined;
   }
 
   private readonly checkLater = (() => {
@@ -549,6 +633,7 @@ export default class RgoSitePlugin extends Plugin {
     const note = notePathOf(path);
     if (!note) return;
     this.snapshots.delete(note);
+    this.checks.delete(note);
     this.refreshLater();
   }
 
@@ -791,7 +876,9 @@ export default class RgoSitePlugin extends Plugin {
       id: "insert-logo",
       name: "Insert logo",
       editorCallback: (editor) =>
-        new LogoModal(this.app, this.vaultView, editor).open(),
+        void this.loadedMedia().then(() =>
+          new LogoModal(this.app, this.vaultView, editor).open(),
+        ),
     });
     for (const [kind, name] of [
       ["post", "New post"],

@@ -29,12 +29,14 @@ import {
   printGallery,
   type Gallery,
 } from "./gallery";
+import type { AgeTicker } from "./ages";
 import { ageElement, logoElement, sceneElement, type Vault } from "./render";
 import { reveals } from "./reveal";
 import { galleryWidget, type GalleryHost } from "./widget";
 
 export interface EditorHost {
   vault: Vault;
+  ages: AgeTicker;
   save(files: File[]): Promise<string[]>;
   ask(title: string, value: string): Promise<string | undefined>;
   choose(
@@ -133,24 +135,42 @@ class GalleryWidget extends WidgetType {
   }
 }
 
-function galleryDecorations(
-  state: EditorState,
-  host: EditorHost,
-): DecorationSet {
-  if (!isSiteNote(state)) return Decoration.none;
+/** A gallery block in the note: where it is and its Markdown. */
+interface Block {
+  from: number;
+  to: number;
+  source: string;
+  callout: boolean;
+}
+
+/** The galleries of a site note in Live Preview; none otherwise. */
+function galleryBlocks(state: EditorState): Block[] {
+  if (!isSiteNote(state)) return [];
   const doc = state.doc;
   const lines = doc.toString().split("\n");
+  return findGalleries(lines).map((block) => ({
+    from: doc.line(block.from + 1).from,
+    to: doc.line(block.to + 1).to,
+    source: lines.slice(block.from, block.to + 1).join("\n"),
+    callout: block.callout,
+  }));
+}
+
+/** Every gallery drawn, except where the cursor is. */
+function galleryDecorations(
+  state: EditorState,
+  blocks: Block[],
+  host: EditorHost,
+): DecorationSet {
+  if (!blocks.length) return Decoration.none;
   const builder = new RangeSetBuilder<Decoration>();
-  for (const block of findGalleries(lines)) {
-    const from = doc.line(block.from + 1).from;
-    const to = doc.line(block.to + 1).to;
-    if (touches(state, from, to)) continue;
-    const source = lines.slice(block.from, block.to + 1).join("\n");
+  for (const block of blocks) {
+    if (touches(state, block.from, block.to)) continue;
     builder.add(
-      from,
-      to,
+      block.from,
+      block.to,
       Decoration.replace({
-        widget: new GalleryWidget(source, block.callout, host),
+        widget: new GalleryWidget(block.source, block.callout, host),
         block: true,
       }),
     );
@@ -158,17 +178,35 @@ function galleryDecorations(
   return builder.finish();
 }
 
+interface Galleries {
+  blocks: Block[];
+  decorations: DecorationSet;
+}
+
 function galleryField(host: EditorHost): Extension {
-  return StateField.define<DecorationSet>({
-    create: (state) => galleryDecorations(state, host),
-    update: (value, tr) =>
-      tr.docChanged ||
-      tr.selection ||
-      tr.startState.field(editorLivePreviewField, false) !==
-        tr.state.field(editorLivePreviewField, false)
-        ? galleryDecorations(tr.state, host)
-        : value,
-    provide: (field) => EditorView.decorations.from(field),
+  const of = (state: EditorState, blocks: Block[]): Galleries => ({
+    blocks,
+    decorations: galleryDecorations(state, blocks, host),
+  });
+  return StateField.define<Galleries>({
+    create: (state) => of(state, galleryBlocks(state)),
+    update: (value, tr) => {
+      // The text, the file or the mode changed: find the galleries again.
+      if (
+        tr.docChanged ||
+        tr.startState.field(editorInfoField, false) !==
+          tr.state.field(editorInfoField, false) ||
+        tr.startState.field(editorLivePreviewField, false) !==
+          tr.state.field(editorLivePreviewField, false)
+      )
+        return of(tr.state, galleryBlocks(tr.state));
+      // Only the cursor moved: show or hide the Markdown of the same ones.
+      if (tr.selection && value.blocks.length)
+        return of(tr.state, value.blocks);
+      return value;
+    },
+    provide: (field) =>
+      EditorView.decorations.from(field, (value) => value.decorations),
   });
 }
 
@@ -188,11 +226,19 @@ class LogoWidget extends WidgetType {
 }
 
 class AgeWidget extends WidgetType {
+  constructor(readonly ages: AgeTicker) {
+    super();
+  }
   eq(): boolean {
     return true;
   }
   toDOM(): HTMLElement {
-    return ageElement();
+    const el = ageElement();
+    this.ages.track(el);
+    return el;
+  }
+  destroy(dom: HTMLElement): void {
+    this.ages.untrack(dom);
   }
 }
 
@@ -251,7 +297,7 @@ function inlineDecorations(view: EditorView, host: EditorHost): DecorationSet {
         builder.add(
           start,
           end,
-          Decoration.replace({ widget: new AgeWidget() }),
+          Decoration.replace({ widget: new AgeWidget(host.ages) }),
         );
       }
     }

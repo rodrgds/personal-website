@@ -191,14 +191,6 @@ export function ageElement(): HTMLElement {
   });
 }
 
-/** Every counter in the window, updated in place. */
-export function tickAges(doc: Document): void {
-  const text = liveAge();
-  doc.querySelectorAll(".rgo-age").forEach((el) => {
-    el.textContent = text;
-  });
-}
-
 /** The quiet note after a link with a hover scene. */
 export function sceneElement(name: string): HTMLElement {
   const known = isHoverScene(name);

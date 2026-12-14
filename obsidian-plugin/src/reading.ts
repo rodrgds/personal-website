@@ -1,11 +1,15 @@
 // Reading view: the same drawing as Live Preview, for site notes only.
 // Galleries are redrawn from their Markdown with the site's renderer.
 
-import type { MarkdownPostProcessorContext } from "obsidian";
+import {
+  MarkdownRenderChild,
+  type MarkdownPostProcessorContext,
+} from "obsidian";
 
 import { splitWikiLink } from "../../src/lib/vault/conventions";
 import { isSitePath } from "./check";
 import { findGalleries, parseGallery } from "./gallery";
+import type { AgeTicker } from "./ages";
 import { ageElement, logoElement, sceneElement, type Vault } from "./render";
 import { galleryWidget } from "./widget";
 
@@ -42,7 +46,26 @@ function replaceLogos(el: HTMLElement, vault: Vault): void {
   }
 }
 
-function replaceAges(el: HTMLElement): void {
+/** Keeps a section's counters ticking while the section lives. */
+class AgeChild extends MarkdownRenderChild {
+  constructor(
+    el: HTMLElement,
+    private readonly ages: AgeTicker,
+    private readonly counters: HTMLElement[],
+  ) {
+    super(el);
+  }
+  onload(): void {
+    for (const counter of this.counters) this.ages.track(counter);
+  }
+  onunload(): void {
+    for (const counter of this.counters) this.ages.untrack(counter);
+  }
+}
+
+/** Replace `{age}` in the section's text; the counters made. */
+function replaceAges(el: HTMLElement): HTMLElement[] {
+  const counters: HTMLElement[] = [];
   const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
   const found: Text[] = [];
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
@@ -58,11 +81,16 @@ function replaceAges(el: HTMLElement): void {
     const parts = node.data.split("{age}");
     const out: (string | HTMLElement)[] = [];
     parts.forEach((part, index) => {
-      if (index > 0) out.push(ageElement());
+      if (index > 0) {
+        const counter = ageElement();
+        counters.push(counter);
+        out.push(counter);
+      }
       if (part) out.push(part);
     });
     node.replaceWith(...out);
   }
+  return counters;
 }
 
 function markScenes(el: HTMLElement): void {
@@ -74,7 +102,7 @@ function markScenes(el: HTMLElement): void {
   }
 }
 
-export function readingProcessor(vault: Vault) {
+export function readingProcessor(vault: Vault, ages: AgeTicker) {
   return (el: HTMLElement, ctx: MarkdownPostProcessorContext): void => {
     if (!isSitePath(ctx.sourcePath)) return;
     // Lets styles.css size any `|logo` embed Obsidian draws after this.
@@ -90,7 +118,8 @@ export function readingProcessor(vault: Vault) {
         .join("\n")
         .includes("\\{age}")
     ) {
-      replaceAges(el);
+      const counters = replaceAges(el);
+      if (counters.length) ctx.addChild(new AgeChild(el, ages, counters));
     }
     markScenes(el);
   };

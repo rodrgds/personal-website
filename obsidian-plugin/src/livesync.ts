@@ -211,6 +211,23 @@ export function syncState(
 const DONE = new Set(["COMPLETED", "PAUSED"]);
 const RUNNING = new Set(["STARTED", "CONNECTED"]);
 
+export const SYNC_RETRY_MS = 2000;
+export const SYNC_STARTUP_MS = 30_000;
+export const SYNC_POLL_MS = 15_000;
+
+/** How long to wait before polling LiveSync again: every 2 seconds while
+ * it may still be loading, then every 15. Status changes arrive by the
+ * subscription; the poll resubscribes after LiveSync reloads and notices
+ * unresolved errors, which LiveSync records without a status change. */
+export function syncPollDelay(
+  subscribed: boolean,
+  sinceStartMs: number,
+): number {
+  return !subscribed && sinceStartMs < SYNC_STARTUP_MS
+    ? SYNC_RETRY_MS
+    : SYNC_POLL_MS;
+}
+
 /**
  * Follows LiveSync: subscribes to its replication statistics (and polls,
  * to pick LiveSync up after it loads or reloads), and counts the vault
@@ -233,6 +250,11 @@ export class SyncWatch {
     private readonly app: App,
     private readonly changed: () => void,
   ) {}
+
+  /** Whether LiveSync's status changes reach this watcher. */
+  get subscribedNow(): boolean {
+    return this.subscribed !== undefined;
+  }
 
   /** A note was changed in the vault (not by LiveSync applying remote
    * changes). */
