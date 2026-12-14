@@ -14,9 +14,11 @@ Notes outside `site/` are untouched.
 bun run plugin:build        # from the repo root
 ```
 
-Writes `obsidian-plugin/dist/main.js`, `manifest.json` and `styles.css`.
-Copy those three files to `<vault>/.obsidian/plugins/rgo-site/` and turn
-the plugin on under Community plugins. `bun run plugin:check` typechecks
+Writes `obsidian-plugin/dist/main.js`, `manifest.json` and `styles.css`,
+and `dist/snippets/rgo.css`: the site's look (`snippet/rgo.css`, with Geist
+Serif inlined) over the Minimal theme with its Flexoki colors.
+`bun run plugin:install` copies them into `~/2ndbrain/.obsidian/`
+(`plugins/rgo-site/` and `snippets/rgo.css`). `bun run plugin:check` typechecks
 and runs the unit tests (also part of the root `verify`).
 
 ## What it does

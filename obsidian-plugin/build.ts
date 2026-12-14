@@ -1,8 +1,8 @@
 // Builds the plugin into dist/: main.js (CommonJS, as Obsidian loads it),
 // manifest.json and styles.css. Obsidian provides `obsidian`, `electron`
 // and CodeMirror at runtime, so they stay out of the bundle. Also builds the
-// "rgo" theme into dist/theme/: Minimal with its Flexoki colors, then the
-// site's look (theme/theme.css), with the site's Geist Serif inlined.
+// rgo CSS snippet into dist/snippets/rgo.css: the site's look over the
+// Minimal theme (snippet/rgo.css), with the site's Geist Serif inlined.
 
 import { copyFile, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -44,8 +44,8 @@ if (!result.success) {
 await copyFile(join(root, "manifest.json"), join(out, "manifest.json"));
 await copyFile(join(root, "styles.css"), join(out, "styles.css"));
 
-const themeOut = join(out, "theme");
-await mkdir(themeOut);
+const snippets = join(out, "snippets");
+await mkdir(snippets);
 const font = await readFile(join(root, "../src/fonts/geist-serif-latin.woff2"));
 const fontFace = `@font-face {
   font-family: "Geist Serif";
@@ -54,22 +54,8 @@ const fontFace = `@font-face {
   font-display: swap;
 }
 `;
-// Minimal applies a color scheme only with the class its settings plugin
-// adds to <body>, minimal-flexoki-light or -dark. Repeating the mode class in
-// their place turns Flexoki on and keeps the rules' specificity.
-const minimal = (await readFile(join(root, "theme/minimal/theme.css"), "utf8"))
-  .replaceAll(".minimal-flexoki-light", ".theme-light")
-  .replaceAll(".minimal-flexoki-dark", ".theme-dark");
-if (minimal.includes("minimal-flexoki")) {
-  console.error("theme: Minimal's Flexoki classes changed");
-  process.exit(1);
-}
-const theme = await readFile(join(root, "theme/theme.css"), "utf8");
-await writeFile(join(themeOut, "theme.css"), fontFace + minimal + theme);
-await copyFile(
-  join(root, "theme/manifest.json"),
-  join(themeOut, "manifest.json"),
-);
+const snippet = await readFile(join(root, "snippet/rgo.css"), "utf8");
+await writeFile(join(snippets, "rgo.css"), fontFace + snippet);
 for (const output of result.outputs) {
   console.log(`${output.path} ${(output.size / 1024).toFixed(0)} KiB`);
 }

@@ -1,16 +1,16 @@
-/* rgo: the site's look (src/components/common/BaseHead.astro) on top of
-   Minimal with its Flexoki colors (theme/minimal, joined by build.ts).
-   Minimal keeps its layout and Flexoki surfaces; this layer brings the
-   site's type, orange as the one accent, and its links. build.ts prepends
-   the @font-face with Geist Serif inlined, because a theme cannot load files
-   next to it. */
+/* rgo: the site's look (src/components/common/BaseHead.astro) as a CSS
+   snippet over the Minimal theme, with Flexoki chosen for light and dark
+   in Minimal Theme Settings. Minimal keeps its layout and Flexoki
+   surfaces; this layer brings the site's type, orange as the one accent,
+   and its links. build.ts prepends the @font-face with Geist Serif
+   inlined, because a snippet cannot load files next to it. Line height
+   (1.65) and width (44rem) are set in Minimal Theme Settings, which writes
+   them on <body> where a snippet cannot override them. */
 
 body {
   --font-text-theme: "Geist Serif", Georgia, serif;
   /* Minimal sets the editor's font apart from reading view's. */
   --font-editor-theme: "Geist Serif", Georgia, serif;
-  --line-height: 1.65;
-  --line-width: 44rem;
 
   --h1-size: 2em;
   --h2-size: 1.35em;
@@ -43,7 +43,8 @@ body {
 }
 
 /* The site's orange in place of Flexoki's cyan. The doubled class matches
-   the specificity of Minimal's scheme rules, which build.ts writes so. */
+   the specificity of Minimal's scheme rules (.theme-light.minimal-flexoki-
+   light); snippets load after the theme, so these win. */
 .theme-light.theme-light {
   --accent-h: 22;
   --accent-s: 80%;

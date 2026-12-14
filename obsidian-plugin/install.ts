@@ -1,7 +1,7 @@
-// Copies the built plugin and theme into a vault: OBSIDIAN_VAULT, or
-// ~/2ndbrain. Self-hosted LiveSync carries both folders to every other
-// device (hidden-file sync, limited to these paths), so this runs on one
-// machine only. Run `bun run build` first.
+// Copies the built plugin and the rgo CSS snippet into a vault:
+// OBSIDIAN_VAULT, or ~/2ndbrain. Self-hosted LiveSync carries both to every
+// other device (hidden-file sync, limited to these paths), so this runs on
+// one machine only. Run `bun run build` first.
 
 import { cp, mkdir, readdir, rm } from "node:fs/promises";
 import { homedir } from "node:os";
@@ -21,11 +21,6 @@ const targets = [
     to: join(config, "plugins", "rgo-site"),
     files: ["main.js", "manifest.json", "styles.css"],
   },
-  {
-    from: join(dist, "theme"),
-    to: join(config, "themes", "rgo"),
-    files: ["theme.css", "manifest.json"],
-  },
 ];
 for (const { from, to, files } of targets) {
   await rm(to, { recursive: true, force: true });
@@ -33,3 +28,12 @@ for (const { from, to, files } of targets) {
   for (const file of files) await cp(join(from, file), join(to, file));
   console.log(`installed ${to}`);
 }
+// The snippet folder holds other snippets too: replace only this file.
+await mkdir(join(config, "snippets"), { recursive: true });
+await cp(
+  join(dist, "snippets", "rgo.css"),
+  join(config, "snippets", "rgo.css"),
+);
+console.log(`installed ${join(config, "snippets", "rgo.css")}`);
+// The rgo theme this snippet replaced.
+await rm(join(config, "themes", "rgo"), { recursive: true, force: true });

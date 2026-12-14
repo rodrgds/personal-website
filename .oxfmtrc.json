@@ -7,7 +7,6 @@
     "lexicons/",
     "src/lexicons/",
     "src/data/white-logos.ts",
-    "obsidian-plugin/theme/minimal/",
     "dist",
     ".astro",
     ".output",
