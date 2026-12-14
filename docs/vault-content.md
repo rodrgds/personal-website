@@ -31,6 +31,7 @@ are in `src/lib/vault/schemas.ts`.
     socials/<name>.md       one note per social account
     pages/home.md           the home page: title, photo, short bio
     pages/about.md          the long bio under "read more"
+    pages/edu.canvas        the /edu map (JSON Canvas)
     assets/<file>           every picture, logo and cover
     assets/media.json       metadata for every file in assets/
     bases/<name>.base       the Bases dashboards (CV, Faves, Posts, Uses,
@@ -176,6 +177,16 @@ parent's), `url`, `description`, `logo` (link), `referral` (boolean),
 the photo, also cut into the favicon); its body is the short bio.
 `pages/about.md`: no properties; its body is the long bio
 (also `/about`). A missing or draft page renders empty.
+
+`pages/edu.canvas` is the map at `/edu`, a JSON Canvas made in Obsidian.
+It has no publish snapshot: the exporter publishes every `.canvas` under
+`site/` (outside `assets/`) as it is, with comments removed from its text
+cards, so edits go live with the next export. Text cards use the Markdown
+Obsidian shows (paragraphs, single line breaks, headings, nested lists,
+quotes, callouts, `==highlight==`, links) and are drawn with Obsidian's
+canvas typography, so they wrap as they do in the vault. Without it in the
+snapshot, or if it does not parse, `/edu` serves the copy bundled with the
+site (`src/edu/main.canvas`).
 
 ## Media: `site/assets/`
 

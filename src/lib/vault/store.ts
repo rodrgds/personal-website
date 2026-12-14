@@ -33,7 +33,7 @@ import {
   type UseData,
 } from "./schemas";
 
-function readEnv(name: string): string | undefined {
+export function readEnv(name: string): string | undefined {
   const fromProcess = process.env[name];
   if (fromProcess !== undefined) return fromProcess;
   // SAFETY: Astro types import.meta.env with known keys only; these are
