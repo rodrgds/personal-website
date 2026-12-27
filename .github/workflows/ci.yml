@@ -16,6 +16,11 @@ concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+# Use the same cached Linux Devenv 2.4.0 in both jobs. The rolling channel
+# can require a source build of Nix before the project shell even starts.
+env:
+  DEVENV_PACKAGE: github:NixOS/nixpkgs/1c89083e451e891152365b799595cf7790a43325#devenv
+
 jobs:
   changes:
     name: Detect Changes
@@ -80,7 +85,7 @@ jobs:
 
       - name: Install devenv
         shell: bash
-        run: nix profile add nixpkgs#devenv
+        run: nix profile add "$DEVENV_PACKAGE"
 
       - name: Warm devenv shell
         shell: bash
@@ -119,7 +124,7 @@ jobs:
 
       - name: Install devenv
         shell: bash
-        run: nix profile add nixpkgs#devenv
+        run: nix profile add "$DEVENV_PACKAGE"
 
       - name: Set up Bun cache
         if: needs.changes.outputs.app == 'true' || needs.changes.outputs.ci == 'true'
