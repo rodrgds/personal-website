@@ -46,7 +46,38 @@ export default [
     [
       "Imagina que três computadores usam a mesma frequência de rádio. Chamamos estação a cada participante. Se falarem ao mesmo tempo, os sinais podem sobrepor-se e impedir a receção. É uma colisão. Podemos atribuir turnos fixos, no acesso por divisão no tempo, TDMA, ou uma faixa de frequências a cada estação, na divisão em frequência, FDMA. Lê a primeira linha da esquerda para a direita. Mesmo com uma fila cheia, A só aproveita um terço do canal.",
       "As regras de controlo de acesso ao meio, ou MAC, também podem deixar as estações competir pelo canal inteiro. Agora A consegue ocupar tudo enquanto estiver sozinha. Falta resolver o que acontece quando B acorda.",
-      "Há ainda quem organize a vez de falar. Em polling, um coordenador pergunta a cada estação se tem dados. Noutro esquema circula uma autorização, o testemunho. Mesmo em silêncio, gastamos tempo a passar a vez.",
+      "Também podes organizar turnos. Em polling, um coordenador pergunta a cada estação se tem dados. Outra opção é fazer circular uma autorização, o testemunho. Mesmo sem dados, passar a vez gasta tempo.",
+    ],
+  ),
+  q(
+    "Quanto demora uma volta?",
+    [
+      row(
+        "Anel de 16 estações a 100 Mbit/s. Passar o testemunho demora 5 µs e enviar uma trama demora 20 µs. Qual é o débito de A sozinha e com todas a enviar?",
+      ),
+      row(
+        "A envia 2 000 bits por volta. O testemunho demora 16 × 5 = 80 µs.",
+        1,
+      ),
+      table(
+        [
+          ["Quem envia", "Tempo por volta", "Débito de A"],
+          ["Só A", "80 + 20 = 100 µs", "20 Mbit/s"],
+          ["Todas", "80 + 16 × 20 = 400 µs", "5 Mbit/s"],
+        ],
+        [1, 1, 2],
+      ),
+      eq("Eficiência máxima = 20 / (5 + 20) = 80 %", 2),
+      row(
+        "Com 60 % de utilização · 80 µs / 0,4 = 200 µs → 10 Mbit/s para A",
+        3,
+      ),
+    ],
+    [
+      "Agora as estações estão ligadas em anel. Sempre que recebe o testemunho, A envia uma trama e passa a vez à estação seguinte. Até voltar a transmitir, tem de esperar que o testemunho dê uma volta. O que muda quando as outras quinze também têm dados?",
+      "Em vinte microssegundos a cem megabits por segundo, A envia dois mil bits. Mesmo sem mais ninguém a enviar, o testemunho demora oitenta microssegundos a circular. Soma os vinte da transmissão. São dois mil bits a cada cem microssegundos, ou vinte megabits por segundo.",
+      "Com todas a enviar, a volta demora quatrocentos microssegundos. Divide os dois mil bits de A por esse tempo. Dá cinco megabits por segundo. Cada estação acrescenta vinte microssegundos de dados e cinco de passagem. A eficiência máxima mantém-se em oitenta por cento. Para garantir um vírgula seis megabits por segundo a cada uma, cabem oitenta a dividir por um vírgula seis, cinquenta estações.",
+      "Volta às dezasseis estações. Se medires sessenta megabits por segundo de dados no anel, sobram quarenta por cento do tempo para passar o testemunho. Esses quarenta por cento são os oitenta microssegundos. A volta demora em média duzentos. A continua a enviar dois mil bits por volta, por isso consegue dez megabits por segundo.",
     ],
   ),
   s(
@@ -80,13 +111,13 @@ export default [
     [
       "No ALOHA puro, uma estação envia a trama assim que esta fica pronta. Vamos desprezar a propagação e supor que qualquer sobreposição estraga as duas tramas. Fixa a transmissão de A entre zero e T. Quanto tempo antes de A pode B começar e ainda causar problemas?",
       "Se B arrancar um bocadinho depois de menos T, a cauda da sua trama apanha o início de A. Também pode começar mesmo antes de A acabar. São duas possibilidades alternativas. B nem sequer pergunta se A já está a transmitir.",
-      "Repara no que medi. São instantes possíveis de início de B, entre menos T e mais T, excluindo os extremos. A janela vulnerável dura duas vezes a trama. Se a entrega falhar, uma espera aleatória antes de repetir ajuda a separar os emissores.",
+      "Repara no que medi. São instantes possíveis de início de B, entre menos T e mais T, excluindo os extremos. A janela vulnerável dura duas vezes a trama. No modelo da cadeira, se não chegar a confirmação, o ACK, a estação espera um tempo aleatório antes de repetir.",
     ],
   ),
   q(
     "Quem transmite sem colisão?",
     [
-      row("ALOHA segmentado · uma trama ocupa 4 ms."),
+      row("ALOHA segmentado · 4 ms por trama · sem repetições"),
       row("Tramas prontas em A, B e C a 1, 3 e 5 ms. Quem ganha?"),
       fig(
         342,
@@ -253,7 +284,7 @@ export default [
     [
       "Se consegues ouvir o canal, podes evitar algumas colisões. É a ideia do acesso múltiplo com deteção de portadora, CSMA. Ouvir a portadora significa perceber que há sinal no meio, mesmo sem descodificar os dados. No instante zero A encontra silêncio e começa a transmitir.",
       "Três microssegundos depois, o primeiro bit percorreu apenas três quintos do caminho. B tem agora uma trama pronta. Que decisão toma se só tiver a informação que consegue medir na sua ponta do cabo?",
-      "Também encontra silêncio e começa a transmitir. Quando o primeiro bit de A chega a B, o sinal de B já viaja em sentido contrário. Ambos cumpriram a regra. A propagação explica como uma escuta perfeita no local pode dar origem a uma colisão.",
+      "Também encontra silêncio e começa a transmitir. Quando o primeiro bit de A chega a B, o sinal de B já viaja em sentido contrário. Para que a escuta ajude, a propagação deve ser muito mais curta do que a transmissão da trama. No CSMA simples dos exercícios, tal como no ALOHA, é a falta de ACK que leva a repetir.",
     ],
   ),
   s(
@@ -282,7 +313,7 @@ export default [
     "Quem ganha a primeira tentativa?",
     [
       row("CSMA p-persistente · duas estações à espera"),
-      row("O canal fica livre. Cada uma tenta com p = 0,4."),
+      row("Canal livre. Com p = 0,4, qual a probabilidade de só uma enviar?"),
       table(
         [
           ["Resultado", "Probabilidade"],
@@ -340,19 +371,19 @@ export default [
           txt(830, 393, "A interrompe", "red"),
         ),
       ),
-      eq("Duração da trama &gt; 2τ", 2),
+      eq("Duração da trama · T &gt; 2τ", 2),
     ],
     [
-      "Na deteção de colisões, CD, a estação continua a escutar enquanto transmite. Se detetar uma colisão, interrompe a trama e sinaliza a colisão. Lê o desenho de cima para baixo. A letra grega tau representa o maior tempo de propagação num sentido. É quanto demora o primeiro bit a ir de A até B.",
+      "Voltamos ao CSMA. Com deteção de colisões, CD, a estação continua a escutar enquanto transmite. Se detetar uma colisão, interrompe a trama e sinaliza a colisão. Lê o desenho de cima para baixo. A letra grega tau representa o maior tempo de propagação num sentido. É quanto demora o primeiro bit a ir de A até B.",
       "Escolhe o pior instante possível para B começar. Mesmo antes de esse bit chegar, B ainda ouve silêncio. O sinal de B acaba de sair quando B percebe a colisão. Quanto tempo até A se aperceber?",
-      "Quase mais um tau. A tem de continuar a transmitir perto de dois tau depois de começar. Se já tivesse terminado, podia tomar a ausência de colisão por sucesso. A Ethernet partilhada dispensa uma confirmação por trama, mas isso não garante entrega sem erros. Usaremos a desigualdade estrita da cadeira.",
+      "Quase mais um tau. A tem de continuar a transmitir perto de dois tau depois de começar. Se já tivesse terminado, podia tomar a ausência de colisão por sucesso. É assim que a Ethernet clássica, uma rede por cabo partilhado, dispensa o ACK sem garantir a entrega. Usaremos a desigualdade estrita da cadeira.",
     ],
   ),
   q(
     "Qual é o tamanho mínimo?",
     [
-      row("Cabo de 1,2 km · propagação a 2 × 10⁸ m/s"),
-      row("Débito de 10 Mbit/s. Só conta o atraso do cabo."),
+      row("CSMA/CD · cabo de 1,2 km · sinal a 2 × 10⁸ m/s"),
+      row("10 Mbit/s. Quantos bytes inteiros garantem T &gt; 2τ?"),
       eq("τ = 1 200 / (2 × 10⁸) s = 6 µs", 1),
       eq("2τ = 12 µs → 10⁷ × 12 × 10⁻⁶ = 120 bit", 2),
       eq("L &gt; 120 bit → 16 bytes", 3),
@@ -369,7 +400,7 @@ export default [
     "Quanto cabo cabe numa trama?",
     [
       row("512 bit a 10 Mbit/s · sinal a 2 × 10⁸ m/s"),
-      row("Os repetidores gastam 3,6 µs em cada sentido."),
+      row("Repetidores · 3,6 µs por sentido. Com T &gt; 2τ, cabem 4,4 km?"),
       eq("512 / 10⁷ s = 51,2 µs", 1),
       eq("τ &lt; 25,6 µs → propagação &lt; 22 µs", 2),
       eq("d &lt; 22 × 10⁻⁶ × 2 × 10⁸ = 4 400 m", 3),
@@ -588,7 +619,7 @@ export default [
     "Quanto resta no contador?",
     [
       row(
-        "Wi-Fi · aos 0 µs o meio fica livre e B tem 6 slots por contar. DIFS = 30 µs e cada slot dura 10 µs. Duas outras transmissões, já com ACK, ocupam os intervalos indicados.",
+        "Wi-Fi · DIFS = 30 µs · slot de 10 µs. Aos 0 µs o meio fica livre.<br>Faltam 6 slots a B. Os períodos ocupados incluem os ACK.",
       ),
       fig(
         173,

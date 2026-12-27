@@ -121,7 +121,7 @@ export default [
     [
       "Imagina que, a meio de um email, escreves uma linha inteira com um único ponto. No modo DATA do SMTP essa linha está reservada. Tenta inventar uma regra que permita mandar o ponto sem o servidor pensar que a mensagem acabou. Já resolvemos um problema parecido nas tramas.",
       "Se a linha dos dados começar por um ponto, o emissor põe outro antes dele. Nesta linha vão dois pontos. O recetor retira o primeiro e recupera o ponto que queríamos enviar. É mais um exemplo de transparência, tal como o byte de escape do laboratório.",
-      "Depois de «Até já», enviamos uma linha que contém apenas um ponto. Essa sim termina a mensagem. Não foi preciso fechar a ligação TCP. Uma ligação pode servir para enviar outra mensagem. E a fronteira entre segmentos TCP não nos diz onde o texto terminou.",
+      "Cada linha acaba com dois caracteres de controlo, o retorno do carro e a mudança de linha. É isso que significa CRLF. Depois de «Até já», segue CRLF, ponto, CRLF. Essa linha com um só ponto termina a mensagem. Não foi preciso fechar a ligação TCP. Uma ligação pode servir para enviar outra mensagem. E a fronteira entre segmentos TCP não nos diz onde o texto terminou.",
     ],
   ),
   q(
@@ -150,7 +150,7 @@ export default [
   ),
   escolha(
     "Quem recebe o correio?",
-    "O servidor de envio quer contactar o servidor de correio de exemplo.pt por IPv4. Já conhece o registo A de exemplo.pt. O único MX aponta para mail.exemplo.pt, cujo IP ainda desconhece. Que consulta e protocolo usa a seguir?",
+    "Para enviar correio por IPv4, já sabes o IP de exemplo.pt. O único MX aponta para mail.exemplo.pt, cujo IP desconheces. Que consulta e protocolo usas a seguir?",
     [
       "A de exemplo.pt · SMTP",
       "A de mail.exemplo.pt · SMTP",
@@ -229,7 +229,7 @@ export default [
     [
       "A ligação de dados está aberta. O comando RETR pede o ficheiro indicado. Vemos o código cento e cinquenta na ligação de controlo. Se estivesses a ler uma captura filtrada pela porta vinte e um, esperavas encontrar os doze mil bytes logo a seguir?",
       "Os bytes passam na outra ligação. É essa que deves procurar pelo par de endereços e portas que acabaste de reconstruir. A ligação de dados pode fechar quando termina o envio desse ficheiro. A ligação de controlo ainda está disponível.",
-      "É no controlo que aparece o duzentos e vinte e seis a confirmar a conclusão. Uma resposta de controlo pode vir dividida por vários segmentos. Lê o fluxo TCP reconstituído. Se tens outro ficheiro para ir buscar na mesma sessão passiva, negoceias uma nova ligação de dados.",
+      "É no controlo que aparece o duzentos e vinte e seis a confirmar a conclusão. Uma resposta de controlo pode vir dividida por vários segmentos. Lê o fluxo TCP reconstituído. Para ir buscar um segundo ficheiro na mesma sessão, negoceias outra ligação de dados. Ao todo abriste três ligações TCP, uma de controlo e duas de dados.",
     ],
   ),
   escolha(

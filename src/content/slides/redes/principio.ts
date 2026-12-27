@@ -121,7 +121,7 @@ export default [
     [
       "Comecemos pela unidade mais pequena. Quero avisar a Inês se já cheguei a casa. Combinamos que zero significa ainda não e um significa sim. Uma escolha entre estes dois valores é um bit. Sozinho, o um não quer dizer «cheguei». Preciso de combinar o significado com quem o vai receber.",
       "Acrescenta uma segunda escolha, por exemplo, se trouxe as chaves. A seguir a zero posso ter zero ou um. A seguir a um posso ter zero ou um outra vez. Percorre as quatro pontas da árvore. Repara que zero um e um zero contam como respostas diferentes. A ordem importa.",
-      "Se acrescentasse uma terceira pergunta de sim ou não, duplicava o número de respostas possíveis. Ficava com dois vezes dois vezes dois, ou dois elevado a três. Daqui sai a regra que vamos usar imensas vezes. Com n bits há dois elevado a n padrões diferentes.",
+      "Se acrescentasse uma terceira pergunta de sim ou não, duplicava o número de respostas possíveis. Passava de quatro a oito, ou seja, dois elevado a três. Daqui sai a regra que vamos usar imensas vezes. Com n bits há dois elevado a n padrões diferentes.",
     ],
   ),
   s(
@@ -380,22 +380,22 @@ export default [
       table(
         [
           ["Camada", "Pergunta a que responde"],
-          ["Aplicação", "O que significa a mensagem?"],
-          ["Transporte", "A que programa a entrego?"],
-          ["Rede", "Como chego à máquina de destino?"],
-          ["Ligação de dados", "Como chego ao vizinho?"],
-          ["Física", "Como represento um bit no meio?"],
+          ["Aplicação (L5)", "O que significa a mensagem?"],
+          ["Transporte (L4)", "A que programa a entrego?"],
+          ["Rede (L3)", "Como chego à máquina de destino?"],
+          ["Ligação de dados (L2)", "Como chego ao vizinho?"],
+          ["Física (L1)", "Como represento um bit no meio?"],
         ],
         [0, 0, 1, 2, 3, 4],
       ),
       row("Cada camada usa o serviço da que está por baixo.", 4),
     ],
     [
-      "Se cada aplicação tivesse de perceber como emitir luz numa fibra, era muito difícil escrever um programa de mensagens. Dividimos o trabalho em camadas. Começo por cima. Na aplicação combinamos, por exemplo, que determinada mensagem pede o envio de uma fotografia. O programa sabe interpretar esse pedido.",
+      "Para escrever uma aplicação de mensagens, não precisas de saber emitir luz numa fibra. Dividimos o trabalho em cinco camadas, numeradas de baixo para cima. A letra L vem de layer, camada em inglês. Começamos no topo. Na aplicação combinamos, por exemplo, que determinada mensagem pede o envio de uma fotografia.",
       "Mas posso ter a conversa aberta e estar a ouvir música ao mesmo tempo. O transporte trata de entregar os dados ao processo certo. Um processo é um programa em execução. Há ainda serviços de transporte que recuperam dados perdidos e repõem a ordem.",
-      "A rede trata de levar o pacote através de várias ligações até à máquina de destino. Na Internet o protocolo desta camada chama-se IP, de Internet Protocol. É aqui que os routers tomam decisões.",
+      "A rede trata de levar o pacote através de várias ligações até à máquina de destino. Na Internet o protocolo desta camada chama-se IP, de Internet Protocol. É aqui que os routers tomam decisões. O IP trata cada pacote em separado, sem abrir uma ligação. Não garante que todos cheguem, nem que cheguem por ordem.",
       "Para isso preciso de avançar um salto de cada vez. A camada de ligação de dados trata da entrega entre vizinhos, por exemplo entre o telemóvel e o equipamento que dá acesso à rede sem fios.",
-      "Por baixo de tudo está a física. Transforma a sequência de bits em variações de luz, de tensão ou de uma onda de rádio. Lê agora de baixo para cima. Cada camada esconde parte do trabalho e oferece um serviço à de cima. É por esta ordem que vamos construir o resto do curso.",
+      "Na base está a física, o nível um. Transforma a sequência de bits em variações de luz, de tensão ou de uma onda de rádio. Lê agora de baixo para cima. Cada camada esconde parte do trabalho e oferece um serviço à de cima. É por esta ordem que vamos construir o resto do curso.",
     ],
   ),
   s(

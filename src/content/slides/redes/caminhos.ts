@@ -210,7 +210,7 @@ export default [
         txt(1095, 302, "4"),
         txt(834, 182, "1"),
       ),
-      row("Escolhe a rota de custo mínimo e o seu débito. Custo = 1/C."),
+      row("De A a B, minimiza a soma de 1/C. Que débito dá em Mbit/s?"),
       row("Via R1 dá 0,20 + 0,50 = 0,70. Via R2 dá 1 + 0,25 = 1,25.", 1),
       eq("Via R1 · mín(5, 2) = 2 Mbit/s", 2),
     ],
@@ -278,7 +278,7 @@ export default [
   ),
   escolha(
     "Que caminho usa o TCP?",
-    "A rota minimiza a soma de 1/C. Via X há 6 e 6 Mbit/s. Via Y há 20 e 4 Mbit/s. O RTT é 40 ms nas duas rotas. Com janela útil de 10 000 B e sem perdas, qual é a rota e o débito máximo do TCP?",
+    "Capacidades em Mbit/s · X tem 6 e 6, Y tem 20 e 4.<br>Minimiza a soma de 1/C. Com RTT de 40 ms, janela útil de 10 000 B e sem perdas, qual é a rota e o débito máximo do TCP?",
     [
       "Via Y · 2 Mbit/s",
       "Via X · 6 Mbit/s",
@@ -611,7 +611,7 @@ export default [
         node(1354, 171, "D"),
       ),
       row("Via X · mín(4 + Δ, 10). Via Y · mín(9, 9 + Δ).", 1),
-      eq("4 + Δ < 9 · aumento máximo de 4", 2),
+      eq("4 + Δ &lt; 9 · aumento máximo de 4", 2),
     ],
     [
       "O delta, este pequeno triângulo, representa o aumento do custo da ligação de X a D. Pode ser zero ou um inteiro positivo. A pergunta pede o aumento, e queremos que só X ganhe. Testa também percursos que mudam de ramo a meio.",

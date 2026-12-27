@@ -223,7 +223,7 @@ export default [
       row("Dados em hexadecimal 41 7E 7D 42", 2),
     ],
     [
-      "No primeiro laboratório a unidade é o octeto inteiro. Reservamos sete D como aviso. O aviso diz ao recetor que o próximo octeto foi transformado e tem de passar por XOR com vinte em hexadecimal.",
+      "No byte stuffing mais simples, o escape avisa que o octeto seguinte é literal. Uma bandeira nos dados passa a ESC FLAG e um escape a ESC ESC. O laboratório usa uma variante. Reservamos sete D como aviso. O aviso diz ao recetor que o próximo octeto foi transformado e tem de passar por XOR com vinte em hexadecimal.",
       "Para enviar sete E no interior escrevemos sete D seguido de cinco E. Mas agora também precisamos de proteger um sete D que faça parte dos dados. Escrevemos sete D seguido de cinco D. Percorre os originais uma única vez. Não voltes a transformar os avisos que acabaste de criar.",
       "Olha para este exemplo simplificado, só com dados e bandeiras. Quatro octetos de dados, duas inserções e duas bandeiras dão oito octetos no fio. As duas bandeiras ficam de fora da transformação.",
     ],
@@ -469,7 +469,7 @@ export default [
     [
       "BER vem de bit error ratio e FER de frame error ratio. Num modelo em que todos os bits têm a mesma probabilidade de erro, usamos p para essa probabilidade. A pergunta agora é outra. Qual é a probabilidade de pelo menos um erro numa trama de n bits?",
       "É mais fácil calcular o contrário. Se um bit falha com probabilidade p, acerta com probabilidade um menos p. Para que todos acertem, com erros independentes, multiplicamos as probabilidades. Na figura há quatro fatores iguais. Com n bits elevamos a n.",
-      "Ou a trama está toda certa ou contém algum erro. As duas probabilidades somam um. Tira a primeira a um para obter a FER. Uma trama com dez bits errados conta aqui uma única vez, mesmo que a verificação falhe em detetá-los.",
+      "Ou a trama está toda certa ou contém algum erro. As duas probabilidades somam um. Tira a primeira a um para obter a FER. Uma trama com dez bits errados conta uma única vez. E se a trama for dez vezes maior? Para chegar intacta, todos os dez blocos têm de chegar intactos. Eleva a probabilidade de sucesso de um bloco à décima potência e subtrai o resultado a um.",
     ],
   ),
   q(
@@ -485,7 +485,7 @@ export default [
     [
       "É só um bit errado em dez mil, em média. Será que quase todas as tramas chegam intactas? Faz uma estimativa e depois calcula a percentagem. Há duas armadilhas aqui, uma de unidades e outra sobre o que estás a contar.",
       "A probabilidade é por bit. Converte os quatrocentos bytes em três mil e duzentos bits. Dez elevado a menos quatro é uma décima de milésima, logo cada bit acerta com probabilidade zero vírgula nove nove nove nove.",
-      "Eleva essa probabilidade a três mil e duzentos. Cerca de setenta e dois vírgula sessenta e um por cento passam intactas. O resto dá uma FER de vinte e sete vírgula trinta e nove por cento.",
+      "Eleva essa probabilidade a três mil e duzentos. Cerca de setenta e dois vírgula sessenta e um por cento passam intactas. O resto dá uma FER de vinte e sete vírgula trinta e nove por cento. Se te derem a FER e pedirem a BER, faz o caminho inverso. Calcula um menos a FER, eleva a um sobre três mil e duzentos e subtrai o resultado a um.",
       "Multiplicar o comprimento pela BER dá o número médio de erros. Como uma trama pode acumular vários, trinta e dois por cento seria uma estimativa demasiado alta.",
     ],
   ),
@@ -583,7 +583,7 @@ export default [
     [
       "Vamos gastar três bits para representar um só. Para enviar zero repetimos zero três vezes, para enviar um fazemos o mesmo com um. Cada sequência permitida chama-se palavra do código. Recebeste zero um zero. Sabes que houve erro. Se no máximo um bit mudou, consegues descobrir o original?",
       "Conta as posições em que duas palavras diferem. É a distância de Hamming. A recebida está a uma troca de zero zero zero e a duas de um um um. Com a nossa hipótese só a primeira serve. Entre as duas válidas a distância é três.",
-      "Em geral, d é a menor distância entre duas palavras válidas distintas. Com menos de d trocas detetas o erro se testares validade. Para corrigir sem ambiguidade tens de ficar mais perto da original. Aqui corriges uma troca. Com duas, a regra da mais próxima pode escolher mal.",
+      "Em geral, d é a menor distância entre duas palavras válidas distintas. Com menos de d trocas detetas o erro se testares validade. Para corrigir sem ambiguidade tens de ficar mais perto da original. Aqui corriges uma troca. Com duas, a regra da mais próxima pode escolher mal. Corrigir no recetor sem pedir uma nova cópia chama-se FEC, de forward error correction.",
     ],
   ),
   q(
@@ -728,7 +728,7 @@ export default [
     [
       "No recetor não abras outro espaço de três zeros. Divide diretamente o que chegou, incluindo a verificação. Usamos a versão simples do CRC que acabámos de construir. Se recebermos a palavra que enviámos, o resto é zero e deixamos passar.",
       "Agora imagina que só muda o último bit. As mesmas operações de cima deixam um na última posição. Este resto diferente de zero prova que houve erro. Não nos diz, em geral, que bits devemos corrigir.",
-      "Experimenta inverter as posições onde o próprio gerador tem uns, alinhado à direita. Como o gerador se divide por ele mesmo com resto zero, este padrão passa despercebido. O mesmo vale para qualquer múltiplo do gerador nesta aritmética. Resto zero significa que o teste passou. Ainda pode haver erros.",
+      "Experimenta inverter as posições onde o próprio gerador tem uns, alinhado à direita. Como o gerador se divide por ele mesmo com resto zero, este padrão passa despercebido. O mesmo vale para qualquer múltiplo do gerador nesta aritmética. O CRC muda o que detetamos. Mantendo o comprimento e a BER, a probabilidade de a trama se estragar é a mesma.",
     ],
   ),
   q(

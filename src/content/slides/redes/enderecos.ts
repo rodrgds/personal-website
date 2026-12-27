@@ -85,7 +85,7 @@ export default [
     ],
     [
       "Na primeira maneira, os routers combinam um caminho antes de a conversa começar. Fica uma linha guardada em cada router do caminho. É um circuito virtual, ou VC, de virtual circuit. Várias conversas podem partilhar o mesmo fio. Cada pacote traz um número curto que identifica o circuito naquela ligação. A chave da consulta é o par formado pela entrada e por esse número. Consegues dizer por onde sai o pacote e com que número?",
-      "Só a segunda linha coincide exatamente nos dois campos. R manda o pacote pela saída um e escreve dezoito no lugar do sete. O sete da primeira linha pertence a outra ligação. Quando o circuito termina, os routers podem apagar as entradas e libertar eventuais recursos reservados.",
+      "Só a segunda linha coincide nos dois campos. R usa a saída um e troca o sete por dezoito. Um exemplo de serviço com circuitos virtuais é o Frame Relay. Podes contratar um débito médio de quinhentos e doze quilobits por segundo e aproveitar o acesso de um vírgula noventa e dois megabits por segundo em rajadas. Se houver congestionamento, a rede pode descartar o excesso.",
     ],
   ),
   s(
@@ -113,7 +113,7 @@ export default [
       row("Se a tabela mudar, o próximo pode seguir por Y.", 1),
     ],
     [
-      "A Internet usa a segunda maneira. O protocolo da camada de rede chama-se IP, de Internet Protocol. Podes enviar o primeiro pacote sem estabelecer um circuito na rede. Esse pacote, a que chamamos datagrama, leva o endereço do destino. R consulta a sua tabela para esse destino e envia o datagrama a X. A mesma entrada pode servir para dados de muitos remetentes.",
+      "A Internet usa a segunda maneira. O IP oferece um serviço sem ligação. Podes enviar o primeiro pacote sem estabelecer um circuito, mesmo que a camada de cima estabeleça uma ligação entre os dois terminais. Esse pacote, a que chamamos datagrama, leva o endereço do destino. R consulta a sua tabela para esse destino e envia o datagrama a X. A mesma entrada pode servir para dados de muitos remetentes.",
       "Entretanto, a ligação a X avariou e a tabela foi atualizada. O segundo datagrama para B segue por Y. Pode até chegar primeiro. O IP oferece um serviço de melhor esforço. Por si só não garante entrega, ordem, atraso máximo ou uma certa quantidade de bits por segundo. Vamos descobrir como se escreve o destino que torna esta consulta possível.",
     ],
   ),
@@ -330,7 +330,7 @@ export default [
       eq("2² = 4 blocos de 2⁶ = 64 endereços", 2),
     ],
     [
-      "Temos agora o bloco inteiro de duzentos e cinquenta e seis endereços. Queremos criar redes locais separadas para várias salas. Imagina que pegamos no primeiro dos oito bits que podíamos variar e o usamos para identificar a sala.",
+      "Temos agora uma barra vinte e quatro, com duzentos e cinquenta e seis endereços. Se um enunciado antigo te der uma rede de classe C sem máscara, é com este tamanho que começas. Queremos criar redes locais separadas para várias salas. Imagina que pegamos no primeiro dos oito bits que podíamos variar e o usamos para identificar a sala.",
       "Se esse bit for zero, ficamos na metade de baixo, de zero a cento e vinte e sete. Se for um, ficamos na metade de cima. Temos dois prefixos barra vinte e cinco. No desenho só escrevo o último octeto, porque os três primeiros continuam iguais.",
       "Fixamos mais um bit. As combinações zero zero, zero um, um zero e um um dão quatro redes barra vinte e seis. Verifica a conta ao contrário. Quatro vezes sessenta e quatro recupera os duzentos e cinquenta e seis endereços iniciais.",
     ],
@@ -350,9 +350,7 @@ export default [
   q(
     "Quantas salas de 30 lugares?",
     [
-      row(
-        "10.4.8.0/24. Cada sala tem 30 computadores e uma interface de router.",
-      ),
+      row("10.4.8.0/24 · 30 PCs e uma interface de router por sala."),
       table(
         [
           ["Bloco", "Endereços", "Atribuíveis", "Chega para 31?"],
@@ -429,7 +427,7 @@ export default [
     "D pode passar a 28 lugares?",
     [
       row(
-        "D tem 10.4.8.224/28 e o bloco .240/28 está livre. Podemos manter os endereços atuais?",
+        "D tem 10.4.8.224/28 e um router. Com .240/28 livre, pode crescer sem mudar os endereços atuais?",
       ),
       fig(
         265,
@@ -450,14 +448,14 @@ export default [
     [
       "A direção da escola quer aumentar a sala D para vinte e oito computadores. Os endereços das outras salas ficam como estão e ninguém quer mudar o número dos computadores que já estão em D. Podemos aproveitar o espaço que deixámos livre? Faz a conta e confirma a fronteira do bloco.",
       "Precisamos de trinta e uma posições. As duas metades dão trinta e duas. E duzentos e vinte e quatro é sete vezes trinta e dois. Portanto, o bloco maior começa exatamente onde começava D. O broadcast passa de ponto duzentos e trinta e nove para ponto duzentos e cinquenta e cinco.",
-      "Os endereços atribuídos continuam válidos. Mas é preciso atualizar a máscara em todos os participantes, incluindo o router. Caso contrário, vão discordar sobre quem está na rede local.",
+      "Os endereços atribuídos continuam válidos. Mas é preciso atualizar a máscara em todos os participantes, incluindo o router. E se D precisasse de trinta e quatro computadores? Já exigia uma barra vinte e seis. As quatro salas pediriam cento e vinte e oito, sessenta e quatro, trinta e dois e sessenta e quatro endereços. São duzentos e oitenta e oito. Mesmo mudando tudo, faltava espaço. Uma solução seria obter outro bloco.",
     ],
   ),
   q(
     "Há espaço para mais uma rede?",
     [
       row(
-        "10.7.2.0/25. Estão ocupados .0/27 e .96/27. Queremos 35 terminais e um router.",
+        "10.7.2.0/25 · .0/27 e .96/27 já em uso. Cabem 35 terminais e um router na mesma sub-rede?",
       ),
       fig(
         290,
@@ -568,12 +566,12 @@ export default [
         ],
         [0, 0, 1, 2],
       ),
-      row("O <b>gateway</b> é o router vizinho que recebe o pacote.", 1),
+      row("A <b>gateway</b> é o router vizinho que recebe o pacote.", 1),
       row("A rota por omissão, <b>0.0.0.0/0</b>, aceita qualquer destino.", 2),
     ],
     [
-      "Esta é uma versão reduzida da tabela que podes ver com o comando route, espaço, menos ene, no laboratório. Cada linha dá uma rede de destino, a sua máscara, um intermediário e a interface de saída. Aqui eth zero é o nome da placa Ethernet. Na primeira linha os zeros na coluna gateway significam entrega direta. Para dez, quatro, oito, vinte, por exemplo, o destinatário já é vizinho.",
-      "Para a rede dez, quatro, nove, zero, a tabela manda entregar o pacote ao router de endereço dez, quatro, oito, dois. Esse intermediário, ou gateway, é o próximo salto e tem de estar ao nosso alcance.",
+      "Esta é uma versão reduzida da tabela que vês no laboratório com o comando route, espaço, menos ene. Aqui eth zero é a interface Ethernet. Na primeira linha os zeros na coluna gateway significam entrega direta. Para dez, quatro, oito, vinte, por exemplo, o destinatário já é vizinho.",
+      "Para a rede dez, quatro, nove, zero, a tabela manda entregar o pacote ao router de endereço dez, quatro, oito, dois. Esse intermediário, ou gateway, é o próximo salto e tem de estar ao nosso alcance. Se aparecer uma coluna de flags, G indica que usas uma gateway e H uma rota para um só endereço.",
       "Na última linha a máscara tem zero bits fixos. É a rota por omissão, também chamada default. Usamo-la se nenhuma rota mais específica servir.",
     ],
   ),
@@ -592,7 +590,7 @@ export default [
       eq("10.4.9.128/25 → 10.4.8.3", 2),
     ],
     [
-      "Quando há várias hipóteses, aplicamos a regra do prefixo mais longo, em inglês longest prefix matching. Primeiro eliminamos as redes a que o destino não pertence. Só depois escolhemos o maior comprimento entre as restantes. Faz as duas operações para dez, quatro, nove, cento e trinta e quatro. Qual é o próximo salto?",
+      "Quando há várias hipóteses, aplicamos a regra do prefixo mais longo, em inglês longest prefix matching. Primeiro eliminamos as redes a que o destino não pertence. Se uma entrada vier com bits de máquina a um, aplica a máscara aos dois lados antes de comparar. Só depois escolhemos o maior comprimento entre as restantes. Faz as duas operações para dez, quatro, nove, cento e trinta e quatro. Qual é o próximo salto?",
       "A rota por omissão aceita tudo. Uma barra trinta e dois, no outro extremo, só aceitaria um endereço exato. A barra vinte e dois inclui os terceiros octetos de oito a onze. A barra vinte e cinco abrange de cento e vinte e oito a duzentos e cinquenta e cinco no último octeto da rede nove. A barra vinte e seis só começa em cento e noventa e dois.",
       "Ganham os vinte e cinco bits coincidentes. Entregamos ao vizinho dez, quatro, oito, três. Escolher logo o maior número depois da barra teria dado a resposta errada.",
     ],
@@ -614,6 +612,33 @@ export default [
       "Lê a tabela como se fosses o router a receber dois datagramas. Em cada caso, quero o endereço do vizinho a quem vais entregar o pacote. Se o próprio destinatário for vizinho, diz o endereço dele. E pensa no que aconteceria se alguém apagasse a última linha.",
       "O sessenta fica fora da metade que começa em cento e vinte e oito. A segunda linha também falha, porque o terceiro octeto teria de ser oito. Resta a rota por omissão, via ponto cento e trinta. Sem essa rota, o router descartava este pacote por falta de caminho.",
       "Já o duzentos pertence à primeira rede. O gateway a zeros indica que o próprio ponto duzentos recebe a trama. Retirar a rota por omissão não mudava esta entrega.",
+    ],
+  ),
+  q(
+    "Como montar a tabela de R2?",
+    [
+      row(
+        "R2 usa o último IP útil de cada VLAN no tronco eth0. As redes são 10.4.8.0/25 e 10.4.8.128/26.",
+      ),
+      row(
+        "Na eth1, R2 liga a R1 pela rede 10.4.9.48/30. R1 tem o menor IP útil e dá acesso ao exterior.",
+      ),
+      table(
+        [
+          ["Destino", "Gateway", "Saída de R2"],
+          ["10.4.8.0/25", "Direta", "eth0 · .126"],
+          ["10.4.8.128/26", "Direta", "eth0 · .190"],
+          ["10.4.9.48/30", "Direta", "eth1 · .50"],
+          ["0.0.0.0/0", "10.4.9.49", "eth1 · .50"],
+        ],
+        [0, 1, 1, 2, 3],
+      ),
+    ],
+    [
+      "Começa pelas redes diretamente ligadas. Depois procura a saída para o resto do mundo. Em cada linha, quero a rede de destino, a gateway se houver uma e a interface de saída com o último octeto do seu endereço. A que vizinho deve R2 entregar um pacote para a Internet?",
+      "O mesmo cabo transporta duas VLANs. O router usa uma interface lógica por VLAN, cada uma com o seu IP. Os endereços de difusão são ponto cento e vinte e sete e ponto cento e noventa e um. Recua uma posição em cada um. São também estes os endereços que os computadores de cada VLAN podem usar como gateway.",
+      "A barra trinta deixa dois bits livres. Ponto quarenta e oito é a rede e cinquenta e um é o broadcast. Sobram quarenta e nove para R1 e cinquenta para R2.",
+      "Na rota por omissão escreve o endereço do vizinho R1, ponto quarenta e nove. Se todas as redes remotas saem por ele, chega esta linha. Só precisas de acrescentar rotas mais específicas para as exceções.",
     ],
   ),
   pausa(
@@ -658,9 +683,7 @@ export default [
   q(
     "A última vaga no laboratório",
     [
-      row(
-        "10.4.9.128/25. Reserva feita para .128/26. O laboratório usa todo o resto.",
-      ),
+      row("Em 10.4.9.128/25, reserva .128/26. O resto é do laboratório."),
       row(
         "Já há um router e 24 computadores no laboratório. Qual é o broadcast? Quantos mais cabem?",
       ),

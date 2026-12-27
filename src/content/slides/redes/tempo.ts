@@ -238,7 +238,7 @@ export default [
     "Qual das ligações escolherias?",
     [
       row(
-        "Podes usar um de dois cabos. Envias um só pacote. Sem filas, para que tamanho chega o último bit ao mesmo tempo? E qual ganha com 750 B?",
+        "Um pacote, sem filas. Para que tamanho empatam os dois cabos? Qual é mais rápido com 750 B?",
       ),
       table([
         ["Cabo", "Débito", "Propagação"],
@@ -324,19 +324,19 @@ export default [
     [
       "Há uma medida que podemos obter só com o relógio de A. Começo a contar quando envio um pedido pequeno. Não sei se o relógio de B está certo e nem sequer preciso de saber. Quando é que posso parar o meu relógio?",
       "Paro quando a resposta volta a A. Ao intervalo chamamos RTT, tempo de ida e volta. Um pedido pequeno e uma resposta imediata deixam-nos observar o tempo do percurso com pouca influência do tamanho da mensagem.",
-      "Se ida e volta demorarem o mesmo e apenas a propagação contar, duplicamos a propagação de ida. Em geral há transmissões, processamento, esperas e até percursos diferentes. Não dupliques um valor que o problema já chama RTT. A seguir vamos ver o que acontece dentro de uma única ligação, antes sequer de um bit poder começar esta viagem.",
+      "Se ida e volta demorarem o mesmo e apenas a propagação contar, duplicamos a propagação de ida. Em geral há transmissões, processamento, esperas e até percursos diferentes. Não dupliques um valor que o problema já chama RTT. Vamos medir uma troca em que até o tamanho da resposta conta.",
     ],
   ),
   escolha(
     "O que mediu o relógio?",
     "A envia 1 500 B. Ao receber tudo, B devolve logo 375 B. A ligação tem 6 Mbit/s e 3 ms de propagação por sentido. Quanto decorre em A do primeiro bit enviado ao último recebido?",
-    ["6,0 ms", "8,5 ms", "8,0 ms", "11,0 ms"],
+    ["6,0 ms", "8,5 ms", "8,0 ms", "10,0 ms"],
     "B",
     "Pedido · 12 000 bits. Resposta · 3 000 bits.",
     [
       "São duas máquinas e um relógio em A. O cronómetro começa quando o pedido começa a sair e só para quando a resposta acaba de chegar. Marca um instante para o início de cada acontecimento. Tenta justificar a tua escolha sem usar uma fórmula decorada.",
       "A esta velocidade saem seis mil bits por milissegundo. O pedido demora dois milissegundos a sair e só fica completo em B ao fim de cinco. Nesse instante pode começar a resposta.",
-      "A resposta ocupa meio milissegundo e também tem de percorrer o cabo. Cinco mais meio mais três dá oito e meio. Se obtiveste oito, paraste no primeiro bit da resposta. Onze seria a conta se a resposta tivesse o mesmo comprimento do pedido.",
+      "A resposta ocupa meio milissegundo e também tem de percorrer o cabo. Cinco mais meio mais três dá oito e meio. Se obtiveste oito, paraste no primeiro bit da resposta. Dez seria a conta se a resposta tivesse o mesmo comprimento do pedido.",
     ],
   ),
 ];

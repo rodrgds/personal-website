@@ -85,7 +85,7 @@ export default [
     [
       "Uma interface é o ponto de ligação de um equipamento à rede. O portátil é um só, mas tem uma para o cabo e outra para o Wi-Fi. Cada uma pode usar um endereço MAC diferente. Voltamos a encontrar a sigla do controlo de acesso ao meio. Aqui identifica o endereço usado pela camada de ligação para entregar uma trama na rede local. Os endereços do desenho são exemplos.",
       "Lê cada par de algarismos como um byte. Em hexadecimal tens os dez algarismos habituais e as letras A a F para os valores dez a quinze. Um algarismo representa quatro bits. Seis pares dão quarenta e oito bits.",
-      "Para falar com uma interface em particular usas um endereço individual, ou unicast. Para chegar a todas no mesmo domínio usas difusão, ou broadcast. Todos os bits a um dão seis pares de F. Também existem endereços de grupo, chamados multicast.",
+      "Para falar com uma interface em particular usas um endereço individual, ou unicast. Para chegar a todas as interfaces da rede local usas difusão, ou broadcast. O conjunto que recebe essa trama é o domínio de difusão. Todos os bits a um dão seis pares de F. Também existem endereços de grupo, chamados multicast.",
     ],
   ),
   s(
@@ -244,7 +244,7 @@ export default [
     ],
     [
       "Troca o concentrador por uma ponte. Agora o equipamento entende as tramas da camada de ligação e consegue decidir se uma trama precisa de passar para outro segmento. Uma colisão que ocorra num segmento partilhado fica desse lado. A ponte não a repete para os outros segmentos.",
-      "O comutador Ethernet, ou switch, aplica esta ideia a várias portas. Cada computador continua a endereçar a trama ao destinatário. Não precisa de saber quantos comutadores existem pelo caminho. Cada trama é encaminhada individualmente, sem reservar um circuito.",
+      "O comutador Ethernet, ou switch, aplica esta ideia a várias portas. Cada computador continua a endereçar a trama ao destinatário. Não precisa de saber quantos comutadores existem pelo caminho. É comutação de pacotes. O switch usa endereços MAC para encaminhar cada trama, sem consultar o IP nem reservar um circuito.",
       "Segue as setas numa ligação ponto a ponto em full-duplex. Os dois extremos podem emitir ao mesmo tempo, sem colisão e sem CSMA/CD. Se a porta for de um gigabit por segundo, podes enviar a esse débito e receber outro tanto. Um único sentido continua limitado a um gigabit por segundo.",
     ],
   ),
@@ -274,7 +274,7 @@ export default [
     "Sem colisões, porquê uma fila?",
     [
       row(
-        "Durante 0,2 s chegam três fluxos de 40 Mbit/s à mesma saída de 100 Mbit/s.",
+        "A fila começa vazia. Durante 0,2 s chegam três fluxos de 40 Mbit/s à saída de 100 Mbit/s. Quantos bytes ficam à espera?",
       ),
       fig(
         290,
@@ -441,7 +441,7 @@ export default [
     "O primeiro ping no laboratório",
     [
       row(
-        "tuxY3 e tuxY4 estão na mesma rede. A tabela ARP de tuxY3 está vazia.",
+        "tuxY3 faz ping a tuxY4 na mesma rede. A tabela ARP de tuxY3 está vazia. Há resposta.",
       ),
       row("Capturas em if_e1 de tuxY3. Quem recebe cada trama?"),
       table(
@@ -456,7 +456,7 @@ export default [
       ),
     ],
     [
-      "Na bancada, Y representa o número do grupo e if_e1 é a primeira interface que usamos na experiência. Em tuxY3 arrancas a captura nessa interface e fazes ping ao endereço IPv4 de tuxY4. Assume que há resposta. Conheces o endereço de rede de tuxY4, mas ainda te falta o endereço Ethernet. Que mensagem aparece primeiro?",
+      "Na bancada, tux é o nome das máquinas, Y indica o grupo e if_e1 é a primeira interface. A tabela ARP guarda os pares de endereços IPv4 e MAC que já descobrimos. Em tuxY3 arrancas a captura nessa interface e fazes ping ao endereço IPv4 de tuxY4. Assume que há resposta. Conheces o endereço de rede de tuxY4, mas ainda te falta o endereço Ethernet. Que mensagem aparece primeiro?",
       "O pedido ARP pergunta quem tem aquele endereço IPv4. Como ainda não sabemos a quem dirigir a trama, o destino Ethernet tem todos os bits a um. O switch aprende a origem tuxY3.",
       "tuxY4 reconhece o endereço pedido e responde diretamente a tuxY3. Essa resposta permite ao switch aprender tuxY4 e a tuxY3 guardar a correspondência entre endereços.",
       "Agora podem seguir o pedido de eco e a resposta, ambos individuais. Se repetires o ping logo a seguir, a correspondência pode continuar guardada. Nesse caso a captura nova pode começar diretamente pelo eco.",

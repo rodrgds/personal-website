@@ -79,7 +79,9 @@ const chapters: [string, Lesson[]][] = [
     font-family: "Geist Serif", Georgia, serif;
     color: var(--fg-strong);
     --rc-ink: var(--fg-strong);
-    --rc-muted: var(--fg-muted);
+    --rc-muted: #62615c;
+    --rc-green: #586e0a;
+    --rc-orange: #ad4911;
     --rc-paper: var(--slide-bg);
     font-variant-numeric: tabular-nums;
   }
@@ -144,7 +146,7 @@ const chapters: [string, Lesson[]][] = [
     top: 107px;
     right: 120px;
     font: 450 38px/1.1 var(--font-sans);
-    color: var(--fg-muted);
+    color: var(--rc-muted);
   }
   .rc-pause::before {
     content: "";
@@ -218,7 +220,7 @@ const chapters: [string, Lesson[]][] = [
   }
   .rc-table th {
     font-weight: 400;
-    color: var(--fg-muted);
+    color: var(--rc-muted);
     border-color: var(--border-strong);
   }
   .rc-table :is(td, th):last-child {

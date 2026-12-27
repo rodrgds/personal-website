@@ -119,7 +119,7 @@ export default [
     ],
     [
       "Mesmo que sobre espaço no destino, uma fila pode encher a meio do caminho. Se insistirmos em enviar mais depressa do que os pacotes saem da fila, aumentam os atrasos e podem perder-se pacotes. Para regular a carga na rede, o emissor mantém a janela de congestionamento. A abreviatura cwnd vem de congestion window. É uma variável local que o emissor ajusta à medida que recebe confirmações ou deteta perdas.",
-      "Há dois limites para respeitar ao mesmo tempo. O recetor anuncia nove mil bytes. A estimativa do emissor só permite quatro mil. Usamos o menor. No cabeçalho encontras a janela de receção. Em ligações rápidas, os extremos podem combinar na abertura um fator de escala para anunciar janelas maiores. Para conheceres diretamente a janela de congestionamento precisas de informação do emissor.",
+      "O recetor anuncia nove mil bytes, mas o emissor limita-se a quatro mil. Vale o menor dos dois. No cabeçalho só vês a janela de receção. Para anunciar janelas maiores, os extremos podem combinar um fator de escala na abertura. E em UDP? O protocolo não faz controlo de fluxo nem de congestionamento. Cabe à aplicação regular o ritmo.",
     ],
   ),
   q(
@@ -190,7 +190,7 @@ export default [
     ],
     [
       "Mede desde o envio de dados até à chegada da confirmação correspondente. Obténs uma amostra do tempo de ida e volta, o round trip time. Em A medimos setenta e oito, oitenta e oitenta e dois milissegundos. Em B, quarenta, oitenta e cento e vinte. Se escolhesses um prazo fixo de noventa milissegundos, qual das duas ligações provocaria uma retransmissão desnecessária?",
-      "Em B, a última confirmação chegaria tarde para esse prazo. Por isso, além de uma média que se vai atualizando, estimamos o desvio, uma medida de quanto as amostras se afastam do valor esperado. O intervalo até à retransmissão chama-se RTO, de retransmission timeout. No cálculo da aula acrescentamos quatro vezes esse desvio à média estimada. Mais variação dá mais margem.",
+      "Em B, a última confirmação chegaria tarde para esse prazo. Por isso, além de uma média que se vai atualizando, estimamos o desvio, uma medida de quanto as amostras se afastam do valor esperado. O emissor ajusta o prazo de retransmissão, o RTO, de retransmission timeout. Soma à média estimada quatro vezes o desvio. Mais variação dá mais margem.",
     ],
   ),
   q(
@@ -198,7 +198,7 @@ export default [
     [
       row("Média 80 ms · Desvio 10 ms · Amostra 120 ms"),
       row(
-        "Usa ⅛ do erro para corrigir a média e ¼ para atualizar o desvio. Usa a média antiga no erro.",
+        "Erro = amostra − média antiga. Soma ⅛ do erro à média.<br>Desvio novo = ¾ do anterior + ¼ do erro absoluto.",
       ),
       eq("Erro = 120 − 80 = 40 ms", 1),
       eq("Média = 80 + 40 ÷ 8 = 85 ms", 1),
@@ -216,26 +216,31 @@ export default [
     [
       fig(
         365,
-        "Envio a zero, retransmissão aos 200 ms e ACK aos 240 ms. Duas medições seriam possíveis.",
-        txt(40, 42, "Emissor", "ink", 42, "start"),
-        txt(40, 311, "Recetor", "ink", 42, "start"),
-        line(265, 85, 1625, 85, "muted", 3),
-        line(265, 274, 1625, 274, "muted", 3),
-        arrow(310, 85, 840, 274, "blue"),
-        txt(310, 41, "0 ms", "blue", 40),
-        arrow(1110, 85, 1190, 274, "orange"),
-        txt(1040, 41, "200 ms", "orange", 40),
-        arrow(1195, 274, 1270, 85, "green"),
-        txt(1410, 41, "ACK aos 240 ms", "green", 40),
-        txt(790, 319, "Original", "blue", 40),
-        txt(1270, 319, "Cópia", "orange", 40),
+        "O emissor envia aos 0 e 200 ms e recebe o ACK aos 240 ms. Não sabe qual dos envios o provocou.",
+        arrow(44, 104, 1640, 104, "muted", 4),
+        txt(160, 43, "Original", "blue"),
+        txt(1260, 43, "Cópia", "orange"),
+        txt(1480, 43, "ACK", "green"),
+        dot(160, 104, 12, "blue"),
+        dot(1260, 104, 12, "orange"),
+        dot(1480, 104, 12, "green"),
+        txt(160, 161, "0 ms", "blue", 42),
+        txt(1260, 161, "200 ms", "orange", 42),
+        txt(1480, 161, "240 ms", "green", 42),
+        at(
+          1,
+          arrow(160, 234, 1480, 234, "blue"),
+          txt(820, 285, "240 ms", "blue", 42),
+          arrow(1260, 288, 1480, 288, "orange"),
+          txt(1370, 336, "40 ms", "orange", 42),
+        ),
       ),
       row("Medimos 240 ms ou apenas 40 ms?"),
       row("Regra de Karn · excluir esta amostra.", 1),
       eq("Prazo após expirar · 200 → 400 → 800 ms", 2),
     ],
     [
-      "Aqui o tempo corre para a direita. Envias dados no instante zero. Ao fim de duzentos milissegundos ainda não chegou a confirmação e envias uma cópia com a mesma numeração. Aos duzentos e quarenta chega um ACK. Pelo número de confirmação, consegues distinguir se foi provocado pela primeira transmissão ou pela segunda?",
+      "Vês apenas o que acontece no emissor. O tempo corre para a direita. Envias dados no instante zero. Ao fim de duzentos milissegundos ainda não chegou a confirmação e envias uma cópia com a mesma numeração. Aos duzentos e quarenta chega um ACK. Pelo número de confirmação, consegues distinguir se foi provocado pela primeira transmissão ou pela segunda?",
       "Sem informação adicional, não consegues. Se contares desde o original, obténs duzentos e quarenta. Desde a cópia, quarenta. A regra de Karn evita contaminar a estimativa do RTT com esta ambiguidade. Esperamos por uma medição sem retransmissão.",
       "Entretanto, a cada expiração consecutiva duplicamos o intervalo de espera. A primeira repetição aos duzentos teria agora quatrocentos milissegundos de prazo. Se o ACK não chegasse, repetiríamos aos seiscentos e esperaríamos mais oitocentos. É o recuo exponencial.",
     ],
@@ -301,7 +306,7 @@ export default [
     "Quanto vale cada confirmação?",
     [
       row(
-        "Na fase linear, cwnd vale 8000 bytes. Cada segmento transporta um MSS de 1000 bytes.",
+        "Fase linear · cwnd = 8 000 B · segmentos cheios de 1 000 B (1 MSS).",
       ),
       row("Por ACK novo, acrescenta uma fração do MSS igual a MSS ÷ cwnd."),
       eq("Incremento ≈ MSS × MSS ÷ cwnd", 0),
@@ -318,13 +323,13 @@ export default [
     "Quanto saiu em cinco rondas?",
     [
       row(
-        "cwnd inicial de 1 MSS, limiar de 8 MSS. Cada MSS leva 1200 bytes. Sem perdas.",
+        "Reno · cwnd inicial de 1 MSS · limiar de 8 MSS · MSS de 1200 B. Janela sempre cheia, um ACK por segmento e sem perdas.",
       ),
       table(
         [
           ["Ronda", "1", "2", "3", "4", "5", "6"],
           ["cwnd em MSS", "1", "2", "4", "8", "9", "10"],
-          ["Total enviado", "1", "3", "7", "15", "24", "34"],
+          ["Total em segmentos", "1", "3", "7", "15", "24", "34"],
         ],
         [0, 1, 2],
       ),
@@ -333,8 +338,8 @@ export default [
     ],
     [
       "A aplicação enche a janela em cada ronda e o recetor confirma cada segmento. Queremos saber quantos bytes de dados saíram até ao fim da quinta ronda e qual é a janela no início da sexta. Faz duas linhas no papel, uma para a janela de cada ronda e outra para o total enviado. São grandezas diferentes.",
-      "Começas com um segmento, depois dois, quatro e oito. Ao atingir oito, muda a regra. Na quinta ronda envias nove. No início da sexta a janela já vale dez. O primeiro ponto do gráfico descreve o início, antes de ter passado qualquer RTT.",
-      "Soma só as cinco primeiras parcelas. Dá vinte e quatro segmentos, cada um com mil e duzentos bytes. Os dez da sexta ronda ainda não saíram. O total pedido é vinte e oito mil e oitocentos bytes.",
+      "Começas com um segmento, depois dois, quatro e oito. Ao atingir oito, muda a regra. Na quinta ronda envias nove. No início da sexta a janela já vale dez.",
+      "Nas cinco primeiras rondas saíram vinte e quatro segmentos de mil e duzentos bytes, ou seja, vinte e oito mil e oitocentos bytes. E quando saiu o sétimo segmento? Na terceira ronda. Se cada envio for instantâneo e começares no instante zero, já o enviaste ao fim de dois RTT. Só ao fim de três é que está confirmado.",
     ],
   ),
   s(
@@ -419,9 +424,7 @@ export default [
   q(
     "Que acontecimento explica a queda?",
     [
-      row(
-        "Ligação Reno com MSS de 1000 bytes. A janela estava cheia. Valores em bytes.",
-      ),
+      row("Reno · MSS de 1 000 B · janela cheia · valores em bytes."),
       table([
         ["Estado", "cwnd", "ssthresh"],
         ["Antes", "8000", "20 000"],

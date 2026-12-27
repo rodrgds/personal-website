@@ -79,7 +79,7 @@ export default [
     ],
     [
       "Voltamos à fotografia do início. Desta vez está guardada num servidor e a Inês recebeu uma ligação para o álbum. Vamos seguir o que acontece quando carrega nela. Os nomes e os endereços deste exemplo são ilustrativos. Uso HTTP simples para conseguirmos ler as mensagens e contar os tempos.",
-      "Lê o endereço, também chamado URL, por partes. À esquerda vem o esquema. Aqui indica HTTP, o protocolo que permite pedir recursos na Web. No meio vem o nome da máquina que fornece o serviço. No fim vem o caminho do recurso nessa máquina. O navegador da Inês desempenha o papel de cliente porque inicia o pedido. O servidor espera por pedidos.",
+      "Lê o endereço, também chamado URL, por partes. À esquerda vem o esquema. Aqui indica HTTP, o protocolo que permite pedir recursos na Web. Por omissão, usamos a porta oitenta. No meio vem o nome da máquina que fornece o serviço. No fim vem o caminho do recurso nessa máquina. O navegador da Inês desempenha o papel de cliente porque inicia o pedido. O servidor espera por pedidos.",
       "Já sabes montar um pacote IP. Em que campo escrevias a palavra álbum? Em nenhum dos endereços. Precisamos de descobrir um endereço IP a partir do nome, antes de podermos abrir a ligação ao servidor.",
     ],
   ),
@@ -107,7 +107,7 @@ export default [
     ],
     [
       "Podíamos guardar no computador uma tabela de todos os nomes do mundo. Quem a manteria atualizada? O DNS distribui essa tarefa por muitos servidores. O computador da Inês já conhece o endereço de um serviço de resolução, por exemplo através da configuração recebida por DHCP. É a esse resolvedor que envia a primeira pergunta.",
-      "Numa consulta recursiva estamos a pedir que trate da pesquisa por nós. O resultado pode ser um endereço, vários, ou uma indicação de erro. Aqui obtivemos um endereço da versão quatro. O resolvedor local pode até estar longe fisicamente. Local descreve o papel que desempenha para o cliente.",
+      "A Inês faz uma consulta recursiva. Pede ao resolvedor local que trate da pesquisa por ela. O resolvedor funciona como intermediário, ou proxy. Pode até estar longe fisicamente. A resposta pode trazer vários endereços ou indicar um erro. Aqui veio um único endereço IPv4.",
       "Há um pormenor bonito aqui. Usamos a rede para descobrir como usar a rede. O DNS é da camada de aplicação. Para uma consulta clássica pequena é habitual usar UDP para a porta cinquenta e três do servidor. Também pode usar TCP, por exemplo para voltar a pedir uma resposta que veio truncada.",
     ],
   ),
@@ -278,15 +278,13 @@ export default [
     [
       "Lê a coluna esquerda primeiro. É uma mensagem HTTP versão um ponto um. GET é o método, a ação pedida. A seguir vem o caminho e depois a versão. À direita está a resposta. O duzentos quer dizer que o pedido foi satisfeito. É o início de uma nova mensagem.",
       "A linha Host indica o nome do servidor que queremos contactar. Vários nomes podem partilhar o mesmo endereço IP. À direita o tipo indica uma imagem JPEG e o comprimento diz que o corpo tem doze mil bytes.",
-      "Uma linha vazia separa os cabeçalhos do corpo. Aqui o pedido termina nessa linha. A resposta ainda tem a imagem. Mesmo com um protocolo cujos cabeçalhos conseguimos ler, o conteúdo pode ser binário. E o TCP pode entregar tudo em vários segmentos. Não contes mensagens HTTP contando linhas de uma captura TCP.",
+      "Uma linha vazia separa os cabeçalhos do corpo. Aqui o pedido termina nessa linha. Com o método POST, por exemplo, podíamos enviar os dados de um formulário no corpo do pedido. A resposta ao nosso GET ainda tem a imagem. Mesmo com um protocolo cujos cabeçalhos conseguimos ler, o conteúdo pode ser binário. E o TCP pode entregar tudo em vários segmentos. Não contes mensagens HTTP contando linhas de uma captura TCP.",
     ],
   ),
   q(
     "O servidor respondeu?",
     [
-      row(
-        "Pedes uma fotografia e recebes <b>HTTP/1.1 404 Not Found</b>. Falhou o DNS?",
-      ),
+      row("Recebeste <b>HTTP/1.1 404 Not Found</b>. Falhou o DNS?"),
       eq("O pedido chegou a um servidor HTTP.", 1),
       table(
         [
@@ -307,7 +305,7 @@ export default [
   ),
   escolha(
     "O nome ainda vale?",
-    "Às 10 h 00 o resolvedor guarda o CNAME de www para fotos por 300 s e o registo A de fotos por 120 s. Sem outros pedidos, recebe às 10 h 03 uma consulta A para www. Que registos tem de voltar a obter?",
+    "Às 10h00 ficam em cache o CNAME de www para fotos (300 s) e o registo A de fotos (120 s). Às 10h03 chega o primeiro pedido de IPv4 para www. Que registos é preciso voltar a obter?",
     [
       "Só o CNAME de www",
       "Os dois registos",
@@ -495,7 +493,7 @@ export default [
     "Qual é a última imagem?",
     [
       row(
-        "O HTML de A revela duas imagens, uma em A e outra em B. Abre TCP para A. Pede as imagens em paralelo, reutilizando a ligação a A. HTTP/1.1 sem TLS nem cache de objetos.",
+        "O HTML de A revela duas imagens, uma em A e outra em B. Abre TCP para A. Pede as imagens em paralelo, reutilizando a ligação a A. HTTP/1.1 sem cifragem nem cache de objetos.",
       ),
       table([
         ["Servidor", "RTT", "Tempo de DNS"],
@@ -513,7 +511,7 @@ export default [
     ],
   ),
   q(
-    "Quanto poupa uma cache?",
+    "Quanto demora em média?",
     [
       row(
         "Em 100 pedidos, uma cache responde a 80 em 4 ms cada. Os restantes levam 104 ms cada, no total.",
@@ -528,10 +526,7 @@ export default [
         txt(1472, 142, "20 à origem", "orange"),
       ),
       eq("(80 × 4 + 20 × 104) / 100 = 24 ms", 1),
-      row(
-        "O intermediário responde ao cliente e, se preciso, faz um pedido à origem.",
-        2,
-      ),
+      row("Se faltar uma cópia válida, a cache consulta a origem.", 2),
     ],
     [
       "Uma cache Web guarda cópias de objetos. Aqui, oitenta em cada cem pedidos podem ser satisfeitos de imediato. Nos restantes já medi cento e quatro milissegundos de ponta a ponta. Qual é a média que os utilizadores observam? E porque é que a média simples entre quatro e cento e quatro estaria errada?",
@@ -570,7 +565,7 @@ export default [
       row("Os tempos dependem da versão e de já existir uma sessão.", 2),
     ],
     [
-      "Nas contas anteriores escolhemos HTTP simples. Se o endereço começar por HTTPS, há proteção adicional. Vou mostrar a variante com TCP. O tempo volta a avançar para a direita. Abrimos a ligação de transporte.",
+      "Nas contas anteriores escolhemos HTTP simples. Se o endereço começar por HTTPS, há proteção adicional. Vou mostrar a variante com TCP. O tempo volta a avançar para a direita. Abrimos a ligação de transporte, normalmente para a porta quatrocentos e quarenta e três.",
       "A seguir entra o TLS, Transport Layer Security. Na situação habitual o navegador verifica a identidade do servidor através de um certificado e os dois lados combinam como proteger a comunicação. A cifragem limita quem consegue ler os dados em trânsito e a proteção de integridade permite detetar alterações.",
       "Os pedidos e as respostas HTTP viajam protegidos. A negociação pode custar tempo. Não inventes um número fixo de RTT se o problema não especificar o modelo. E não generalizes as contas de HTTP um ponto um a todas as versões. Guarda a ideia mais útil. Conta as dependências entre mensagens.",
     ],

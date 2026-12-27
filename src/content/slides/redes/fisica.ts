@@ -186,10 +186,12 @@ export default [
         ),
       ),
       row("Partimos de baixo. No NRZ-I, só o 1 troca o nível.", 1),
+      row("Exemplo assíncrono · 1 start + 8 dados + 1 stop", 2),
     ],
     [
       "Um código de linha diz como desenhar os bits no fio. NRZ vem de non return to zero. Não somos obrigados a voltar a uma tensão neutra entre bits. Na variante L, de nível, escolhemos alto para um e baixo para zero. Repara na linha longa dos três zeros.",
       "Na variante I, de inversão, começa com o dedo à esquerda, em baixo. Lês um, trocas para cima. Nos três zeros seguintes ficas onde estás. Os dois uns seguidos fazem-te descer e subir. Agora tapa mentalmente os traços verticais. Se chegassem mil zeros, como sabias que eram mil e não mil e um? Os relógios das duas pontas podem andar a ritmos ligeiramente diferentes.",
+      "Numa porta série assíncrona, por exemplo, combinamos o ritmo de antemão. Um bit de início, o start, marca onde começar a contar. Depois dos oito bits de dados vem um bit de paragem, o stop. Neste formato gastamos dez intervalos para enviar oito bits úteis.",
     ],
   ),
   s(
@@ -216,8 +218,8 @@ export default [
       row("4 bits úteis ocupam 5 bits de linha.", 1),
     ],
     [
-      "Em Manchester garantimos uma mudança no meio de cada bit. Os pontos assinalam esses instantes. Se a mudança desce, lê um. Se sobe, lê zero. Há livros com a convenção trocada. Usa sempre a que o exercício pedir. Entre dois zeros há também uma descida na fronteira, que não deves ler como outro bit. O recetor consegue acertar o relógio, à custa de reservar dois meios intervalos por bit.",
-      "Outra solução é trocar blocos de quatro bits por palavras de cinco, o código 4B/5B. A tabela foi escolhida para limitar sequências sem uns. Assim, até quatro zeros provocam várias inversões quando depois usamos NRZ-I. Para transportar oitenta milhões de bits úteis por segundo precisamos de cem milhões de bits de linha por segundo.",
+      "Também podemos recuperar o ritmo a partir do próprio sinal. Em Manchester garantimos uma mudança no meio de cada bit. Os pontos assinalam esses instantes. Se a mudança desce, lê um. Se sobe, lê zero. Há livros com a convenção trocada. Usa sempre a que o exercício pedir. Entre dois zeros há também uma descida na fronteira, que não deves ler como outro bit. O recetor consegue acertar o relógio, à custa de reservar dois meios intervalos por bit.",
+      "Outra solução é trocar blocos de quatro bits por palavras de cinco, o código 4B/5B. A tabela foi escolhida para limitar sequências sem uns. Olha para os quatro zeros. Passam a quatro uns e um zero. Com NRZ-I, isso dá quatro inversões. Para transportar oitenta milhões de bits úteis por segundo precisamos de cem milhões de bits de linha por segundo.",
     ],
   ),
   escolha(

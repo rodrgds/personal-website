@@ -95,7 +95,7 @@ export default [
     [
       "Em Stop and Wait só podes ter uma trama por confirmar. Ao enviá-la, armas um temporizador, uma espécie de despertador. Nesta história o recetor entregou os dados à aplicação e a resposta perdeu-se a meio. Tapa a coluna da direita. Que diferença vês, do teu lado, entre isto e perder a própria trama de dados?",
       "Nenhuma. Quando acaba o prazo, o timeout, repetes a mesma I zero. O recetor já esperava um. Reconhece a cópia e evita escrever duas vezes o mesmo pedaço do ficheiro.",
-      "Tem de voltar a confirmar, senão continuas à espera. Só depois de receberes este RR um é que trocas o número. Aqui basta um bit, alternando entre zero e um, assumindo que o canal preserva a ordem.",
+      "Tem de voltar a confirmar. Quando recebes RR um, podes enviar a um. E se te chegar outro RR um? Não confirma a um. Continuas à espera de RR zero e, se o prazo acabar, repetes a um. Basta um bit para alternar entre zero e um se o canal preservar a ordem.",
     ],
   ),
   s(
@@ -196,7 +196,7 @@ export default [
     "Uma repetição chega?",
     [
       row(
-        "Cada tentativa falha com probabilidade e = 0,2, independentemente das anteriores. RR fiável.",
+        "Falhas independentes com probabilidade e = 0,2. RR fiável. Qual é a probabilidade de sucesso em até dois envios?",
       ),
       fig(
         320,
@@ -214,12 +214,12 @@ export default [
           txt(1030, 285, "0,2 × 0,2 = 0,04", "red", 44, "start"),
         ),
       ),
-      eq("Sucesso em até 2 envios = 96 %", 1),
+      eq("Sucesso em até 2 envios · 1 − 0,2² = 96 %", 1),
       row("Sem limite, em média 1/(1 − e) = 1,25 envios.", 2),
     ],
     [
       "Vinte por cento de erro significa que, em muitas tentativas, cerca de vinte em cada cem falham. Independência quer dizer que, depois de uma falha, a hipótese de falhar se mantém. Se puderes repetir uma única vez, qual é a probabilidade de acabares por entregar a trama?",
-      "Em cem tramas esperamos oitenta sucessos logo à primeira. Das vinte restantes, quatro voltam a falhar. Multiplicamos as probabilidades ao longo de um caminho. Somamos os caminhos que dão sucesso, oitenta mais dezasseis.",
+      "Em cem tramas esperamos oitenta sucessos à primeira e mais dezasseis à segunda. Multiplica ao longo de cada caminho e soma os caminhos que dão sucesso. Ou calcula a probabilidade de falhar todas e subtrai-a a um. Com três envios dá um menos zero vírgula dois ao cubo, ou noventa e nove vírgula dois por cento.",
       "Se insistires até conseguir, oitenta sucessos por cem envios dão em média um vírgula vinte e cinco envios por sucesso. Se cada falha consumir o mesmo ciclo que um sucesso, a eficiência de Stop and Wait passa a oitenta por cento da inicial. Um timeout mais longo muda essa conta.",
     ],
   ),
@@ -413,7 +413,7 @@ export default [
     [
       "Uma trama demora t a sair e a resposta volta ao fim de t mais duas propagações. Divide esse ciclo por t. Obténs um mais duas vezes a, o número de tempos de trama até poderes reutilizar o primeiro lugar. Supõe que cada viagem demora o equivalente a duas tramas.",
       "A primeira resposta chega ao fim de cinco tempos. Com três lugares envias três e ficas parado dois. Com cinco, quando terminas a quinta já podes lançar a sexta. O gráfico sobe um quinto por lugar e depois fica horizontal. O mínimo na fórmula impede eficiências acima de cem por cento.",
-      "Se o quociente do ciclo por t der cinco vírgula um, cinco ainda deixam uma pausa. Escolhe seis. Só depois de calcular a janela é que escolhes os bits para a representar.",
+      "Se o quociente do ciclo por t der cinco vírgula um, cinco ainda deixam uma pausa. Escolhe seis. Só depois de calcular a janela é que escolhes quantos bits usar nos números das tramas.",
     ],
   ),
   q(
@@ -438,6 +438,25 @@ export default [
       "Duzentos octetos dão mil e seiscentos bits. A trama sai em quatro milissegundos. Os noventa milissegundos de ida e volta somam vinte e dois tempos e meio de trama. Acrescenta um pela transmissão.",
       "Com três bits podes manter sete pendentes. Divide sete por vinte e três e meio e multiplica pela capacidade. Arredondar o denominador agora dava um débito demasiado baixo.",
       "Para a janela sim, arredonda para vinte e quatro. Cinco bits dão trinta e dois números, suficientes em Go-Back-N. Para ter quarenta e oito ou mais em repetição seletiva precisas de seis bits.",
+    ],
+  ),
+  q(
+    "E se a janela já estiver fixa?",
+    [
+      row(
+        "W = 3 · 1 Mbit/s · p = 2 ms · sem erros · RR ideal.<br>Qual é a trama mais curta que evita pausas?",
+      ),
+      eq("1 + 2p/t ≤ 3  ⇒  4 ms ≤ 2t", 1),
+      eq("t ≥ 2 ms  ⇒  L ≥ 2 000 bits", 2),
+      row("Para L = 2 000 bits e S ≥ 80 %, qual é o maior p?", 3),
+      eq("1 + 2p/t ≤ 3/0,8  ⇒  p ≤ 2,75 ms", 4),
+    ],
+    [
+      "Até aqui escolhíamos a janela. Agora só temos três lugares. Qual é o menor comprimento de trama que nos deixa transmitir sem parar? Desenha o primeiro ciclo. O RR é imediato, não se perde e tem duração desprezável.",
+      "Depois de sair o último bit da primeira trama, ele ainda tem de chegar ao destino e a confirmação tem de voltar. Nesse intervalo podemos enviar mais duas tramas. Juntas têm de ocupar pelo menos quatro milissegundos.",
+      "Precisamos de dois milissegundos por trama. A mil bits por milissegundo são dois mil bits. Confere. Aos seis milissegundos acaba a terceira trama e chega a primeira confirmação.",
+      "Agora mantém os dois mil bits e afasta os equipamentos. Qual é o maior tempo de propagação que ainda nos permite aproveitar oitenta por cento da capacidade?",
+      "Divide os três lugares por zero vírgula oito. O ciclo pode durar até três vírgula setenta e cinco tempos de trama, ou sete e meio milissegundos. Tira dois da transmissão e divide o resto pelos dois sentidos. Se te pedirem a distância, multiplica este tempo pela velocidade de propagação. Se exigirem mais de oitenta por cento, o valor do limite já não serve.",
     ],
   ),
   escolha(
@@ -577,7 +596,7 @@ export default [
     [
       "Um ficheiro curto cabe em oito tramas completas. Quando recebe o destinatário o último bit? E quando é que o emissor fica a saber disso? Numera as tramas pela posição no ficheiro, de um a oito. Tenta marcar no papel cada arranque, incluindo o do último grupo incompleto.",
       "A resposta à primeira chega aos dez milissegundos, dois de envio mais oito de propagação. Entretanto as três primeiras ocuparam seis milissegundos. As três seguintes arrancam aos dez, doze e catorze. A sétima começa aos vinte e só sobra mais uma. A última transmissão acaba aos vinte e quatro.",
-      "O último bit ainda viaja quatro milissegundos. A confirmação viaja outros quatro. Dividir o tamanho do ficheiro pelo débito médio de uma transferência longa apagaria precisamente estes pormenores.",
+      "O último bit ainda viaja quatro milissegundos. A confirmação viaja outros quatro. Se cada trama levar mil bits úteis, o débito até ao último RR é oito mil bits a dividir por trinta e dois milissegundos. Dá duzentos e cinquenta quilobits por segundo. O débito de uma transferência longa não te dava o instante exato do fim.",
     ],
   ),
   q(
@@ -596,6 +615,23 @@ export default [
       "A transmissão demora dois milissegundos. A viagem de ida e volta demora dez. Portanto a janela cobre quatro dos seis tempos necessários. Mesmo com um canal perfeito já perderias um terço da capacidade.",
       "Um bit passa com probabilidade zero vírgula nove nove nove nove. Para passarem os dois mil, multiplica esse valor por ele próprio duas mil vezes. O complemento é e, a probabilidade de erro da trama, também chamada FER.",
       "Das oportunidades que a janela permite usar, cerca de oitenta e dois por cento resultam. Multiplica as duas frações e só depois converte em débito.",
+    ],
+  ),
+  q(
+    "A correção compensa?",
+    [
+      row(
+        "SR · W = 4 · 1 Mbit/s · p = 5 ms · RR ideal.<br>A 2 000 bits úteis juntam-se 500 de correção. Ainda falham 5 % das tramas. Superamos os 546 kbit/s úteis sem correção?",
+      ),
+      eq("t = 2,5 ms  ⇒  1 + 2a = 1 + 10/2,5 = 5", 1),
+      eq("S ≈ (4/5) × 0,95 = 76 %", 2),
+      eq("760 × 2 000/2 500 = 608 kbit/s úteis", 3),
+    ],
+    [
+      "Vamos proteger os mesmos dois mil bits com um código corretor, a tal FEC. Os erros que o código não consegue corrigir ainda obrigam a repetir a trama. O enunciado já dá a fração que falha depois da correção. Compensa gastar mais quinhentos bits em cada envio?",
+      "No fio contam os dois mil e quinhentos bits. Cada trama demora dois milissegundos e meio a sair. Agora a janela cobre quatro dos cinco tempos de trama do ciclo.",
+      "Em cada cem tentativas, noventa e cinco passam. Multiplico por quatro quintos e obtenho setenta e seis por cento de eficiência. A um megabit por segundo são setecentos e sessenta quilobits por segundo, incluindo a correção.",
+      "Só dois mil em cada dois mil e quinhentos bits pertencem ao ficheiro. Multiplica por essa fração. Chegam seiscentos e oito quilobits úteis por segundo. Neste caso compensa, porque antes ficávamos pelos quinhentos e quarenta e seis.",
     ],
   ),
   s(
@@ -625,7 +661,24 @@ export default [
     [
       "Queremos comparar duas estratégias para uma transferência longa com dados sempre disponíveis. Chamamos S zero à eficiência que já calculaste sem erros. Desprezamos o tempo de transmitir os RR e supomos que estes chegam sempre. O ponto delicado é o tempo que perdes depois de uma falha.",
       "Na aproximação seletiva, cada erro custa a própria tentativa. As tramas boas adiantadas aproveitam-se. Multiplicas a fração de oportunidades disponíveis pela probabilidade de sucesso.",
-      "Em Go-Back-N com janela suficiente para transmissão contínua, o modelo cobra mais uma ida e volta por falha. Por cada cem tentativas relevantes, se dez falharem, aproveitas noventa e gastas cem tempos mais dez vezes dois a. Divide tudo por cem e aparece a fórmula. Uma janela curta, um pedido tardio ou um timeout diferente exigem rever a cronologia.",
+      "Em Go-Back-N com janela suficiente para transmissão contínua, o modelo cobra mais uma ida e volta por falha. Por cada cem tentativas relevantes, se dez falharem, aproveitas noventa e gastas cem tempos mais dez vezes dois a. Divide tudo por cem e aparece a fórmula. E se a janela encher antes de a resposta voltar?",
+    ],
+  ),
+  q(
+    "E se o emissor já tiver parado?",
+    [
+      row(
+        "GBN · W = 3 · t = 1 ms · p = 2 ms · RR ideal.<br>FER = 10 %, erros independentes. Qual é a eficiência no modelo da cadeira?",
+      ),
+      eq("W &lt; 1 + 2a  ⇒  S<sub>0</sub> = 3/5", 1),
+      eq("S ≈ S<sub>0</sub> × (1 − e) / (1 + (W − 1)e)", 2),
+      eq("S ≈ (3/5) × 0,9 / 1,2 = 45 %", 3),
+    ],
+    [
+      "A probabilidade de uma trama falhar, e, é zero vírgula um. Com três lugares e uma ida e volta de quatro milissegundos, podes mesmo deitar fora quatro tramas depois de uma falha? Conta quantas cabem atrás da primeira.",
+      "O primeiro ciclo dura cinco tempos de trama. Só conseguimos usar três. Mesmo sem erros, a eficiência fica pelos sessenta por cento.",
+      "Neste modelo, uma falha custa a própria tentativa e mais os outros dois lugares da janela. Daí o W menos um no denominador. Se W fosse um, só repetíamos a própria trama e voltávamos a Stop and Wait.",
+      "Por cada dez tentativas, em média, nove resultam e uma desperdiça dois lugares extra. Aproveitamos nove lugares em doze. Multiplica pelos três quintos e obténs quarenta e cinco por cento. Para descobrir a BER a partir de uma eficiência, primeiro compara a meta com a eficiência sem erros. Se for possível, isola a FER nesta conta e depois desfaz a potência que liga a FER à BER.",
     ],
   ),
   q(
@@ -650,7 +703,7 @@ export default [
       "Ao duplicar a trama, o canal fica ocupado durante o dobro do tempo em cada envio, mas o enunciado também duplica a probabilidade de erro. Calcula as quatro eficiências. Olha com atenção para as janelas máximas. A mesma quantidade de bits de numeração dá limites diferentes.",
       "Em Go-Back-N tens trinta e um lugares, suficientes para ambos os casos. Repara no denominador. Vinte e quatro vezes um por cento e doze vezes dois por cento dão ambos zero vírgula vinte e quatro. Será que isto torna as eficiências iguais?",
       "Os numeradores diferem. A trama maior tem uma probabilidade de sucesso ligeiramente inferior e aqui perde por menos de um ponto percentual.",
-      "Em repetição seletiva só tens dezasseis lugares. Com a trama curta multiplicas dezasseis sobre vinte e cinco por zero vírgula noventa e nove. A comprida já enche o canal e só descontas os erros. A escolha muda com a janela.",
+      "Em repetição seletiva só tens dezasseis lugares. Com a trama curta multiplicas dezasseis sobre vinte e cinco por zero vírgula noventa e nove. A comprida já enche o canal e só descontas os erros. Se te derem uma BER fixa, recalcula a FER e o tempo de envio para cada tamanho permitido antes de comparar os débitos úteis.",
     ],
   ),
   q(

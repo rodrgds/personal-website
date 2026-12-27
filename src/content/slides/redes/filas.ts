@@ -61,7 +61,7 @@ export default [
       row("Atraso nesta saída = 6 − 1 = 5 ms.", 2),
     ],
     [
-      "Imagina dois pacotes à porta de saída de um router. O servidor é a interface que coloca os bits na ligação. O pacote A começa logo a sair. Um milissegundo depois chega B, o ponto laranja. B precisa de dois milissegundos de transmissão. Em que instante achas que o último bit de B consegue sair?",
+      "Imagina dois pacotes à porta de saída de um router. Chamamos interface ao ponto onde o router se liga ao meio. Aqui a interface faz de servidor. Põe os bits na ligação, um pacote de cada vez. O pacote A começa logo a sair. Um milissegundo depois chega B, o ponto laranja. B precisa de dois milissegundos de transmissão. Em que instante achas que o último bit de B consegue sair?",
       "A ainda ocupa a saída até aos quatro milissegundos. Por isso B espera três, mesmo sem ter mais ninguém à sua frente na zona de espera. A seguir recebe o seu serviço, que aqui significa transmitir os bits.",
       "O relógio marca seis quando B sai, mas ele chegou ao fim de um. Passou cinco milissegundos no sistema. O tempo de propagação até à outra ponta fica fora desta medição.",
     ],
@@ -257,7 +257,7 @@ export default [
     [
       "Tens uma medição das saídas e do tempo de inatividade. Recupera a velocidade da ligação e depois a probabilidade pedida. Sublinha pelo menos. A resposta tem de incluir instantes em que encontras três, quatro ou mais pacotes. Há uma maneira de o fazer com apenas duas probabilidades.",
       "A linha trabalha oitenta por cento do tempo. Como a fila é estável e não há perdas, entram tantos pacotes como saem em média. Divide quatrocentos por zero vírgula oito. Cada pacote traz seis mil bits e a linha suporta três megabits por segundo.",
-      "O estado vazio ocupa vinte por cento do tempo. Um pacote sozinho ocupa dezasseis por cento. Nesse caso há transmissão mas ninguém à espera.",
+      "O estado vazio ocupa vinte por cento do tempo. Um pacote sozinho ocupa dezasseis por cento. Nesse caso há transmissão mas ninguém à espera. Por isso, se «fila vazia» incluir o servidor, a resposta é vinte por cento. Se a pergunta for «ninguém à espera», junta os dois estados. Dá trinta e seis por cento.",
       "Retira esses dois casos de cem por cento. Sobram sessenta e quatro por cento. Exatamente dois teria probabilidade bem menor, doze vírgula oito por cento.",
     ],
   ),
@@ -314,7 +314,14 @@ export default [
               y = 337 - 1500 / (100 - n);
             return (
               dot(x, y, 10) +
-              txt(x - 30, y - 12, 1000 / (100 - n) + " ms", "blue", 40, "end")
+              txt(
+                x - 30,
+                Math.max(32, y - 28),
+                1000 / (100 - n) + " ms",
+                "blue",
+                40,
+                "end",
+              )
             );
           }),
           txt(530, 115, "chegadas por segundo →", "muted", 40),
@@ -367,7 +374,7 @@ export default [
     [
       "A saída tem uma capacidade de um vírgula seis megabits por segundo. Recebe trezentos pacotes por segundo, com quatro mil bits em média. Primeiro duplica ambos os débitos, mantendo o comprimento médio. Nos outros dois só encurtas os pacotes, mas tens de escolher o que fica constante. Tenta prever em quais a ocupação média do sistema muda.",
       "Se ambas as taxas duplicam, o quociente continua em três quartos. Há os mesmos três pacotes em média. A diferença entre taxas duplica e o tempo passa para metade.",
-      "Se cada pacote traz metade dos bits, precisas do dobro dos pacotes para manter o mesmo débito em bits por segundo. A saída também serve o dobro. As contas coincidem.",
+      "Se cada pacote traz metade dos bits, precisas do dobro dos pacotes para manter o mesmo débito em bits por segundo. A saída também serve o dobro. Para os mesmos três pacotes em média, guardas metade dos bits se os lugares se ajustarem ao tamanho. Mas tens o dobro dos cabeçalhos por segundo para processar e, se forem de tamanho fixo, ocupam o dobro da fração de cada pacote.",
       "Se manténs o número de chegadas por segundo, só a taxa de serviço duplica. A diferença sobe para quinhentos pacotes por segundo. Dois milissegundos de permanência a trezentas chegadas por segundo dão zero vírgula seis pacotes.",
     ],
   ),
@@ -446,8 +453,8 @@ export default [
       row("Exemplo com B = 4 · estados 0, 1, 2, 3 e 4.", 1),
     ],
     [
-      "Até aqui a fila podia crescer sem limite. Agora tens quatro lugares ao todo. O primeiro pacote já está em transmissão. Os outros três esperam. Uma nova chegada encontra a casa cheia e é recusada. Com serviço fixo de dois milissegundos, o último admitido pode esperar até três serviços, seis milissegundos. Se forem quatro lugares de espera além do servidor, a capacidade total passa a cinco.",
-      "Entre estados vizinhos mantém-se a razão ró. Começa com peso um no vazio e multiplica sucessivamente por ró até ao último estado. Para obter uma probabilidade, divide o peso pretendido pela soma de todos os pesos. Como as chegadas são de Poisson, veem a casa cheia na mesma proporção de tempo em que ela está cheia. Daí a probabilidade de perda ser a do estado B.",
+      "Há quatro lugares, ou buffers. Um pacote sai e três esperam. Quem chegar agora fica de fora. Se fossem quatro lugares só de espera, a capacidade total seria cinco. E com os quatro da figura mas serviço fixo de dois milissegundos? Em M/D/1/4 o último admitido esperaria no máximo três serviços, seis milissegundos.",
+      "Voltando ao serviço exponencial, começa com peso um no vazio e multiplica por ró a cada passo. Para mais de dois pacotes, por exemplo, soma os pesos de três e quatro e divide pela soma de todos. Para a perda, usa só o peso de quatro no numerador. As chegadas de Poisson veem a casa cheia na mesma fração de tempo em que ela está cheia.",
     ],
   ),
   q(
@@ -474,7 +481,7 @@ export default [
     ],
     [
       "O tráfego oferecido iguala a capacidade. No modelo sem limite já não conseguirias calcular um atraso médio finito. Aqui há dez lugares e pode haver perdas. Quantos estados consegues enumerar? Conta também a possibilidade de não estar lá ninguém.",
-      "Ró vale um. Todas as potências de um valem um, portanto todos os estados têm o mesmo peso. De zero a dez há onze estados. Só o último rejeita chegadas. Perdes um em onze.",
+      "Ró vale um. Todas as potências de um valem um, portanto todos os estados têm o mesmo peso. De zero a dez há onze estados. Só o último rejeita chegadas. Perdes um em onze. Se pedirem uma perda de um por cento ou menos, precisas de cem estados, portanto noventa e nove lugares. Para ficar abaixo de um por cento precisas de mais um lugar.",
       "Em média perdem-se dez dos cento e dez pacotes oferecidos por segundo. Entram cem. A linha até fica inativa um onze avos do tempo, apesar da carga oferecida.",
       "Com estados igualmente prováveis, a média fica a meio, nos cinco pacotes. Para calcular a permanência dos aceites, usa em Little os cem que entram por segundo. Os rejeitados nunca ocuparam um lugar.",
     ],
@@ -482,9 +489,7 @@ export default [
   q(
     "Perder menos de 1 %",
     [
-      row(
-        "M/M/1/B · ρ = 0,75. Procura o menor B. Depois repete a análise para ρ = 1,25.",
-      ),
+      row("M/M/1/B · Qual é o menor B para ρ = 0,75? E para ρ = 1,25?"),
       eq("Se ρ ≠ 1, P(B) = (1 − ρ)ρ<sup>B</sup> / (1 − ρ<sup>B+1</sup>)", 1),
       table(
         [
@@ -532,7 +537,7 @@ export default [
     [
       "Uma rajada é um período curto de tráfego intenso. Usa aqui uma aproximação contínua, como água que entra e sai de um depósito. A entrada excede o serviço durante a rajada. Quanto tempo pode durar até encher o espaço disponível? E quantos pacotes terão entrado nesse intervalo?",
       "Em cada segundo entram cento e vinte e saem cem. A memória acumula a diferença, vinte pacotes por segundo. Com vinte lugares livres, ao fim de um segundo atinge o limite. Se a rajada continuar, o excesso perde-se.",
-      "Nesse segundo já passaram pela entrada cento e vinte pacotes. Cem saíram e vinte ficaram. Dividir vinte por cento e vinte ignoraria o serviço simultâneo. Se o exercício der instantes discretos de chegada e partida, desenha os eventos, porque a ordem nos empates pode contar.",
+      "Entraram cento e vinte pacotes. Cem saíram e vinte ficaram. Se te derem instantes de chegada e partida, desenha os eventos. A ordem nos empates pode contar.",
     ],
   ),
   s(
@@ -606,7 +611,7 @@ export default [
       "A saída trabalha sessenta por cento do tempo em todos os casos. Começa com as chegadas aleatórias e compara os dois tipos de serviço. Quando passas a pacotes todos iguais, será que a espera desaparece? Faz a conta numa só unidade, por exemplo em milissegundos.",
       "Para a distribuição exponencial, a média dos quadrados é duas vezes o quadrado da média. Usa zero vírgula quinze chegadas por milissegundo. Multiplica por trinta e dois e divide por duas vezes zero vírgula quatro. Obténs seis milissegundos de espera.",
       "Se todos demoram quatro, o quadrado vale sempre dezasseis. A espera cai para metade. O total passa de dez para sete, porque o serviço continua a durar quatro.",
-      "Com chegadas também regulares, há seis vírgula sessenta e sete milissegundos entre pacotes. Cada transmissão acaba antes da próxima chegada. Partindo do vazio, ninguém espera. Aqui já não usamos a fórmula de Poisson.",
+      "Com seis vírgula sessenta e sete milissegundos entre chegadas, ninguém espera. Por Little, há zero vírgula seis pacotes no sistema em média. E se três fontes enviarem ao mesmo tempo de vinte em vinte milissegundos? Tens os mesmos cento e cinquenta pacotes por segundo. Mas em cada grupo esperam zero, quatro e oito milissegundos. A espera média passa a quatro.",
     ],
   ),
   pausa(

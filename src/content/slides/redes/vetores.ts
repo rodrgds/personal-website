@@ -190,7 +190,7 @@ export default [
   q(
     "Mudou só uma ligação",
     [
-      row("Mesmo destino, 200.0.0.0/24. Que par escreves agora?"),
+      row("R1 procura 200.0.0.0/24. Qual é a nova gateway e o custo?"),
       offers([3, 6, 9], [11, 7, 8]),
       row("Via 110.0.9.2 custa agora 9 + 8 = 17.", 1),
       eq("min(14, 13, 17) = 13   →   110.0.8.2,13", 2),
@@ -278,7 +278,7 @@ export default [
   ),
   escolha(
     "Quando é que A sabe?",
-    "A, B, C e D formam uma linha, por esta ordem. Os custos são 2, 1 e 5. A rede estabilizou. O último custo desce para 2 e C atualiza logo a sua distância a D. Em rondas síncronas, que custo vê A até D após cada uma das duas primeiras trocas?",
+    "Rede estável · A ↔ B ↔ C ↔ D, custos 2, 1 e 5.<br>C atualiza o custo até D de 5 para 2. Que custo vê A até D após cada uma das duas primeiras rondas síncronas?",
     ["5 e 5", "8 e 5", "8 e 8", "5 e 8"],
     "B",
     "Na primeira troca, B anuncia a A o custo que tinha no início, 6.",
@@ -472,7 +472,7 @@ export default [
     [
       "Última alteração. O cabo entre dois e sete tem agora custo quatro em ambas as pontas. Tudo o resto custa um. Reconstrói a árvore sem olhar para a resposta anterior. Qual é a raiz, por onde sai sete para chegar a ela e em que ponta de que cabo fica o bloqueio?",
       "A raiz continua a ser um. Dois e quatro continuam a uma unidade dela. Sete pagaria cinco via dois e paga dois via quatro. Escolhe a porta para quatro. O identificador mais baixo de dois só seria relevante num empate.",
-      "No segmento entre dois e sete, dois oferece distância um e sete oferece dois. Dois fica com a porta designada. Sete bloqueia a sua porta para dois. Com a rede local sem ciclos e as rotas IP calculadas, já podemos perguntar como é que uma aplicação usa tudo isto.",
+      "No segmento entre dois e sete, dois oferece distância um e sete oferece dois. Dois fica com a porta designada. Sete bloqueia a sua porta para dois. Agora imagina uma trama de origem A a entrar em sete. Mesmo que seja difundida, só chega a dois pelo caminho quatro, um, dois. O switch dois aprende A na porta para um. Para preencher as tabelas, risca primeiro as ligações bloqueadas e segue cada trama pela árvore.",
     ],
   ),
   escolha(
@@ -484,7 +484,7 @@ export default [
     [
       "Lê cada mensagem como raiz proposta, distância do emissor à raiz e identificador do emissor. Temos só duas portas candidatas, com custos locais diferentes. Escreve a tua escolha e guarda o número que usaste para desempatar, se for preciso.",
       "As duas propostas apontam para a ponte um. À distância anunciada por cada vizinha somamos o custo da porta por onde a alcançamos. O resultado é cinco pelas duas portas.",
-      "O empate resolve-se aqui pelo identificador da ponte emissora. A ponte dois vence a cinco. Ficamos com P e custo cinco. A alternativa com Q e custo cinco parece razoável se olhares para a menor distância anunciada depois de já teres considerado o custo da porta.",
+      "O empate resolve-se aqui pelo identificador da ponte emissora. A ponte dois vence a cinco. Ficamos com P e custo cinco. A distância anunciada já entrou na soma. Não a voltes a usar para desempatar. Com a rede local sem ciclos e as rotas IP calculadas, já podemos ver como é que uma aplicação usa tudo isto.",
     ],
   ),
 ];

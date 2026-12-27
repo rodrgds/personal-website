@@ -34,7 +34,7 @@ export default [
     "01 · Quantas fases?",
     [
       row(
-        "Uma modulação de fase transporta 96 kbit/s a 24 ksímbolos/s. Todos os símbolos codificam o mesmo número de bits.",
+        "Uma modulação de fase transporta 96 kbit/s a 24 ksímbolos/s. Cada símbolo leva o mesmo número de bits, sem redundância.",
       ),
       opcoes(["4 fases", "16 fases", "8 fases"], "B", 2),
       row("96 / 24 = 4 bits por símbolo", 1),
@@ -79,7 +79,7 @@ export default [
     "04 · Quando a janela dá a volta",
     [
       row(
-        "Go-Back-N, números de 0 a 7. As únicas tramas pendentes são as indicadas. Que retransmissões se seguem?",
+        "Go-Back-N, números de 0 a 7. Antes do REJ, só estão por confirmar as três tramas abaixo. Quais se repetem e por que ordem?",
       ),
       eq("!I(6).!I(7).!I(0).?REJ(7)"),
       opcoes(
@@ -195,7 +195,7 @@ export default [
     "10 · Quando chega a página?",
     [
       row(
-        "HTML e três imagens pequenas no mesmo servidor. TCP novo, HTTP/1.1 persistente, sem pipelining. Ignora DNS, TLS e tempos de transmissão.",
+        "HTML e três imagens no mesmo servidor. Uma só ligação TCP nova, HTTP/1.1 persistente, sem pipelining. Quantos RTT até à última imagem? Ignora DNS, TLS e tempos de transmissão.",
       ),
       opcoes(["3 RTT", "5 RTT", "8 RTT"], "B", 2),
       row("1 para abrir + 1 para o HTML + 3 para as imagens", 1),
@@ -210,7 +210,7 @@ export default [
     "11 · Débito sem erros",
     [
       row(
-        "Selective Repeat a 1 Mbit/s. Tramas de 500 B, números de 3 bits, propagação de 14 ms por sentido. Confirmações imediatas de duração desprezável. Qual é o débito máximo?",
+        "Selective Repeat a 1 Mbit/s. Tramas de 500 B, números de 3 bits, propagação de 14 ms por sentido. Confirmações imediatas de duração desprezável. Qual é o débito máximo em kbit/s?",
       ),
       fig(
         225,
@@ -249,19 +249,19 @@ export default [
         "Cada tentativa ocupa o mesmo tempo. Só se repete a trama que falhou.",
       ),
       eq("P(sucesso) = (1 − 10⁻⁴)⁴⁰⁰⁰ ≈ 0,6703", 1),
-      eq("S ≈ (16 / 32) × 0,6703 ≈ 33,51 %", 2),
+      eq("S = (16 / 32) × 0,9999⁴⁰⁰⁰ ≈ 33,52 %", 2),
     ],
     [
       "Mantemos a mesma janela. Aqui a letra p representa o tempo de propagação. A probabilidade de errar um bit está indicada por BER. Assumimos confirmações sem erros e o modelo simplificado de repetição seletiva que usámos no capítulo das janelas. Pede-se a eficiência, em percentagem.",
       "Uma trama atravessa a ligação sem erros quando acertamos quatro mil vezes seguidas. Na calculadora, começa por abrir o parêntesis. Um menos dez elevado a menos quatro, fecha o parêntesis e eleva o resultado a quatro mil. Dá cerca de zero vírgula sessenta e sete.",
-      "Só transmitimos durante dezasseis dos trinta e dois milissegundos do ciclo. A fração de tentativas bem sucedidas aplica-se a essa metade. Obtemos cerca de trinta e três vírgula cinco por cento. Se te deu sessenta e sete por cento, faltou considerar a espera.",
+      "Só transmitimos durante dezasseis dos trinta e dois milissegundos do ciclo. Multiplica essa metade pelo valor que ficou na calculadora. Só agora arredondas. Dá trinta e três vírgula cinquenta e dois por cento. Se te deu sessenta e sete por cento, faltou considerar a espera.",
     ],
   ),
   q(
     "13 · Basta aumentar a janela?",
     [
       row(
-        "SR a 1 Mbit/s, tramas de 4 000 bits, p = 14 ms. BER = 10⁻⁴, erros independentes e confirmações ideais. Pretende-se W = 8. Quantos bits de numeração são precisos? E que eficiência se obtém?",
+        "SR a 1 Mbit/s, tramas de 4 000 bits, propagação de 14 ms por sentido. BER = 10⁻⁴, erros independentes e confirmações ideais. Para W = 8, quantos bits de numeração são precisos? Qual é a eficiência?",
       ),
       row("2ᵏ ≥ 2W = 16", 1),
       eq("São precisos pelo menos 4 bits.", 1),
@@ -270,7 +270,7 @@ export default [
     ],
     [
       "Alguém propõe duplicar a janela. Antes de calcular a nova eficiência, confirma se podemos fazê-lo com o formato original. Mantemos a dimensão total das tramas e o mesmo modelo de erros. Tenta responder às duas partes.",
-      "Com três bits, os oito números ficariam todos ocupados numa janela de oito. Como distinguir a repetição de uma trama antiga do início de uma janela nova? Em repetição seletiva precisamos de pelo menos dezasseis números. Com quatro bits já conseguimos.",
+      "Se o enunciado aumentar a janela, confirma também se a numeração ainda chega. Com três bits, os oito números ficariam todos ocupados numa janela de oito. Como distinguir a repetição de uma trama antiga do início de uma janela nova? Em repetição seletiva precisamos de pelo menos dezasseis números. Com quatro bits já conseguimos.",
       "As oito transmissões seguidas ocupam os trinta e dois milissegundos até chegar a primeira confirmação. Desaparece a espera imposta pela janela. Os erros continuam lá. O teto passa a ser a probabilidade de sucesso de uma tentativa, cerca de sessenta e sete por cento.",
     ],
   ),
@@ -421,7 +421,7 @@ export default [
     "19 · O que vê o servidor?",
     [
       row(
-        "O router traduz a origem para o IP da sua interface externa. Que par de IP, origem e destino, chega ao servidor?",
+        "O router traduz a origem para o IP da sua interface externa. Que endereços IP de origem e destino vê o servidor?",
       ),
       fig(
         278,
@@ -452,7 +452,7 @@ export default [
     "20 · Qual é a gateway?",
     [
       row(
-        "R recebe três vetores de distâncias para 203.0.113.0/24. Indica o endereço do próximo salto e o custo total.",
+        "Três vizinhos de R anunciam distâncias até 203.0.113.0/24. Indica o endereço do próximo salto e o custo total.",
       ),
       table([
         ["Vizinho", "Custo até ele", "Custo anunciado"],
@@ -473,7 +473,7 @@ export default [
     "A Inês já viu a fotografia?",
     [
       row(
-        "Os 300 bytes chegaram ao TCP da Inês. O servidor recebeu a confirmação. Já sabemos se ela viu a imagem?",
+        "Os 3 MB chegaram ao TCP da Inês. O servidor recebeu a confirmação. Já sabemos se ela viu a imagem?",
       ),
       fig(
         385,
@@ -483,7 +483,7 @@ export default [
         box(714, 84, 341, 135),
         txt(885, 151, "TCP da Inês", "blue"),
         arrow(422, 110, 696, 110, "blue", 6),
-        txt(557, 60, "300 bytes", "blue", 42),
+        txt(557, 60, "3 MB", "blue", 42),
         arrow(696, 192, 422, 192, "green", 6),
         txt(557, 243, "ACK", "green", 42),
         at(
@@ -502,7 +502,7 @@ export default [
       row("Uma confirmação de leitura já é uma mensagem da aplicação.", 2),
     ],
     [
-      "Falta uma última pergunta. Voltamos ao desenho inicial, agora com a fotografia inteira no telemóvel da Inês. Para simplificar, imaginámos uma imagem minúscula, com trezentos bytes. O servidor acabou de receber uma confirmação TCP que cobre todos esses bytes. Pode já pôr um visto de mensagem lida ao lado da fotografia?",
+      "Falta uma última pergunta. Voltamos à fotografia de três megabytes do início. Os dados já chegaram ao telemóvel da Inês. O servidor acabou de receber uma confirmação TCP que cobre todos esses bytes. Pode já pôr um visto de mensagem lida ao lado da fotografia?",
       "Segue a seta verde até ao ponto de partida. Quem a enviou foi o TCP do telemóvel. A Inês podia ter pousado o telemóvel e ido jantar. Até a aplicação podia estar ocupada com outra tarefa. A confirmação diz ao servidor que os bytes chegaram ao transporte do outro lado.",
       "A aplicação ainda tem de ler os bytes e mostrar a fotografia. Para avisar que a conversa foi aberta, pode enviar uma mensagem própria ao servidor. Até esse aviso só prova aquilo que a aplicação decidiu medir. Se conseguires pegar numa confirmação e explicar quem a enviou, a quem e com que significado, já estás a pensar por camadas. Bom estudo e boa sorte no exame!",
     ],

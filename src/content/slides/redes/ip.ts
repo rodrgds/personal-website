@@ -91,7 +91,7 @@ export default [
     [
       "Em IPv4 usamos o protocolo de resolução de endereços, ARP, de Address Resolution Protocol. A primeira coisa que A faz é consultar uma pequena tabela temporária, a cache ARP. Está vazia. Se ainda não conhece o endereço Ethernet de E, que endereço de destino pode escrever na trama do pedido? E qual é o IP que vai procurar?",
       "O pedido vai em broadcast Ethernet. Seis pares de efes em hexadecimal representam quarenta e oito uns. Todos nesta rede local recebem a pergunta pelo dez, quatro, oito, um. O pedido já inclui o IP e o MAC de A.",
-      "E reconhece o seu IP e responde diretamente a A. Durante algum tempo, A pode reutilizar a associação. O pedido nunca precisou de atravessar o router.",
+      "E reconhece o seu IP e responde diretamente a A. Durante algum tempo, A pode reutilizar a associação. Se A contactar outro destino através de E, a entrada ainda serve. E se o próximo salto de R for outro router? Sem o MAC desse vizinho, R pergunta pelo IP dele em difusão na rede de saída.",
     ],
   ),
   q(
@@ -132,6 +132,23 @@ export default [
       "Recomeçamos do zero. Nenhuma das quatro interfaces conhece os vizinhos. B usa D como router por omissão. Cada interface que recebe um pedido ARP para si guarda os dados de quem perguntou. As entradas duram até ao fim da troca. Quantos pedidos ARP precisas de ver se juntares as duas capturas, incluindo a viagem de volta?",
       "A pergunta por E. E aprende o MAC de A com o próprio pedido. Na outra rede, R usa D para perguntar por B. B fica logo a conhecer o MAC de D. Até aqui houve dois pedidos, cada um com a sua resposta.",
       "Para voltar, B já sabe entregar a D e E já sabe entregar a A. O que evita novas perguntas é a aprendizagem com o pedido. O simples facto de existir tráfego nos dois sentidos não duplica o número de pedidos.",
+    ],
+  ),
+  escolha(
+    "O que chega à porta 3?",
+    "A, o router R e C usam as portas 1, 2 e 3 de um switch na mesma VLAN. A conhece o MAC de R e envia um pacote para outra rede via R. A tabela do switch está vazia. Que trama sai pela porta 3?",
+    [
+      "Um pedido ARP",
+      "Nenhuma trama",
+      "Dados com MAC de R",
+      "Dados com MAC de C",
+    ],
+    "C",
+    "A já sabe construir a trama. O switch ainda não sabe onde está R.",
+    [
+      "Imagina que observas o cabo ligado à porta três com uma captura que vê todas as tramas. Interessa apenas o primeiro envio de A. Ainda não houve nenhuma resposta do router. Escolhe o que verias nesse cabo.",
+      "O pedido ARP é desnecessário porque o emissor já conhece o endereço físico do próximo salto. Ao receber a trama, o switch aprende A na porta um. A sua própria tabela ainda não associa R a nenhuma porta.",
+      "Por isso sai uma cópia pela dois e outra pela três. A trama continua endereçada ao MAC de R. O switch não altera o destino de cada cópia. Normalmente a placa de C ignora esta trama, mas ela passou no cabo. A cache ARP e a tabela do switch podem estar em estados diferentes.",
     ],
   ),
   s(
@@ -286,26 +303,9 @@ export default [
       row("O aviso é um novo datagrama, de R2 para A.", 2),
     ],
     [
-      "O comando ping envia um pedido de eco ICMP e espera uma resposta de eco. Mas imagina que as tabelas estão mal e o pacote anda às voltas. Para impedir que circule para sempre existe o TTL. Na prática funciona como um orçamento de saltos. Cada router retira uma unidade antes de reencaminhar. Onde acaba este pedido?",
+      "Um ping para cento e vinte e sete, zero, zero, um testa a própria máquina. É o endereço de loopback e o pedido nem sai para o cabo. Agora A faz ping a B. E se as tabelas estiverem mal e o pacote andar às voltas? Para impedir que circule para sempre, o TTL funciona como um orçamento de saltos. Cada router retira uma unidade antes de reencaminhar. Onde acaba este pedido?",
       "R1 recebe dois, subtrai um e atualiza a soma de verificação do cabeçalho, porque o TTL mudou. R2 recebe um. A subtração dá zero. R2 descarta o pedido e B nunca o vê.",
       "Normalmente, R2 envia a A uma mensagem ICMP de tempo excedido. É outro datagrama, com o seu próprio TTL. Um ping sem resposta também pode significar que alguém filtrou a mensagem.",
-    ],
-  ),
-  escolha(
-    "O que chega à porta 3?",
-    "A, o router R e C usam as portas 1, 2 e 3 de um switch na mesma VLAN. A conhece o MAC de R e envia um pacote para outra rede via R. A tabela do switch está vazia. Que trama sai pela porta 3?",
-    [
-      "Um pedido ARP",
-      "Nenhuma trama",
-      "Dados com MAC de R",
-      "Dados com MAC de C",
-    ],
-    "C",
-    "A já sabe construir a trama. O switch ainda não sabe onde está R.",
-    [
-      "Imagina que observas o cabo ligado à porta três com uma captura que vê todas as tramas. Interessa apenas o primeiro envio de A. Ainda não houve nenhuma resposta do router. Escolhe o que verias nesse cabo.",
-      "O pedido ARP é desnecessário porque o emissor já conhece o endereço físico do próximo salto. Ao receber a trama, o switch aprende A na porta um. A sua própria tabela ainda não associa R a nenhuma porta.",
-      "Por isso sai uma cópia pela dois e outra pela três. A trama continua endereçada ao MAC de R. O switch não altera o destino de cada cópia. Normalmente a placa de C ignora esta trama, mas ela passou no cabo. A cache ARP e a tabela do switch podem estar em estados diferentes.",
     ],
   ),
   q(
@@ -487,9 +487,7 @@ export default [
   s(
     "O mesmo IP em duas casas",
     [
-      row(
-        "Dois computadores podem usar 10.4.8.12 em redes privadas separadas.",
-      ),
+      row("Duas redes privadas distintas podem usar o mesmo IP, 10.4.8.12."),
       table([
         ["Bloco privado IPv4", "Até onde vai"],
         ["10.0.0.0/8", "10.255.255.255"],
@@ -534,7 +532,9 @@ export default [
   q(
     "Para quem é a resposta?",
     [
-      row("O cliente .13 contacta 203.0.113.8:443."),
+      row(
+        "O cliente .13 contacta 203.0.113.8:443. Que pares de IP e porta vê o servidor? E o router e o cliente na resposta?",
+      ),
       table([
         ["Cliente", "Tradução no router"],
         ["10.4.8.12:5100", "198.51.100.7:40001"],
@@ -545,10 +545,41 @@ export default [
       eq("203.0.113.8:443 → 10.4.8.13:5100", 3),
     ],
     [
-      "Escreve a origem e o destino em três momentos. Primeiro, o pedido quando chega ao servidor. Depois, a resposta quando chega à interface pública do router. Finalmente, a resposta quando chega ao computador. Em cada linha, à esquerda da seta vai a origem. Se o exame pedir apenas o cabeçalho IP, omite as portas, que pertencem à camada de transporte.",
+      "Escreve a origem e o destino em três momentos. Primeiro, o pedido quando chega ao servidor. Depois, a resposta quando chega à interface pública do router. Finalmente, a resposta quando chega ao computador. Em cada linha, à esquerda da seta vai a origem. Na camada dois, L2, lês o MAC. Na três, L3, lês o endereço IP. A porta pertence à quatro, L4. Se te pedirem só o cabeçalho IP, omite as portas.",
       "O pedido sai com a origem pública e a porta quarenta mil e dois. A tradução de origem deixa o destino do pedido intacto.",
       "O servidor responde a quem viu. Trocam-se os lados da seta. O destino ainda é o endereço público do router.",
       "O router consulta a tabela pela tradução e recupera o segundo cliente, ponto treze, porta cinco mil e cem. A origem da resposta continua a ser o servidor.",
+    ],
+  ),
+  q(
+    "E se o servidor estiver cá dentro?",
+    [
+      row("Um cliente na Internet contacta 198.51.100.7:80."),
+      row(
+        "O router encaminha essa porta para 10.4.8.12:8080. Que destino tem o pedido de cada lado? E que origem tem a resposta?",
+      ),
+      table(
+        [
+          ["Onde capturas", "Destino do pedido", "Origem da resposta"],
+          [
+            "Na Internet",
+            "198.51.100.7:80",
+            '<span data-show="2">198.51.100.7:80</span>',
+          ],
+          [
+            "Na rede privada",
+            "10.4.8.12:8080",
+            '<span data-show="2">10.4.8.12:8080</span>',
+          ],
+        ],
+        [0, 1, 1],
+      ),
+      row("Na Internet, o cliente só vê o par público.", 2),
+    ],
+    [
+      "Até aqui o primeiro pacote saía de casa. Agora vem de fora. Para o router saber a quem o entregar, configurámos uma regra fixa de encaminhamento de portas, ou port forwarding. Desenha a fronteira e escreve o par de endereço e porta do servidor de cada lado.",
+      "O pedido chega ao endereço público na porta oitenta. Ao entrar na rede privada, o destino passa a ser ponto doze, porta oito mil e oitenta. Nesta regra, o IP e a porta de origem do cliente ficam iguais.",
+      "Lê a tabela de baixo para cima. O servidor responde da porta oito mil e oitenta. Na saída, o router troca a origem pelo par público. Na primeira trama Ethernet do lado público, o MAC de origem é o da interface de saída do router.",
     ],
   ),
   q(
@@ -601,7 +632,7 @@ export default [
       eq("Total = 820 B · offset = 100 · MF = 1", 3),
     ],
     [
-      "Os fragmentos chegaram por esta ordem. Tens a garantia de que se perdeu um único fragmento e de que os dados cobriam o datagrama original sem repetições. Desenha uma régua de bytes antes de tentares preencher a linha em falta.",
+      "Antes de passarmos ao IPv6, volta à fragmentação. Os fragmentos chegaram por esta ordem. Tens a garantia de que se perdeu um único fragmento e de que os dados cobriam o datagrama original sem repetições. Desenha uma régua de bytes antes de tentares preencher a linha em falta.",
       "O que chegou em segundo tem offset zero e oitocentos bytes de dados. Ocupa do zero ao setecentos e noventa e nove. O outro começa em duzentos vezes oito e leva duzentos bytes. É o último do datagrama porque tem MF a zero.",
       "Entre os dois ficam por preencher os bytes oitocentos a mil quinhentos e noventa e nove. A contagem dá oitocentos. A posição inicial também é oitocentos, mas os dois números têm papéis diferentes.",
       "Ao comprimento junto vinte bytes de cabeçalho. A posição inicial divido por oito. E como há dados depois deste pedaço, MF vale um. A ordem de chegada não entrou em nenhuma conta.",
@@ -622,7 +653,7 @@ export default [
       "Uma das razões para criar a versão seis do IP foi o limite de endereços da versão quatro. Agora são cento e vinte e oito bits. Cada algarismo hexadecimal representa quatro bits. Por isso, quatro algarismos chegam para cada grupo de dezasseis. Tenta abreviar este endereço. Podes retirar zeros à esquerda em cada grupo e substituir uma sequência de grupos nulos por dois pontos seguidos. Que prefixo obténs com uma barra sessenta e quatro?",
       "Começamos dentro de cada grupo. Zero zero quatro dois fica quatro dois. Um grupo todo a zeros fica por enquanto com um zero.",
       "Há quatro grupos nulos consecutivos. Comprimimos essa sequência uma única vez. Se a usássemos duas vezes, não saberíamos quantos grupos faltavam em cada sítio.",
-      "Sessenta e quatro bits correspondem aos primeiros quatro grupos. O quarto vale zero. Para obter a rede, pomos a zero também os últimos quatro.",
+      "Sessenta e quatro bits correspondem aos primeiros quatro grupos. O quarto vale zero. Para obter a rede, pomos a zero também os últimos quatro. Se todos os bits forem zero menos o último, tens o loopback do IPv6, a própria máquina.",
     ],
   ),
   s(
@@ -639,7 +670,7 @@ export default [
         [0, 0, 0, 1, 1],
       ),
       row(
-        "Em IPv6, <i>Next Header</i> identifica o que se segue, incluindo possíveis extensões.",
+        "IPv6 · <i>Next Header</i> indica a extensão ou o protocolo seguinte.",
         1,
       ),
       eq("1200 bytes após a base → 1240 no total", 2),
@@ -684,7 +715,7 @@ export default [
     [
       "Última experiência. Voltamos ao primeiro problema do capítulo, agora numa rede IPv6. Já escolhemos o próximo salto e sabemos o endereço IPv6 desse vizinho. Ainda precisamos de preencher o destino Ethernet. Se procurares pedidos ARP na captura, vais encontrar algum para resolver este endereço?",
       "Em IPv6 usa-se Neighbor Discovery, ou ND. O pedido é uma mensagem ICMPv6 chamada Neighbor Solicitation. Vai em multicast, isto é, para um grupo associado ao endereço procurado. IPv6 não tem broadcast. O vizinho responde com um Neighbor Advertisement e A aprende o MAC.",
-      "Há outra mensagem da mesma família, Router Advertisement. Com ela o router pode anunciar um prefixo e permitir que A forme o seu próprio endereço. Mudou o protocolo, mas mantém-se a pergunta essencial para construir a trama. Quem é o meu próximo vizinho?",
+      "Numa mensagem Router Advertisement, o router pode anunciar um prefixo e permitir que A forme o seu próprio endereço. É a autoconfiguração sem estado, ou SLAAC. Mudou o protocolo, mas mantém-se a pergunta essencial para construir a trama. Quem é o meu próximo vizinho?",
     ],
   ),
 ];

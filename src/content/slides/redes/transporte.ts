@@ -162,16 +162,14 @@ export default [
       row("A aplicação define onde acaba cada mensagem.", 1),
     ],
     [
-      "TCP vem de Transmission Control Protocol. Os dois extremos estabelecem primeiro uma ligação. Cada um pode enviar uma sequência de bytes ao outro. O TCP deteta perdas e volta a enviar os dados em falta. Entrega à aplicação os bytes por ordem, sem repetições. Se não conseguir recuperar, sinaliza uma falha. Aqui o programa escreveu A, B, C de uma vez e D, E, F a seguir.",
+      "TCP vem de Transmission Control Protocol. Atenção ao verbo da pergunta. O que recebe o TCP do IP? Tal como o UDP, recebe um serviço sem ligação e sem garantia de entrega, tanto em IPv4 como em IPv6. E o que oferece à aplicação? Uma ligação fiável nos dois sentidos. O TCP retransmite dados em falta, entrega os bytes por ordem, sem repetições, e sinaliza uma falha se não conseguir recuperar. Aqui o programa escreveu A, B, C de uma vez e D, E, F a seguir.",
       "O outro programa pediu dados e recebeu só A e B. Na leitura seguinte obteve os quatro bytes restantes. Está tudo certo. As fronteiras entre escritas desapareceram. Se cada escrita era uma mensagem, como se sabe onde acaba a primeira? Os programas podem combinar um separador, como uma mudança de linha, ou escrever o comprimento antes de cada mensagem.",
     ],
   ),
   q(
     "UDP ou TCP?",
     [
-      row(
-        "Uma consulta curta, um anexo de correio e uma chamada de voz em direto.",
-      ),
+      row("Uma consulta curta, um anexo de email e uma chamada de voz."),
       table(
         [
           ["Tarefa", "O que importa", "Escolha típica"],
@@ -185,7 +183,7 @@ export default [
     [
       "Tenta escolher um transporte para cada caso. A consulta pede o endereço correspondente a um nome e cabe num só datagrama. A aplicação consegue repetir a pergunta. Para o anexo e para a voz, imagina que faltam vinte milissegundos de dados. Em qual deles aceitarias esperar para recuperar o que falta? Decide antes de veres as escolhas.",
       "Numa consulta curta é comum usar UDP. Evita-se o tempo de abrir uma ligação. Se a resposta faltar, quem fez a pergunta pode repeti-la. Há também consultas de nomes feitas por TCP.",
-      "O anexo precisa de chegar inteiro, por isso o envio de correio usa normalmente TCP. Na chamada, uma amostra que chega depois de o som já ter sido reproduzido perdeu a utilidade. É comum usar UDP e deixar a aplicação disfarçar essa falha.",
+      "O anexo precisa de chegar inteiro, por isso o envio de correio usa normalmente TCP. Na chamada, uma amostra que chega depois de o som já ter sido reproduzido perdeu a utilidade. É comum usar UDP e deixar a aplicação disfarçar essa falha. E para enviar vídeo a um grupo em multicast? Também podes usar UDP. Uma ligação TCP só junta dois extremos.",
     ],
   ),
   s(
@@ -216,7 +214,9 @@ export default [
   q(
     "Quantos sockets no servidor?",
     [
-      row("Dois clientes em A usam a porta 9000 de B."),
+      row(
+        "B aceitou os dois clientes TCP e continua à escuta. Em UDP, quantos sockets bastam?",
+      ),
       table([
         ["Origem", "Destino", "Protocolo"],
         ["A · 5001", "B · 9000", "TCP"],
@@ -269,9 +269,7 @@ export default [
   q(
     "Em quantos pacotes vai o ficheiro?",
     [
-      row(
-        "3500 bytes de dados. MSS de 1460 bytes. Cada pacote leva mais 40 bytes de cabeçalhos.",
-      ),
+      row("3 500 B de dados · MSS de 1 460 B · 40 B de cabeçalhos por pacote."),
       fig(
         195,
         "Divisão dos dados do ficheiro por segmentos TCP.",
@@ -328,7 +326,7 @@ export default [
   ),
   escolha(
     "O servidor vê duas ligações?",
-    "Dois portáteis atrás do mesmo router usam a porta local 5100 e ligam-se por TCP ao mesmo servidor na porta 443. Há um só IP público e ambas as ligações estão ativas. Que portas têm de diferir vistas pelo servidor?",
+    "Dois portáteis partilham um IP público e usam a porta local 5100. Ambos se ligam por TCP à porta 443 do mesmo servidor. Que portas distinguem as duas ligações no servidor?",
     [
       "As duas de destino",
       "As duas de origem",
@@ -369,7 +367,7 @@ export default [
     "10 499 ou 10 500?",
     [
       row(
-        "B espera o byte 10 000. Chega o segmento com SEQ 10 000 e 500 bytes. Nada estava adiantado.",
+        "B espera o byte 10 000. Não há dados fora de ordem.<br>Chega um segmento com SEQ 10 000 e 500 B de dados.",
       ),
       row(
         "Que número tem o último byte? Que ACK sai de B? Qual é o próximo SEQ de dados novos de A?",
@@ -442,7 +440,7 @@ export default [
     ],
     [
       "B já recebeu os bytes até cento e noventa e nove e enviou ACK duzentos. A manda dois segmentos de cem bytes. O primeiro perde-se, como indica a cruz. O segundo chega. Neste exemplo o recetor tem espaço e guarda o segundo segmento. Consegue entregar esses bytes à aplicação sem quebrar a ordem?",
-      "Ainda não. O primeiro byte em falta continua a ser o duzentos. B repete a confirmação, o que dá a A um sinal de que há uma lacuna. Chama-se ACK duplicado a esta repetição.",
+      "Ainda não. O primeiro byte em falta continua a ser o duzentos. B repete a confirmação. É um ACK duplicado. Se na abertura combinaram usar confirmações seletivas, ou SACK, B pode ainda indicar que guardou os bytes de trezentos a trezentos e noventa e nove. O ACK cumulativo continua a ser duzentos.",
       "Quando A volta a enviar o segmento em falta, usa os números originais. B fica com tudo até trezentos e noventa e nove e pode avançar diretamente para ACK quatrocentos. A não precisou de repetir o segundo segmento.",
     ],
   ),
@@ -555,7 +553,7 @@ export default [
       row("Por <b>FTP</b>, o cliente A pede um ficheiro a B."),
       table([
         ["Origem", "Destino", "Conteúdo"],
-        ["A · 51001", "B · 21", "Pedido do ficheiro"],
+        ["A · 51001", "B · 21", "Pedido de porta para dados"],
         ["A · 51002", "B · 49000", "SYN"],
         ["B · 49000", "A · 51002", "Dados do ficheiro"],
         ["B · 21", "A · 51001", "Transferência concluída"],
