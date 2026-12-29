@@ -2,9 +2,8 @@
 // data-edit, which admin mode (src/lib/admin.ts) gives a pencil, as
 // data-edit-new on a list for its "+", or as an `edit` pair of
 // BaseHead.astro. From Payload the links go to its admin; from the vault
-// (CONTENT_SOURCE=vault) they open the note in Obsidian through the
-// rgo-site plugin (obsidian://rgo-site, obsidian-plugin/).
-import { CMS_ADMIN_URL, OBSIDIAN_VAULT } from "../config";
+// (CONTENT_SOURCE=vault) they open the note in rgo-app.
+import { APP_URL, CMS_ADMIN_URL } from "../config";
 import { isVault } from "./vault/store";
 
 /** A record to edit: its Payload id and, from the vault, its note's path
@@ -26,18 +25,11 @@ const FOLDERS = new Map([
   ["socials", "socials"],
 ]);
 
-/** The Bases dashboard of each vault folder, for "edit faves" and such. */
-const BASES = new Map([
-  ["posts", "Posts"],
-  ["cv", "CV"],
-  ["faves", "Faves"],
-  ["uses", "Uses"],
-]);
-
-/** obsidian://rgo-site?vault=…&action=…&<key>=…, the plugin's contract. */
-function obsidian(action: "open" | "new", key: string, value: string): string {
-  const vault = encodeURIComponent(OBSIDIAN_VAULT);
-  return `obsidian://rgo-site?vault=${vault}&action=${action}&${key}=${encodeURIComponent(value)}`;
+/** A link rgo-app opens: `file` is a note, or a folder under site/ for its
+ * page (`faves`); `new` starts an entry in that folder. On a Mac admin mode
+ * turns it into the same rgo-app:// link, for the installed app. */
+function app(key: "file" | "new", value: string): string {
+  return `${APP_URL}/?${key}=${encodeURIComponent(value)}`;
 }
 
 function folderOf(collection: string): string {
@@ -48,15 +40,7 @@ function folderOf(collection: string): string {
 export function editPath(collection: string, record?: Editable): string {
   if (isVault()) {
     const global = GLOBALS.get(collection);
-    if (global) return obsidian("open", "file", global);
-    if (record?.notePath) return obsidian("open", "file", record.notePath);
-    const folder = folderOf(collection);
-    const base = BASES.get(folder);
-    return obsidian(
-      "open",
-      "file",
-      base ? `site/bases/${base}.base` : `site/${folder}`,
-    );
+    return app("file", global ?? record?.notePath ?? folderOf(collection));
   }
   if (GLOBALS.has(collection)) return `${CMS_ADMIN_URL}/globals/${collection}`;
   return record === undefined
@@ -67,6 +51,6 @@ export function editPath(collection: string, record?: Editable): string {
 /** The link to create a record in a collection. */
 export function newPath(collection: string): string {
   return isVault()
-    ? obsidian("new", "collection", folderOf(collection))
+    ? app("new", folderOf(collection))
     : `${CMS_ADMIN_URL}/collections/${collection}/create`;
 }

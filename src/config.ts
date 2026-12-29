@@ -10,6 +10,6 @@ export const SITE_DESCRIPTION =
 export const CMS_PUBLIC_URL = "https://cms.rgo.pt";
 export const CMS_ADMIN_URL = `${CMS_PUBLIC_URL}/admin`;
 
-// The Obsidian vault the site's notes come from, for admin mode's links into
-// it (obsidian://rgo-site, handled by obsidian-plugin/) with the vault source.
-export const OBSIDIAN_VAULT = "2ndbrain";
+// rgo-app, where the site's notes are written, for admin mode's links into it
+// with the vault source. This is its web version, reachable only on Tailscale.
+export const APP_URL = "https://app.rgo.pt";

@@ -1,11 +1,12 @@
 // Admin mode: links from the page in view to where it is edited, Payload's
-// admin or, with the vault source, the note in Obsidian (src/lib/edit.ts
+// admin or, with the vault source, the note in rgo-app (src/lib/edit.ts
 // builds the links on the server). /admin turns it on for this browser by
 // storing the admin address under "admin". Pages name their records in
 // <meta name="edit"> (the `edit` prop of BaseHead.astro) for the bar at the
 // bottom; items carry data-edit and get a pencil, and lists carry
 // data-edit-new and get a "+" for a new one. It only links; editing happens
-// in the CMS or in Obsidian.
+// in the CMS or in the app.
+import { APP_URL } from "../config";
 import { icon, type IconName } from "./icons";
 
 const KEY = "admin";
@@ -27,12 +28,24 @@ function targets(): [string, string][] {
   return JSON.parse(content) as [string, string][];
 }
 
+// The app is installed on Macs; an iPad calls itself one but has touch.
+// Everything else opens the web version.
+const HAS_APP = /Mac/.test(navigator.platform) && navigator.maxTouchPoints < 2;
+
+/** Whether a link goes to rgo-app rather than the CMS. */
+function toApp(href: string): boolean {
+  return href.startsWith(`${APP_URL}/`);
+}
+
 function link(href: string, label: string): HTMLAnchorElement {
   const anchor = document.createElement("a");
-  anchor.href = href;
+  const installed = HAS_APP && toApp(href);
+  anchor.href = installed
+    ? href.replace(`${APP_URL}/`, "rgo-app://open")
+    : href;
   anchor.textContent = label;
-  // obsidian:// opens the app: a new tab would stay blank.
-  if (/^https?:/.test(href)) {
+  // rgo-app:// opens the app: a new tab would stay blank.
+  if (!installed) {
     anchor.target = "_blank";
     anchor.rel = "noopener";
   }
@@ -54,12 +67,12 @@ function button(
 
 /** Where the links go, for their labels. */
 function editor(href: string): string {
-  return href.startsWith("obsidian:") ? "Obsidian" : "the CMS";
+  return toApp(href) ? "rgo-app" : "the CMS";
 }
 
 /** Whether a link from newPath() creates a record rather than edits one. */
 function createsNew(href: string): boolean {
-  return href.endsWith("/create") || /[?&]action=new(&|$)/.test(href);
+  return href.endsWith("/create") || /[?&]new=/.test(href);
 }
 
 function addButtons(): void {

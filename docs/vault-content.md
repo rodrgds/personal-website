@@ -350,16 +350,17 @@ If the snapshot cannot be read, the last good copy keeps serving.
 ## Admin mode
 
 With the vault source, admin mode (`/admin`, src/lib/admin.ts) links into
-Obsidian through the rgo-site plugin instead of Payload's admin. Links
-open in the app, not a new tab:
+rgo-app instead of Payload's admin:
 
-- a note: `obsidian://rgo-site?vault=2ndbrain&action=open&file=<path>`,
-  the URL-encoded path from the vault root (`site%2Fposts%2Ffonts-i-use.md`).
-  A list ("edit faves") opens its dashboard, `site/bases/<Name>.base`;
-- a new note: `obsidian://rgo-site?vault=2ndbrain&action=new&collection=<folder>`,
-  the folder under `site/` (`posts`, `cv`, `faves`, `uses`).
+- a note: `https://app.rgo.pt/?file=<path>`, the URL-encoded path from the
+  vault root (`site%2Fposts%2Ffonts-i-use.md`). An entry opens in its form
+  over its page. A list ("edit faves") opens that page, `?file=faves`;
+- a new entry: `https://app.rgo.pt/?new=<folder>`, the folder under `site/`
+  (`posts`, `cv`, `faves`, `uses`, `socials`).
 
-The vault name is `OBSIDIAN_VAULT` in src/config.ts.
+On a Mac the same links become `rgo-app://open?…`, which the installed app
+handles. `APP_URL` in src/config.ts is the web version, on Tailscale only.
+The plugin still accepts its old `obsidian://rgo-site` links.
 
 ## Live preview
 
