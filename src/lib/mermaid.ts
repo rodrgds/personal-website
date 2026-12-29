@@ -3,7 +3,7 @@ import { render } from "pele";
 
 // Pele reads these custom properties, so diagrams follow the page theme.
 const PALETTE = [
-  "--pele-bg:transparent",
+  "--pele-bg:var(--diagram-bg,transparent)",
   "--pele-fg:var(--diagram-fg,currentColor)",
   "--pele-muted:var(--diagram-muted,#878580)",
   "--pele-line:var(--diagram-line,currentColor)",

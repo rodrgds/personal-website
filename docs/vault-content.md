@@ -247,6 +247,7 @@ from either source (`scripts/vault-parity.ts` checks this).
 | `$x^2$`                                                       | text `$x^2$` for KaTeX in the browser                 |
 | `$$ … $$` or a ` ```math ` block                              | a display formula; the page loads KaTeX               |
 | ` ```lang ` fenced code                                       | `<pre><code class="language-lang">`                   |
+| ` ```mermaid ` block                                          | `<figure class="diagram">` with the diagram as SVG    |
 | ` ```html-embed ` block                                       | its content, as raw HTML (scripts run)                |
 
 Any other raw HTML shows as text. Links go only to `http(s):`, `mailto:`,

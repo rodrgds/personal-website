@@ -340,6 +340,26 @@ const pageUrl = new URL(
     vertical-align: middle;
     margin-right: 0.5em;
   }
+  /* Mermaid blocks (src/lib/mermaid.ts), at their own size and in the
+     page's colors. One wider than the column scrolls instead of shrinking
+     until it can't be read. */
+  .diagram {
+    --diagram-bg: var(--bg);
+    --diagram-fg: var(--fg);
+    --diagram-muted: var(--muted);
+    --diagram-line: var(--muted);
+    --diagram-surface: color-mix(in srgb, var(--fg) 5%, var(--bg));
+    --diagram-surface-alt: color-mix(in srgb, var(--fg) 9%, var(--bg));
+    --diagram-border: color-mix(in srgb, var(--fg) 30%, var(--bg));
+    --diagram-accent: var(--accent);
+    --diagram-critical: light-dark(#af3029, #d14d41);
+    margin: 1.5em 0;
+    overflow-x: auto;
+  }
+  .diagram svg {
+    display: block;
+    margin-inline: auto;
+  }
   /* Galleries (src/lib/cms/richtext.ts): a Gallery block, or a picture
      on its own, in a post, CV entry or the long bio is a wrapping row of
      thumbnails at one height, each keeping its shape, so phone shots

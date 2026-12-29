@@ -3,6 +3,7 @@
 
 import { isHoverScene } from "../../../cms/src/scenes";
 import type { MarkdownBody, RenderOptions, Rendered } from "../cms/richtext";
+import { renderMermaid } from "../mermaid";
 import type { VaultContext } from "./conventions";
 import { renderVaultHtml } from "./markdown";
 import { getSnapshot, type Snapshot } from "./store";
@@ -19,6 +20,14 @@ export function contextOf(snapshot: Snapshot, path: string): VaultContext {
     },
     note: (name) => snapshot.noteUrls.get(name),
     isScene: isHoverScene,
+    diagram(source) {
+      try {
+        return renderMermaid(source).svg;
+      } catch (error) {
+        console.warn(`[vault] ${path}: a diagram could not be drawn: ${error}`);
+        return undefined;
+      }
+    },
     warn: (message) => console.warn(`[vault] ${path}: ${message}`),
   };
 }

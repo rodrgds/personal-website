@@ -516,6 +516,8 @@ export interface VaultContext {
   note(name: string): string | undefined;
   /** Whether a hover scene of this name exists (src/lib/scenes.ts). */
   isScene(name: string): boolean;
+  /** A `mermaid` block as SVG, or undefined to leave its source as code. */
+  diagram?(source: string): string | undefined;
   /** Something written that could not be drawn. */
   warn?(message: string): void;
 }
@@ -639,6 +641,10 @@ class Transformer {
       case "code":
         if (node.lang === "html-embed") return [raw(node.value)];
         if (node.lang === "math") return [this.math(node.value)];
+        if (node.lang === "mermaid") {
+          const svg = this.context.diagram?.(node.value);
+          if (svg) return [raw(`<figure class="diagram">${svg}</figure>`)];
+        }
         return [node];
       case "math":
         return [this.math(node.value)];
